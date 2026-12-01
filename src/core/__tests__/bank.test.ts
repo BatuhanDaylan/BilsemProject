@@ -76,3 +76,24 @@ test('banka boşken sözel soru hiç gelmez; doluyken gelir ve tekrar listesine 
   expect(recent.length).toBeGreaterThan(0);
   expect(recent.length).toBeLessThanOrEqual(30);
 });
+
+test('küçük havuzda aynı banka sorusu üst üste gelmez ve hepsi sırayla döner', () => {
+  const small = bank.slice(0, 3);
+  const rng = mulberry32(11);
+  const recent: string[] = [];
+  const seen: string[] = [];
+  for (let i = 0; i < 400 && seen.length < 60; i++) {
+    const q = nextQuestion(rng, newProfile(), small, recent, 'verbal');
+    if (q.skill === 'verbal') seen.push(bankId(q.id)!);
+  }
+  seen.forEach((id, i) => i > 0 && expect(id).not.toBe(seen[i - 1]));
+  expect(new Set(seen).size).toBe(3);
+  expect(recent.length).toBeLessThanOrEqual(2);
+});
+
+test('tek soruluk bankada liste boş kalır, döngü takılmaz', () => {
+  const recent: string[] = [];
+  const rng = mulberry32(5);
+  for (let i = 0; i < 50; i++) nextQuestion(rng, newProfile(), bank.slice(0, 1), recent, 'verbal');
+  expect(recent).toEqual([]);
+});
