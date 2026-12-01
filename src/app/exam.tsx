@@ -7,6 +7,7 @@ import { QuestionCard } from '@/components/QuestionCard';
 import { C } from '@/components/theme';
 import { Button } from '@/components/ui';
 import { buildExam, EXAM_SECONDS } from '@/core/exam';
+import { formatClock } from '@/core/format';
 import { mulberry32 } from '@/core/random';
 import { useBank } from '@/state/bank';
 import { useProgress, type Answer } from '@/state/progress';
@@ -45,8 +46,6 @@ export default function Exam() {
     else setIndex(index + 1);
   };
 
-  const mm = Math.floor(Math.max(left, 0) / 60);
-  const ss = String(Math.max(left, 0) % 60).padStart(2, '0');
   return (
     <SafeAreaView style={styles.page}>
       <View style={styles.header}>
@@ -54,7 +53,7 @@ export default function Exam() {
           Soru {index + 1} / {questions.length}
         </Text>
         <Text style={[styles.timer, left < 60 && { color: C.danger }]}>
-          {mm}:{ss}
+          {formatClock(left)}
         </Text>
         <Button title="Bitir" variant="ghost" onPress={() => (answers.current.length ? finish() : router.back())} />
       </View>
