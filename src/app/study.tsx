@@ -54,7 +54,8 @@ export default function Study() {
         </Text>
         <Button title="Bitir" variant="ghost" onPress={finish} />
       </View>
-      <QuestionCard key={question.id} question={question} feedback onDone={onDone} />
+      {/* Sayaç: aynı banka sorusu üst üste gelse de kart sıfırlansın (yoksa önceki cevapta takılır). */}
+      <QuestionCard key={`${answers.length}-${question.id}`} question={question} feedback onDone={onDone} />
     </SafeAreaView>
   );
 }
