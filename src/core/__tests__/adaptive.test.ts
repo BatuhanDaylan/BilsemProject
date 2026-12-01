@@ -104,3 +104,22 @@ test('mergeProfiles: beceri başına daha çok denenmiş olan kazanır', () => {
   expect(m.number).toEqual(remote.number);
   expect(mergeProfiles(remote, local)).toEqual(m); // sıra fark etmez
 });
+
+describe('weakestSkill: yeterli veri olmadan "en zayıf" denmez', () => {
+  const answer = (p: Profile, skill: Skill, n: number, correct: boolean) => {
+    for (let i = 0; i < n; i++) p = update(p, skill, 2, correct);
+    return p;
+  };
+  test('tek beceri denenmişse (doğru bile olsa) null', () => {
+    expect(weakestSkill(answer(newProfile(), 'number', 5, true))).toBeNull();
+  });
+  test('ikinci becerinin 3 cevabı yoksa null', () => {
+    expect(weakestSkill(answer(answer(newProfile(), 'number', 5, true), 'memory', 2, false))).toBeNull();
+  });
+  test('iki beceride ≥3 cevap varsa düşük olan seçilir; az cevaplı beceri aday değil', () => {
+    let p = answer(newProfile(), 'number', 4, true);
+    p = answer(p, 'memory', 3, false);
+    p = answer(p, 'matrix', 1, false); // 1 cevap: en düşük olsa da aday değil
+    expect(weakestSkill(p)).toBe('memory');
+  });
+});

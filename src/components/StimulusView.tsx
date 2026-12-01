@@ -19,16 +19,36 @@ const figureCell = (f: Figure | null, i: number, size: number) => (
   </Cell>
 );
 
-export function GridView({ grid, size }: { grid: Grid; size: number }) {
-  const cell = size / grid.size;
+/**
+ * Satır satır çizilir (flexWrap değil): hücre = boyut/n ondalık çıkınca yuvarlama son hücreyi alt satıra
+ * kaydırıyordu (telefonda 3×3 ızgara 2 sütuna dönüp seçeneklerin üstüne biniyordu).
+ */
+export function Rows<T>({ items, perRow, gap, render }: { items: T[]; perRow: number; gap: number; render: (item: T, i: number) => React.ReactNode }) {
+  const rows = Array.from({ length: Math.ceil(items.length / perRow) }, (_, r) => items.slice(r * perRow, r * perRow + perRow));
   return (
-    <View style={{ width: size, height: size, flexDirection: 'row', flexWrap: 'wrap' }}>
-      {Array.from({ length: grid.size * grid.size }, (_, i) => (
-        <View key={i} style={{ width: cell, height: cell, padding: 2 }}>
-          <View style={[styles.gridCell, grid.lit.includes(i) && { backgroundColor: C.lit, borderColor: C.lit }]} />
+    <View style={{ gap }}>
+      {rows.map((row, r) => (
+        <View key={r} style={{ flexDirection: 'row', gap }}>
+          {row.map((item, c) => render(item, r * perRow + c))}
         </View>
       ))}
     </View>
+  );
+}
+
+export function GridView({ grid, size }: { grid: Grid; size: number }) {
+  const cell = size / grid.size;
+  return (
+    <Rows
+      items={Array.from({ length: grid.size * grid.size }, (_, i) => i)}
+      perRow={grid.size}
+      gap={0}
+      render={(i) => (
+        <View key={i} style={{ width: cell, height: cell, padding: 2 }}>
+          <View style={[styles.gridCell, grid.lit.includes(i) && { backgroundColor: C.lit, borderColor: C.lit }]} />
+        </View>
+      )}
+    />
   );
 }
 
@@ -42,11 +62,7 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
   }
   if (stimulus.type === 'matrix') {
     const size = Math.min(unit, (stimW - 16) / 3, (landscape ? height - 220 : height * 0.4) / 3);
-    return (
-      <View style={{ width: size * 3 + 16, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {stimulus.cells.map((f, i) => figureCell(f, i, size))}
-      </View>
-    );
+    return <Rows items={stimulus.cells} perRow={3} gap={8} render={(f, i) => figureCell(f, i, size)} />;
   }
   if (stimulus.type === 'numbers') {
     const n = stimulus.items.length;
@@ -68,12 +84,14 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
       </View>
     );
   }
-  const size = Math.min(stimW, unit * 3.2);
+  const size = Math.min(stimW, unit * (stimulus.type === 'memory' ? 3.2 : 2.8));
   if (stimulus.type === 'shape' && stimulus.mirrorLine) {
+    // Izgara + boşluk + ayna çizgisi + "ayna" etiketi stimW'ye sığmalı (telefonda etiket kenardan taşıyordu).
+    const mirrorSize = Math.min(size, stimW - 110);
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-        <GridView grid={stimulus.grid} size={size} />
-        <View style={[styles.mirror, { height: size * 1.1 }]} />
+        <GridView grid={stimulus.grid} size={mirrorSize} />
+        <View style={[styles.mirror, { height: mirrorSize * 1.1 }]} />
         <Text style={styles.mirrorLabel}>ayna</Text>
       </View>
     );

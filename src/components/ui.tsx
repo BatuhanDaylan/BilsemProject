@@ -1,7 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { masteryPercent, type Profile } from '@/core/adaptive';
+import { isSkillVisible } from '@/core/bank';
 import { SKILL_LABELS, SKILLS, type Skill } from '@/core/types';
+import { useBank } from '@/state/bank';
 
 import { C } from './theme';
 
@@ -26,9 +28,10 @@ export function Button({
 }
 
 export function SkillBars({ profile, highlight }: { profile: Profile; highlight?: Skill | null }) {
+  const bank = useBank();
   return (
     <View style={{ gap: 12, alignSelf: 'stretch' }}>
-      {SKILLS.map((s) => {
+      {SKILLS.filter((s) => isSkillVisible(s, bank.length, profile[s].attempts)).map((s) => {
         const st = profile[s];
         const pct = masteryPercent(st.ability);
         const weak = s === highlight;

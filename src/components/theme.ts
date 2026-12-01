@@ -31,6 +31,7 @@ export function useLayout() {
   const { width, height } = useWindowDimensions();
   const landscape = width > height && width >= 600;
   const stimW = landscape ? width * 0.55 - 48 : width - 32;
-  const unit = Math.min(110, Math.min(width, height) / 6.5);
+  // Dikey telefonda kısa kenar = genişlik dar; /6.5 seçenekleri ~78 dp'ye düşürüyordu (çocuk parmağı için küçük).
+  const unit = landscape ? Math.min(110, height / 6.5) : Math.min(110, width / 4.6);
   return { width, height, landscape, stimW, unit };
 }

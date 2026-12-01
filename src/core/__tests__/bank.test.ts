@@ -1,5 +1,5 @@
 import { newProfile } from '../adaptive';
-import { bankId, pickBankQuestion, type BankQuestion } from '../bank';
+import { bankId, isSkillVisible, pickBankQuestion, type BankQuestion } from '../bank';
 import { foldTr, itemKey, validateBankItem } from '../bankValidation';
 import { nextQuestion } from '../next';
 import { mulberry32 } from '../random';
@@ -96,4 +96,11 @@ test('tek soruluk bankada liste boş kalır, döngü takılmaz', () => {
   const rng = mulberry32(5);
   for (let i = 0; i < 50; i++) nextQuestion(rng, newProfile(), bank.slice(0, 1), recent, 'verbal');
   expect(recent).toEqual([]);
+});
+
+test('banka becerisi: bankada soru yoksa ve hiç cevap verilmemişse gizli', () => {
+  expect(isSkillVisible('verbal', 0, 0)).toBe(false);
+  expect(isSkillVisible('verbal', 3, 0)).toBe(true);
+  expect(isSkillVisible('verbal', 0, 2)).toBe(true); // geçmiş cevapları kaybolmasın
+  expect(isSkillVisible('matrix', 0, 0)).toBe(true);
 });
