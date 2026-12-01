@@ -29,6 +29,10 @@ export function sanitizeProfile(saved: unknown): Profile {
   return base;
 }
 
+/** Cihaz önbelleği + sunucu: attempts yalnızca artar, bu yüzden beceri başına çok olan daha yenidir. */
+export const mergeProfiles = (a: Profile, b: Profile): Profile =>
+  Object.fromEntries(SKILLS.map((s) => [s, b[s].attempts > a[s].attempts ? b[s] : a[s]])) as Profile;
+
 export const pCorrect = (ability: number, difficulty: number) => 1 / (1 + Math.exp(-(ability - difficulty)));
 
 export const targetDifficulty = (ability: number) =>

@@ -7,9 +7,11 @@ import { Button, SkillBars } from '@/components/ui';
 import { weakestSkill } from '@/core/adaptive';
 import { SKILL_LABELS } from '@/core/types';
 import { useProgress } from '@/state/progress';
+import { useSession } from '@/state/session';
 
 export default function Home() {
-  const { profile, ready, reset } = useProgress();
+  const { profile, ready } = useProgress();
+  const { child } = useSession();
   const { landscape } = useLayout();
   if (!ready) return <ActivityIndicator style={{ flex: 1 }} color={C.primary} />;
 
@@ -18,7 +20,7 @@ export default function Home() {
     <SafeAreaView style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={[styles.page, landscape && styles.row]}>
         <View style={[styles.col, { alignItems: 'center' }]}>
-          <Text style={styles.title}>Bilsem Hazırlık</Text>
+          <Text style={styles.title}>Merhaba {child?.name}!</Text>
           <Text style={styles.sub}>
             {weak ? `Bugün en çok ${SKILL_LABELS[weak]} çalışalım.` : 'Hadi başlayalım! Önce seni tanıyalım.'}
           </Text>
@@ -28,7 +30,7 @@ export default function Home() {
         <View style={[styles.col, styles.card]}>
           <Text style={styles.cardTitle}>Beceri haritan</Text>
           <SkillBars profile={profile} highlight={weak} />
-          <Button title="İlerlemeyi sıfırla (demo)" variant="ghost" onPress={reset} />
+          <Button title="Çocuk değiştir" variant="ghost" onPress={() => router.push('/children')} />
         </View>
       </ScrollView>
     </SafeAreaView>

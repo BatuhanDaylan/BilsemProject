@@ -1,54 +1,74 @@
+import * as Crypto from 'expo-crypto';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
-import { newProfile, update, type Profile } from '@/core/adaptive';
+import { mergeProfiles, newProfile, update, type Profile } from '@/core/adaptive';
 import { loadProfile, saveProfile } from '@/core/storage';
 import type { Skill } from '@/core/types';
+import { enqueue, flush } from '@/data/outbox';
+import { fetchProfile } from '@/data/remote';
 
 export type Answer = { skill: Skill; difficulty: number; correct: boolean };
-export type Session = { mode: 'study' | 'exam'; answers: Answer[]; timedOut?: boolean };
+export type Mode = 'study' | 'exam';
+export type Session = { mode: Mode; answers: Answer[]; timedOut?: boolean };
 
 type Ctx = {
   profile: Profile;
   ready: boolean;
   /** Cevabı işler, kaydeder ve güncel profili döner (sıradaki soru seçimi için). */
-  record: (a: Answer) => Profile;
+  record: (a: Answer, mode: Mode) => Profile;
   lastSession: Session | null;
   setLastSession: (s: Session) => void;
-  reset: () => void;
 };
 
 const ProgressContext = createContext<Ctx | null>(null);
 
-export function ProgressProvider({ children }: { children: React.ReactNode }) {
+/** Seçili çocuğun ilerlemesi: önce cihaz önbelleği, sonra sunucuyla birleştirme. */
+export function ProgressProvider({ childId, children }: { childId: string | null; children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile>(newProfile);
-  const [ready, setReady] = useState(false);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null); // önbelleği yüklenen çocuk
+  const ready = childId !== null && loadedFor === childId;
   const [lastSession, setLastSession] = useState<Session | null>(null);
   // Aynı karede art arda gelen cevaplarda eski state'i okumamak için ref.
   const ref = useRef(profile);
 
   useEffect(() => {
-    loadProfile().then((p) => {
+    if (!childId) return;
+    let cancelled = false;
+    const apply = (p: Profile) => {
+      if (cancelled) return;
       ref.current = p;
       setProfile(p);
-      setReady(true);
-    });
-  }, []);
+    };
+    (async () => {
+      apply(await loadProfile(childId));
+      if (!cancelled) setLoadedFor(childId);
+      await flush(); // bekleyen çevrimdışı cevaplar önce gitsin
+      try {
+        const merged = mergeProfiles(ref.current, await fetchProfile(childId));
+        apply(merged);
+        saveProfile(childId, merged);
+      } catch {
+        // Çevrimdışı: önbellekle devam.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [childId]);
 
-  const commit = (p: Profile) => {
+  const record = (a: Answer, mode: Mode) => {
+    const p = update(ref.current, a.skill, a.difficulty, a.correct);
     ref.current = p;
     setProfile(p);
-    saveProfile(p);
+    if (childId) {
+      saveProfile(childId, p);
+      const row = { id: Crypto.randomUUID(), child_id: childId, mode, answered_at: new Date().toISOString(), ...a };
+      enqueue(row, p).then(flush);
+    }
     return p;
   };
 
-  const value: Ctx = {
-    profile,
-    ready,
-    record: (a) => commit(update(ref.current, a.skill, a.difficulty, a.correct)),
-    lastSession,
-    setLastSession,
-    reset: () => commit(newProfile()),
-  };
+  const value: Ctx = { profile, ready, record, lastSession, setLastSession };
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;
 }
 

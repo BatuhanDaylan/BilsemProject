@@ -28,7 +28,7 @@ export default function Study() {
 
   const onDone = (correct: boolean) => {
     const a = { skill: question.skill, difficulty: question.difficulty, correct };
-    const updated = record(a);
+    const updated = record(a, 'study');
     setAnswers((prev) => [...prev, a]);
     setQuestion(nextQuestion(updated));
   };

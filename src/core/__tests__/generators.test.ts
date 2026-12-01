@@ -1,6 +1,6 @@
 import { generateQuestion } from '../generators';
 import { mulberry32 } from '../random';
-import { SKILLS, type Choice, type Figure, type Question } from '../types';
+import { SKILLS, type Choice, type Figure, type Grid, type Question } from '../types';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -46,6 +46,22 @@ function numbersFit(n: number[]): boolean {
   return allEq(diffs) || alt || allEq(second) || geo || fib;
 }
 
+// Şekil ızgarası: kaydırmadan bağımsız karşılaştır (çocuğun gözünde kaydırılmış şekil aynıdır).
+const cellsOf = (g: Grid) => g.lit.map((i) => [Math.floor(i / g.size), i % g.size]);
+const normalize = (cells: number[][]) => {
+  const r0 = Math.min(...cells.map((x) => x[0]));
+  const c0 = Math.min(...cells.map((x) => x[1]));
+  return cells.map(([r, c]) => `${r - r0},${c - c0}`).sort().join(' ');
+};
+const turn = (cells: number[][], n: number) => cells.map(([r, c]) => [c, n - 1 - r]);
+const flip = (cells: number[][], n: number) => cells.map(([r, c]) => [r, n - 1 - c]);
+function rotationsOf(g: Grid): string[] {
+  const out: string[] = [];
+  let cur = cellsOf(g);
+  for (let k = 0; k < 4; k++, cur = turn(cur, g.size)) out.push(normalize(cur));
+  return out;
+}
+
 function fits(q: Question, choice: Choice): boolean {
   const s = q.stimulus;
   if (s.type === 'sequence' && choice.type === 'figure')
@@ -54,6 +70,11 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'numbers' && choice.type === 'number') return numbersFit(s.items.map((x) => x ?? choice.value));
   if (s.type === 'memory' && choice.type === 'grid')
     return choice.grid.size === s.grid.size && choice.grid.lit.join() === s.grid.lit.join();
+  if (s.type === 'shape' && choice.type === 'grid') {
+    const option = normalize(cellsOf(choice.grid));
+    if (q.skill === 'mirror') return option === normalize(flip(cellsOf(s.grid), s.grid.size));
+    return rotationsOf(s.grid).includes(option); // döndürme: herhangi bir açı doğru sayılır
+  }
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 

@@ -61,7 +61,17 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
       </View>
     );
   }
-  return <GridView grid={stimulus.grid} size={Math.min(stimW, unit * 3.2)} />;
+  const size = Math.min(stimW, unit * 3.2);
+  if (stimulus.type === 'shape' && stimulus.mirrorLine) {
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <GridView grid={stimulus.grid} size={size} />
+        <View style={[styles.mirror, { height: size * 1.1 }]} />
+        <Text style={styles.mirrorLabel}>ayna</Text>
+      </View>
+    );
+  }
+  return <GridView grid={stimulus.grid} size={size} />;
 }
 
 const styles = StyleSheet.create({
@@ -76,5 +86,7 @@ const styles = StyleSheet.create({
   },
   qmark: { color: C.accent, fontWeight: '800' },
   num: { color: C.text, fontWeight: '700' },
+  mirror: { width: 0, borderLeftWidth: 4, borderStyle: 'dashed', borderColor: C.accent },
+  mirrorLabel: { fontSize: 16, color: C.accent, fontWeight: '700' },
   gridCell: { flex: 1, borderRadius: 8, borderWidth: 2, borderColor: C.border, backgroundColor: C.card },
 });

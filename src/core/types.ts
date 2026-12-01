@@ -1,12 +1,14 @@
-export type Skill = 'pattern' | 'matrix' | 'number' | 'memory';
+export type Skill = 'pattern' | 'matrix' | 'number' | 'memory' | 'mirror' | 'rotation';
 
-export const SKILLS: Skill[] = ['pattern', 'matrix', 'number', 'memory'];
+export const SKILLS: Skill[] = ['pattern', 'matrix', 'number', 'memory', 'mirror', 'rotation'];
 
 export const SKILL_LABELS: Record<Skill, string> = {
   pattern: 'Şekil Örüntüsü',
   matrix: 'Matris Tamamlama',
   number: 'Sayı Örüntüsü',
   memory: 'Görsel Bellek',
+  mirror: 'Ayna Simetrisi',
+  rotation: 'Zihinsel Döndürme',
 };
 
 export type ShapeKind = 'circle' | 'square' | 'triangle' | 'star' | 'diamond' | 'arrow';
@@ -22,7 +24,8 @@ export type Stimulus =
   | { type: 'sequence'; items: (Figure | null)[] }
   | { type: 'matrix'; cells: (Figure | null)[] } // 9 hücre, satır satır
   | { type: 'numbers'; items: (number | null)[] }
-  | { type: 'memory'; grid: Grid; memorizeMs: number };
+  | { type: 'memory'; grid: Grid; memorizeMs: number }
+  | { type: 'shape'; grid: Grid; mirrorLine?: boolean }; // ayna/döndürme: tek şekil
 
 export type Choice =
   | { type: 'figure'; figure: Figure }

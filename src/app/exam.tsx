@@ -10,7 +10,7 @@ import { buildExam, EXAM_SECONDS } from '@/core/exam';
 import { mulberry32 } from '@/core/random';
 import { useProgress, type Answer } from '@/state/progress';
 
-/** Deneme: 20 soru, süreli, soru başına geri bildirim yok (gerçek sınav gibi). */
+/** Deneme: her beceriden 5 soru, süreli, soru başına geri bildirim yok (gerçek sınav gibi). */
 export default function Exam() {
   const { record, setLastSession } = useProgress();
   const [questions] = useState(() => buildExam(mulberry32(Date.now() >>> 0)));
@@ -37,7 +37,7 @@ export default function Exam() {
   const onDone = (correct: boolean) => {
     const q = questions[index];
     const a = { skill: q.skill, difficulty: q.difficulty, correct };
-    record(a);
+    record(a, 'exam');
     answers.current.push(a);
     if (index + 1 >= questions.length) finish();
     else setIndex(index + 1);

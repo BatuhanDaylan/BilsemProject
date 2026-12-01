@@ -1,4 +1,4 @@
-import { newProfile, pickSkill, sanitizeProfile, targetDifficulty, update, weakestSkill, type Profile } from '../adaptive';
+import { newProfile, pickSkill, mergeProfiles, sanitizeProfile, targetDifficulty, update, weakestSkill, type Profile } from '../adaptive';
 import { buildExam } from '../exam';
 import { mulberry32 } from '../random';
 import { SKILLS, type Skill } from '../types';
@@ -48,10 +48,10 @@ test('odak beceri verilince çoğunlukla o seçilir', () => {
 
 test('simülasyon: zayıf beceriye sahip öğrenciyi motor tespit eder', () => {
   // Gerçek yetenekler: bellek zayıf. Öğrenci P(doğru) olasılığıyla cevaplar.
-  const real: Record<Skill, number> = { pattern: 4, matrix: 4, number: 3.5, memory: 1.5 };
+  const real: Record<Skill, number> = { pattern: 4, matrix: 4, number: 3.5, memory: 1.5, mirror: 3.5, rotation: 4 };
   const rng = mulberry32(9);
   let p = newProfile();
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < 120; i++) {
     const skill = pickSkill(p, rng);
     const d = targetDifficulty(p[skill].ability);
     const correct = rng() < 1 / (1 + Math.exp(-(real[skill] - d)));
@@ -60,9 +60,9 @@ test('simülasyon: zayıf beceriye sahip öğrenciyi motor tespit eder', () => {
   expect(weakestSkill(p)).toBe('memory');
 });
 
-test('deneme: 20 soru, her beceriden 5', () => {
+test('deneme: her beceriden 5 soru', () => {
   const exam = buildExam(mulberry32(5));
-  expect(exam).toHaveLength(20);
+  expect(exam).toHaveLength(SKILLS.length * 5);
   SKILLS.forEach((s) => expect(exam.filter((q) => q.skill === s)).toHaveLength(5));
 });
 
@@ -94,4 +94,13 @@ describe('sanitizeProfile (kayıttan gelen güvenilmez veri)', () => {
   test('aralık dışı yetenek sınırlara çekilir', () => {
     expect(sanitizeProfile({ memory: { ability: 99, attempts: 1, correct: 1 } }).memory.ability).toBe(5.5);
   });
+});
+
+test('mergeProfiles: beceri başına daha çok denenmiş olan kazanır', () => {
+  const local = update(update(newProfile(), 'memory', 2, true), 'memory', 2, true); // memory: 2 deneme
+  const remote = update(newProfile(), 'number', 3, false); // number: 1 deneme, memory: 0
+  const m = mergeProfiles(local, remote);
+  expect(m.memory).toEqual(local.memory);
+  expect(m.number).toEqual(remote.number);
+  expect(mergeProfiles(remote, local)).toEqual(m); // sıra fark etmez
 });

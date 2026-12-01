@@ -1,3 +1,4 @@
+import { allTransformKeys, mirror, nearMiss, randomPolyomino, rotate, shapeKey } from './gridShapes';
 import { pick, randInt, sample, shuffle } from './random';
 import type { Choice, ColorKey, Figure, Grid, Question, Rng, Rotation, ShapeKind, Skill } from './types';
 
@@ -161,11 +162,70 @@ export function generateMemory(rng: Rng, d: number): Question {
     { type: 'memory', grid: correct, memorizeMs }, correct, distractors, (grid) => ({ type: 'grid', grid }));
 }
 
+// --- Ayna simetrisi ve zihinsel döndürme (şekil ızgarası) -------------------
+const shapeSize = (d: number) => (d <= 2 ? 3 : d <= 4 ? 4 : 5);
+const shapeCount = (d: number) => [3, 4, 5, 6, 7][d - 1];
+
+/**
+ * Şekil çeldiricileri: konumdan bağımsız (shapeKey) hepsi farklı, hiçbiri `forbidden` içinde değil.
+ * `forbidden` = doğru sayılabilecek şekiller (ör. başka bir döndürme açısı).
+ */
+function shapeDistractors(rng: Rng, correct: Grid, forbidden: Set<string>, preferred: Grid[], fallback: () => Grid): Grid[] {
+  const out: Grid[] = [];
+  const seen = new Set([shapeKey(correct), ...forbidden]);
+  const tryAdd = (g: Grid) => {
+    const k = shapeKey(g);
+    if (out.length >= 3 || seen.has(k)) return;
+    seen.add(k);
+    out.push(g);
+  };
+  shuffle(rng, preferred).forEach(tryAdd);
+  for (let guard = 0; out.length < 3 && guard < 500; guard++) tryAdd(fallback());
+  if (out.length < 3) throw new Error('Yeterli çeldirici üretilemedi');
+  return out;
+}
+
+export function generateMirror(rng: Rng, d: number): Question {
+  let p: Grid;
+  do p = randomPolyomino(rng, shapeSize(d), shapeCount(d));
+  while (shapeKey(mirror(p)) === shapeKey(p)); // sol-sağ simetrik şeklin aynası kendisidir
+  const correct = mirror(p);
+  // Şeklin kendisi iyi bir çeldirici; ama döndürülmüş/başka eksende yansımış halleri tartışmalı olur.
+  const forbidden = allTransformKeys(p);
+  forbidden.delete(shapeKey(p));
+  const distractors = shapeDistractors(rng, correct, forbidden, [p], () => nearMiss(rng, pick(rng, [correct, p])));
+  return assemble(rng, 'mirror', d, 'Ayna sağ tarafta. Şeklin aynadaki görüntüsü hangisi?',
+    { type: 'shape', grid: p, mirrorLine: true }, correct, distractors, (grid) => ({ type: 'grid', grid }));
+}
+
+export function generateRotation(rng: Rng, d: number): Question {
+  // 3 hücreli şekiller (I, L) hep aynalı-simetrik → en az 4 hücre.
+  const count = Math.max(4, shapeCount(d));
+  for (;;) {
+    const p = randomPolyomino(rng, shapeSize(d), count);
+    const rotations = new Set([0, 1, 2, 3].map((k) => shapeKey(rotate(p, k))));
+    const turns = [1, 2, 3].filter((k) => shapeKey(rotate(p, k)) !== shapeKey(p));
+    // Aynalı hali bir döndürmeye eşitse (simetrik şekil) aynalı çeldirici de "doğru" olurdu.
+    const chiral = [0, 1, 2, 3].every((k) => !rotations.has(shapeKey(rotate(mirror(p), k))));
+    if (chiral && turns.length) return rotationQuestion(rng, d, p, rotations, turns);
+  }
+}
+
+function rotationQuestion(rng: Rng, d: number, p: Grid, rotations: Set<string>, turns: number[]): Question {
+  const correct = rotate(p, pick(rng, turns));
+  const mirrors = d >= 3 ? [0, 1, 2, 3].map((k) => rotate(mirror(p), k)) : []; // zor: ayna görüntüsü tuzağı
+  const distractors = shapeDistractors(rng, correct, rotations, mirrors, () => nearMiss(rng, correct));
+  return assemble(rng, 'rotation', d, 'Hangisi bu şeklin döndürülmüş hali?',
+    { type: 'shape', grid: p }, correct, distractors, (grid) => ({ type: 'grid', grid }));
+}
+
 const GENERATORS: Record<Skill, (rng: Rng, d: number) => Question> = {
   pattern: generatePattern,
   matrix: generateMatrix,
   number: generateNumber,
   memory: generateMemory,
+  mirror: generateMirror,
+  rotation: generateRotation,
 };
 
 export const generateQuestion = (rng: Rng, skill: Skill, difficulty: number) =>
