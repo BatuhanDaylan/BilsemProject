@@ -1,0 +1,58 @@
+import { SKILLS, type Rng, type Skill } from './types';
+
+export type SkillStat = { ability: number; attempts: number; correct: number };
+export type Profile = Record<Skill, SkillStat>;
+
+const START_ABILITY = 2;
+const MIN = 0.5;
+const MAX = 5.5;
+const K = 0.6; // öğrenme hızı: büyük → hızlı ama oynak
+const COLD_START = 2; // her beceri önce bu kadar denenir
+/** P(doğru)=0.7 için zorluk, yeteneğin ln(0.7/0.3)≈0.85 altında olmalı. */
+const TARGET_OFFSET = Math.log(0.7 / 0.3);
+
+export const newProfile = (): Profile =>
+  Object.fromEntries(SKILLS.map((s) => [s, { ability: START_ABILITY, attempts: 0, correct: 0 }])) as Profile;
+
+export const pCorrect = (ability: number, difficulty: number) => 1 / (1 + Math.exp(-(ability - difficulty)));
+
+export const targetDifficulty = (ability: number) =>
+  Math.max(1, Math.min(5, Math.round(ability - TARGET_OFFSET)));
+
+/** Cevaptan sonra yeteneği güncelle (yeni nesne döner). */
+export function update(profile: Profile, skill: Skill, difficulty: number, correct: boolean): Profile {
+  const s = profile[skill];
+  const ability = s.ability + K * ((correct ? 1 : 0) - pCorrect(s.ability, difficulty));
+  return {
+    ...profile,
+    [skill]: {
+      ability: Math.max(MIN, Math.min(MAX, ability)),
+      attempts: s.attempts + 1,
+      correct: s.correct + (correct ? 1 : 0),
+    },
+  };
+}
+
+/** Sıradaki beceri: önce soğuk başlangıç, sonra zayıf olana ağırlıklı rastgele. */
+export function pickSkill(profile: Profile, rng: Rng, focus?: Skill): Skill {
+  if (focus && rng() < 0.7) return focus;
+  const cold = SKILLS.filter((s) => profile[s].attempts < COLD_START);
+  if (cold.length) return cold[Math.floor(rng() * cold.length)];
+  const weights = SKILLS.map((s) => (MAX + 0.5 - profile[s].ability) ** 2);
+  let r = rng() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < SKILLS.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return SKILLS[i];
+  }
+  return SKILLS[SKILLS.length - 1];
+}
+
+/** En az bir kez denenmiş beceriler içinde en düşük yetenek. */
+export function weakestSkill(profile: Profile): Skill | null {
+  const tried = SKILLS.filter((s) => profile[s].attempts > 0);
+  if (!tried.length) return null;
+  return tried.reduce((a, b) => (profile[b].ability < profile[a].ability ? b : a));
+}
+
+/** 0-100 arayüz puanı. */
+export const masteryPercent = (ability: number) => Math.round(((ability - MIN) / (MAX - MIN)) * 100);

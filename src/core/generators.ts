@@ -1,0 +1,172 @@
+import { pick, randInt, sample, shuffle } from './random';
+import type { Choice, ColorKey, Figure, Grid, Question, Rng, Rotation, ShapeKind, Skill } from './types';
+
+const PLAIN_SHAPES: ShapeKind[] = ['circle', 'square', 'triangle', 'star', 'diamond'];
+const COLORS: ColorKey[] = ['red', 'blue', 'green', 'orange', 'purple'];
+const ROTATIONS: Rotation[] = [0, 90, 180, 270];
+/** Yalnızca bu şekillerde döndürme gözle ayırt edilir (kare 90° dönünce aynı görünür). */
+export const ROTATABLE: ShapeKind[] = ['arrow', 'triangle'];
+
+const sameFigure = (a: Figure, b: Figure) =>
+  a.shape === b.shape && a.color === b.color && a.rotation === b.rotation;
+
+/** Doğru şeklin tek bir özelliğini değiştirerek 3 farklı çeldirici üretir. */
+function figureDistractors(rng: Rng, correct: Figure, shapes: ShapeKind[], colors: ColorKey[]): Figure[] {
+  const pool: Figure[] = [];
+  const add = (f: Figure) => {
+    if (!sameFigure(f, correct) && !pool.some((p) => sameFigure(p, f))) pool.push(f);
+  };
+  const tryAll = (shapeSet: ShapeKind[], colorSet: ColorKey[]) => {
+    shapeSet.forEach((shape) =>
+      add({ ...correct, shape, rotation: ROTATABLE.includes(shape) ? correct.rotation : 0 }),
+    );
+    colorSet.forEach((color) => add({ ...correct, color }));
+    if (ROTATABLE.includes(correct.shape)) ROTATIONS.forEach((rotation) => add({ ...correct, rotation }));
+  };
+  tryAll(shapes, colors); // önce soruda geçen değerler: daha inandırıcı
+  if (pool.length < 3) tryAll(PLAIN_SHAPES, COLORS);
+  return sample(rng, pool, 3);
+}
+
+function assemble<T>(
+  rng: Rng,
+  skill: Skill,
+  difficulty: number,
+  prompt: string,
+  stimulus: Question['stimulus'],
+  correct: T,
+  distractors: T[],
+  wrap: (v: T) => Choice,
+): Question {
+  const options = shuffle(rng, [correct, ...distractors]);
+  return {
+    id: `${skill}-${difficulty}-${Math.floor(rng() * 1e9)}`,
+    skill,
+    difficulty,
+    prompt,
+    stimulus,
+    options: options.map(wrap),
+    answerIndex: options.indexOf(correct),
+  };
+}
+
+const ASK_FIGURE = 'Soru işaretinin yerine hangi şekil gelmeli?';
+
+// --- Şekil örüntüsü -------------------------------------------------------
+export function generatePattern(rng: Rng, d: number): Question {
+  const shapes = sample(rng, PLAIN_SHAPES, 3);
+  const colors = sample(rng, COLORS, 3);
+  let len = 6;
+  let missing = 5;
+  let at: (i: number) => Figure;
+
+  if (d <= 1) at = (i) => ({ shape: shapes[i % 2], color: colors[0], rotation: 0 });
+  else if (d === 2) at = (i) => ({ shape: shapes[i % 3], color: colors[0], rotation: 0 });
+  else if (d === 3) at = (i) => ({ shape: shapes[i % 2], color: colors[i % 3], rotation: 0 });
+  else if (d === 4) {
+    const shape = pick(rng, ROTATABLE);
+    const start = randInt(rng, 0, 3);
+    at = (i) => ({ shape, color: colors[i % 2], rotation: ROTATIONS[(start + i) % 4] });
+    missing = randInt(rng, 2, 5);
+  } else {
+    len = 7;
+    at = (i) => ({ shape: shapes[i % 3], color: colors[i % 2], rotation: 0 });
+    missing = randInt(rng, 3, 6);
+  }
+
+  const items = Array.from({ length: len }, (_, i) => at(i));
+  const correct = items[missing];
+  const shown = items.map((f, i) => (i === missing ? null : f));
+  return assemble(rng, 'pattern', d, ASK_FIGURE, { type: 'sequence', items: shown }, correct,
+    figureDistractors(rng, correct, shapes, colors), (figure) => ({ type: 'figure', figure }));
+}
+
+// --- Matris tamamlama (3×3) ------------------------------------------------
+export function generateMatrix(rng: Rng, d: number): Question {
+  const S = sample(rng, PLAIN_SHAPES, 3);
+  const C = sample(rng, COLORS, 3);
+  const rules: ((r: number, c: number) => Figure)[] = [
+    (r) => ({ shape: S[r], color: C[0], rotation: 0 }),
+    (r, c) => ({ shape: S[r], color: C[c], rotation: 0 }),
+    (r, c) => ({ shape: S[(r + c) % 3], color: C[c], rotation: 0 }),
+    (r, c) => ({ shape: S[(r + c) % 3], color: C[(r + 2 * c) % 3], rotation: 0 }),
+  ];
+  const rule = rules[Math.min(d, 4) - 1];
+  const cells = Array.from({ length: 9 }, (_, i) => rule(Math.floor(i / 3), i % 3));
+  const missing = d >= 5 ? randInt(rng, 0, 8) : 8;
+  const correct = cells[missing];
+  const shown = cells.map((f, i) => (i === missing ? null : f));
+  return assemble(rng, 'matrix', d, ASK_FIGURE, { type: 'matrix', cells: shown }, correct,
+    figureDistractors(rng, correct, S, C), (figure) => ({ type: 'figure', figure }));
+}
+
+// --- Sayı örüntüsü ----------------------------------------------------------
+export function generateNumber(rng: Rng, d: number): Question {
+  let items: number[];
+  if (d <= 1) {
+    const k = randInt(rng, 1, 3), s = randInt(rng, 1, 10);
+    items = Array.from({ length: 5 }, (_, i) => s + k * i);
+  } else if (d === 2) {
+    const k = randInt(rng, 2, 5) * (rng() < 0.5 ? -1 : 1), s = randInt(rng, 25, 40);
+    items = Array.from({ length: 5 }, (_, i) => s + k * i);
+  } else if (d === 3) {
+    const a = randInt(rng, 1, 5);
+    let b = randInt(rng, 1, 5);
+    if (b === a) b = a + 1;
+    items = [randInt(rng, 1, 10)];
+    for (let i = 1; i < 6; i++) items.push(items[i - 1] + (i % 2 ? a : b));
+  } else if (d === 4) {
+    if (rng() < 0.5) {
+      const s = randInt(rng, 1, 3);
+      items = Array.from({ length: 5 }, (_, i) => s * 2 ** i);
+    } else {
+      const d0 = randInt(rng, 1, 3);
+      // Başlangıç ≥3: 2,3,5,8 (s=2,d0=1) Fibonacci'ye de uyar → iki doğru cevap olurdu.
+      items = [randInt(rng, 3, 10)];
+      for (let i = 1; i < 5; i++) items.push(items[i - 1] + d0 + i - 1);
+    }
+  } else {
+    items = [randInt(rng, 1, 4), randInt(rng, 1, 4)];
+    for (let i = 2; i < 6; i++) items.push(items[i - 1] + items[i - 2]);
+  }
+
+  const missing = d >= 5 ? randInt(rng, 3, items.length - 1) : items.length - 1;
+  const correct = items[missing];
+  const pool = [...new Set([1, -1, 2, -2, 3, -3, 5, -5].map((x) => correct + x))].filter((x) => x > 0);
+  const shown = items.map((n, i) => (i === missing ? null : n));
+  return assemble(rng, 'number', d, 'Soru işaretinin yerine hangi sayı gelmeli?',
+    { type: 'numbers', items: shown }, correct, sample(rng, pool, 3), (value) => ({ type: 'number', value }));
+}
+
+// --- Görsel bellek ----------------------------------------------------------
+const sameGrid = (a: Grid, b: Grid) => a.size === b.size && a.lit.join() === b.lit.join();
+
+export function generateMemory(rng: Rng, d: number): Question {
+  const size = d <= 3 ? 3 : 4;
+  const count = [3, 4, 5, 5, 6][d - 1];
+  const memorizeMs = [4000, 3500, 3000, 3500, 3000][d - 1];
+  const cells = Array.from({ length: size * size }, (_, i) => i);
+  const lit = sample(rng, cells, count).sort((a, b) => a - b);
+  const correct: Grid = { size, lit };
+
+  // Çeldirici: boyalı bir hücreyi boş bir hücreye kaydır.
+  const distractors: Grid[] = [];
+  while (distractors.length < 3) {
+    const from = pick(rng, lit);
+    const to = pick(rng, cells.filter((c) => !lit.includes(c)));
+    const g: Grid = { size, lit: [...lit.filter((c) => c !== from), to].sort((a, b) => a - b) };
+    if (!distractors.some((x) => sameGrid(x, g))) distractors.push(g);
+  }
+  return assemble(rng, 'memory', d, 'Az önce hangi kutular boyalıydı?',
+    { type: 'memory', grid: correct, memorizeMs }, correct, distractors, (grid) => ({ type: 'grid', grid }));
+}
+
+const GENERATORS: Record<Skill, (rng: Rng, d: number) => Question> = {
+  pattern: generatePattern,
+  matrix: generateMatrix,
+  number: generateNumber,
+  memory: generateMemory,
+};
+
+export const generateQuestion = (rng: Rng, skill: Skill, difficulty: number) =>
+  GENERATORS[skill](rng, Math.max(1, Math.min(5, Math.round(difficulty))));

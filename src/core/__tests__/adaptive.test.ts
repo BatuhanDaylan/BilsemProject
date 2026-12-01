@@ -1,0 +1,67 @@
+import { newProfile, pickSkill, targetDifficulty, update, weakestSkill, type Profile } from '../adaptive';
+import { buildExam } from '../exam';
+import { mulberry32 } from '../random';
+import { SKILLS, type Skill } from '../types';
+
+test('doğru cevap yeteneği artırır, yanlış düşürür', () => {
+  const p = newProfile();
+  expect(update(p, 'matrix', 2, true).matrix.ability).toBeGreaterThan(p.matrix.ability);
+  expect(update(p, 'matrix', 2, false).matrix.ability).toBeLessThan(p.matrix.ability);
+  expect(update(p, 'matrix', 2, true).matrix).toMatchObject({ attempts: 1, correct: 1 });
+});
+
+test('zor soruyu bilmek kolay soruyu bilmekten çok kazandırır', () => {
+  const p = newProfile();
+  expect(update(p, 'number', 5, true).number.ability).toBeGreaterThan(update(p, 'number', 1, true).number.ability);
+});
+
+test('hedef zorluk 1-5 aralığında ve yetenekle artar', () => {
+  expect(targetDifficulty(-10)).toBe(1);
+  expect(targetDifficulty(10)).toBe(5);
+  expect(targetDifficulty(4)).toBeGreaterThan(targetDifficulty(2));
+});
+
+test('soğuk başlangıçta denenmemiş beceriler seçilir', () => {
+  const p = { ...newProfile(), pattern: { ability: 1, attempts: 5, correct: 0 } };
+  const rng = mulberry32(1);
+  for (let i = 0; i < 100; i++) expect(pickSkill(p, rng)).not.toBe('pattern');
+});
+
+test('soğuk başlangıç sonrası en zayıf beceri en sık seçilir', () => {
+  const p = Object.fromEntries(SKILLS.map((s) => [s, { ability: 4, attempts: 5, correct: 4 }])) as Profile;
+  p.memory = { ability: 1, attempts: 5, correct: 1 };
+  const rng = mulberry32(42);
+  const count: Record<string, number> = {};
+  for (let i = 0; i < 2000; i++) {
+    const s = pickSkill(p, rng);
+    count[s] = (count[s] ?? 0) + 1;
+  }
+  SKILLS.filter((s) => s !== 'memory').forEach((s) => expect(count.memory).toBeGreaterThan(count[s] * 2));
+});
+
+test('odak beceri verilince çoğunlukla o seçilir', () => {
+  const rng = mulberry32(3);
+  let hits = 0;
+  for (let i = 0; i < 1000; i++) if (pickSkill(newProfile(), rng, 'number') === 'number') hits++;
+  expect(hits).toBeGreaterThan(650);
+});
+
+test('simülasyon: zayıf beceriye sahip öğrenciyi motor tespit eder', () => {
+  // Gerçek yetenekler: bellek zayıf. Öğrenci P(doğru) olasılığıyla cevaplar.
+  const real: Record<Skill, number> = { pattern: 4, matrix: 4, number: 3.5, memory: 1.5 };
+  const rng = mulberry32(9);
+  let p = newProfile();
+  for (let i = 0; i < 80; i++) {
+    const skill = pickSkill(p, rng);
+    const d = targetDifficulty(p[skill].ability);
+    const correct = rng() < 1 / (1 + Math.exp(-(real[skill] - d)));
+    p = update(p, skill, d, correct);
+  }
+  expect(weakestSkill(p)).toBe('memory');
+});
+
+test('deneme: 20 soru, her beceriden 5', () => {
+  const exam = buildExam(mulberry32(5));
+  expect(exam).toHaveLength(20);
+  SKILLS.forEach((s) => expect(exam.filter((q) => q.skill === s)).toHaveLength(5));
+});

@@ -1,0 +1,45 @@
+# Her yığında geçerli olanlar. Yığına özel kurallar (bin/, node_modules/ vb.) yığın aracının
+# ürettiği .gitignore'dan gelir: dotnet new gitignore, npm create vite, create-expo-app, flutter create.
+
+# --- Sırlar ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+*.p12
+credentials.json
+*service-account*.json
+
+# --- İşletim sistemi / IDE ---
+.DS_Store
+Thumbs.db
+.idea/
+.vs/
+*.user
+
+# --- Expo (create-expo-app .gitignore) ---
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+*.pem
+.env*.local
+*.tsbuildinfo
+/ios
+/android

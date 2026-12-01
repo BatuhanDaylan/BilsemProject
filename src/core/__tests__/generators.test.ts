@@ -1,0 +1,84 @@
+import { generateQuestion } from '../generators';
+import { mulberry32 } from '../random';
+import { SKILLS, type Choice, type Figure, type Question } from '../types';
+
+/*
+ * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
+ * birine uyuyor mu bakar. Doğru soru = tam olarak bir seçenek uyar ve o da answerIndex'tir.
+ */
+
+type Attr = keyof Figure;
+const ATTRS: Attr[] = ['shape', 'color', 'rotation'];
+
+// Şekil dizisi: her özellik ya periyodik (periyot 1-3) ya da (dönme) sabit adımlı artar.
+function sequenceFits(seq: Figure[]): boolean {
+  return ATTRS.every((a) => {
+    const v = seq.map((f) => f[a]);
+    const periodic = [1, 2, 3].some((p) => v.every((x, i) => i < p || x === v[i - p]));
+    if (periodic) return true;
+    if (a !== 'rotation') return false;
+    const r = v as number[];
+    const step = (r[1] - r[0] + 360) % 360;
+    return r.every((x, i) => i === 0 || (x - r[i - 1] + 360) % 360 === step);
+  });
+}
+
+// Matris: her özellik tamamen sabit / satırca sabit / sütunca sabit / latin kare.
+function matrixFits(cells: Figure[]): boolean {
+  const rows = [0, 1, 2].map((r) => cells.slice(r * 3, r * 3 + 3));
+  const cols = [0, 1, 2].map((c) => [cells[c], cells[c + 3], cells[c + 6]]);
+  return ATTRS.every((a) => {
+    const constant = (g: Figure[]) => g.every((f) => f[a] === g[0][a]);
+    const distinct = (g: Figure[]) => new Set(g.map((f) => f[a])).size === 3;
+    return rows.every(constant) || cols.every(constant) || (rows.every(distinct) && cols.every(distinct));
+  });
+}
+
+// Sayı: aritmetik / periyot-2 farklar / sabit ikinci fark / tam sayı oranlı / Fibonacci.
+function numbersFit(n: number[]): boolean {
+  const diffs = n.slice(1).map((x, i) => x - n[i]);
+  const second = diffs.slice(1).map((x, i) => x - diffs[i]);
+  const allEq = (v: number[]) => v.every((x) => x === v[0]);
+  const alt = diffs.every((x, i) => i < 2 || x === diffs[i - 2]);
+  const ratio = n[1] / n[0];
+  const geo = Number.isInteger(ratio) && ratio > 1 && n.every((x, i) => i === 0 || x === n[i - 1] * ratio);
+  const fib = n.every((x, i) => i < 2 || x === n[i - 1] + n[i - 2]);
+  return allEq(diffs) || alt || allEq(second) || geo || fib;
+}
+
+function fits(q: Question, choice: Choice): boolean {
+  const s = q.stimulus;
+  if (s.type === 'sequence' && choice.type === 'figure')
+    return sequenceFits(s.items.map((f) => f ?? choice.figure));
+  if (s.type === 'matrix' && choice.type === 'figure') return matrixFits(s.cells.map((f) => f ?? choice.figure));
+  if (s.type === 'numbers' && choice.type === 'number') return numbersFit(s.items.map((x) => x ?? choice.value));
+  if (s.type === 'memory' && choice.type === 'grid')
+    return choice.grid.size === s.grid.size && choice.grid.lit.join() === s.grid.lit.join();
+  throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
+}
+
+describe.each(SKILLS)('%s üreteci', (skill) => {
+  test.each([1, 2, 3, 4, 5])('zorluk %i: 200 tohumda tek doğru cevap', (d) => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const q = generateQuestion(mulberry32(seed), skill, d);
+      expect(q.options).toHaveLength(4);
+      expect(new Set(q.options.map((o) => JSON.stringify(o))).size).toBe(4);
+      const fitting = q.options.map((o, i) => (fits(q, o) ? i : -1)).filter((i) => i >= 0);
+      if (fitting.length !== 1 || fitting[0] !== q.answerIndex) {
+        throw new Error(`tohum ${seed}: uyan seçenekler ${fitting}, cevap ${q.answerIndex}\n${JSON.stringify(q)}`);
+      }
+    }
+  });
+});
+
+test('aynı tohum aynı soruyu üretir', () => {
+  expect(generateQuestion(mulberry32(7), 'matrix', 3)).toEqual(generateQuestion(mulberry32(7), 'matrix', 3));
+});
+
+test('sayı sorularında seçenekler pozitif', () => {
+  for (let seed = 1; seed <= 200; seed++)
+    for (const d of [1, 2, 3, 4, 5]) {
+      const q = generateQuestion(mulberry32(seed), 'number', d);
+      q.options.forEach((o) => o.type === 'number' && expect(o.value).toBeGreaterThan(0));
+    }
+});
