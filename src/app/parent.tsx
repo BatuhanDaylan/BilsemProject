@@ -6,9 +6,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DailyBars } from '@/components/DailyBars';
 import { C, useLayout } from '@/components/theme';
 import { Button } from '@/components/ui';
+import { isSkillVisible } from '@/core/bank';
 import { buildReport, type Report, type Trend } from '@/core/report';
 import { SKILL_LABELS } from '@/core/types';
 import { fetchReport, listChildren, type Child } from '@/data/remote';
+import { useBank } from '@/state/bank';
 import { useSession } from '@/state/session';
 
 const TREND_TEXT: Record<Exclude<Trend, null>, string> = { up: '↑ yükseliyor', down: '↓ düşüyor', flat: '→ aynı' };
@@ -17,6 +19,7 @@ const TREND_TEXT: Record<Exclude<Trend, null>, string> = { up: '↑ yükseliyor'
 export default function Parent() {
   const { child: active, selectChild } = useSession();
   const { landscape } = useLayout();
+  const bank = useBank();
   const [children, setChildren] = useState<Child[] | null>(null);
   const [childId, setChildId] = useState<string | null>(active?.id ?? null);
   const [report, setReport] = useState<{ id: string; data: Report } | null>(null);
@@ -127,7 +130,7 @@ export default function Parent() {
 
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Beceriler (tüm zamanlar)</Text>
-              {data.skills.map((s) => (
+              {data.skills.filter((s) => isSkillVisible(s.skill, bank.length, s.attempts)).map((s) => (
                 <View key={s.skill} style={styles.skillRow}>
                   <View style={styles.skillHead}>
                     <Text style={[styles.label, s.skill === data.focus && { color: C.danger }]}>

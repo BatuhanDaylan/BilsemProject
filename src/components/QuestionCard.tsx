@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { Choice, Question } from '@/core/types';
 
 import { FigureView } from './FigureView';
-import { GridView, StimulusView } from './StimulusView';
+import { GridView, Rows, StimulusView } from './StimulusView';
 import { C, useLayout } from './theme';
 import { Button } from './ui';
 
@@ -64,15 +64,19 @@ export function QuestionCard({
 
   const optSize = unit * (landscape ? 1.5 : 1.3);
   return (
-    <View style={[styles.body, landscape && { flexDirection: 'row' }]}>
+    // Kaydırılabilir: büyük seçeneklerle kısa ekranlarda "Devam" ekranın altında kesilmesin.
+    <ScrollView contentContainerStyle={[styles.body, landscape && { flexDirection: 'row' }]}>
       <View style={[styles.center, landscape && { flex: 1.2 }]}>
         <Text style={styles.prompt}>{question.prompt}</Text>
         {s.type !== 'memory' && <StimulusView stimulus={s} />}
       </View>
 
       <View style={[styles.center, landscape && { flex: 1 }]}>
-        <View style={[styles.options, { width: optSize * 2 + 16 }]}>
-          {question.options.map((o, i) => {
+        <Rows
+          items={question.options}
+          perRow={2}
+          gap={16}
+          render={(o, i) => {
             const reveal = selected !== null;
             const isAnswer = i === question.answerIndex;
             return (
@@ -92,8 +96,8 @@ export function QuestionCard({
                 <ChoiceContent choice={o} size={optSize} />
               </Pressable>
             );
-          })}
-        </View>
+          }}
+        />
 
         {selected !== null && (
           <View style={styles.center}>
@@ -104,16 +108,15 @@ export function QuestionCard({
           </View>
         )}
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { flex: 1, gap: 24 },
+  body: { flexGrow: 1, gap: 24, paddingBottom: 24 },
   center: { alignItems: 'center', justifyContent: 'center', gap: 20 },
   prompt: { fontSize: 22, fontWeight: '700', color: '#2B2A33', textAlign: 'center' },
   hint: { fontSize: 16, color: '#6B6977' },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
   option: {
     backgroundColor: C.card,
     borderRadius: 18,

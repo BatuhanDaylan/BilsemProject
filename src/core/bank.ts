@@ -1,6 +1,6 @@
 import type { BankItem } from './bankValidation';
 import { shuffle } from './random';
-import type { Question, Rng } from './types';
+import { BANK_SKILLS, type Question, type Rng, type Skill } from './types';
 
 /** Sunucudan gelen onaylı soru (id ile). */
 export type BankQuestion = BankItem & { id: string };
@@ -36,6 +36,10 @@ export function toQuestion(rng: Rng, q: BankQuestion): Question {
     answerIndex: order.indexOf(q.answerIndex),
   };
 }
+
+/** Banka becerisi ancak bankada soru varsa veya daha önce cevap verildiyse gösterilir (boşsa hep "henüz yok" kalırdı). */
+export const isSkillVisible = (skill: Skill, bankSize: number, attempts: number) =>
+  !(BANK_SKILLS as readonly Skill[]).includes(skill) || bankSize > 0 || attempts > 0;
 
 /** Banka sorusunun sunucu id'si (prosedürel soruda null). */
 export const bankId = (questionId: string) => (questionId.startsWith('bank-') ? questionId.slice(5) : null);
