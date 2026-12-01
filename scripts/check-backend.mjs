@@ -2,9 +2,10 @@
 // Çalıştır (proje kökünden): node --env-file=.env scripts/check-backend.mjs
 // İki test velisi oluşturur; supabase/.env'de SUPABASE_DB_URL varsa sonunda yalnızca bunları siler.
 import { randomUUID } from 'node:crypto';
-import fs from 'node:fs';
 
 import { createClient } from '@supabase/supabase-js';
+
+import { connect } from '../supabase/db.mjs';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_KEY;
@@ -98,17 +99,8 @@ process.exit(failed ? 1 : 0);
 
 /** Test velilerini sil (auth.users publishable key ile silinemez → doğrudan DB bağlantısı). */
 async function deleteTestParents() {
-  const dbUrl = (() => {
-    try {
-      return fs.readFileSync('supabase/.env', 'utf8').match(/^SUPABASE_DB_URL=(.+)$/m)?.[1].trim();
-    } catch {
-      return undefined;
-    }
-  })();
-  if (!dbUrl) return console.log(`(test velileri silinmedi: ${createdEmails.join(', ')})`);
-  const { default: pg } = await import('pg');
-  const db = new pg.Client({ connectionString: dbUrl, ssl: { rejectUnauthorized: false } });
-  await db.connect();
+  const db = await connect();
+  if (!db) return console.log(`(test velileri silinmedi: ${createdEmails.join(', ')})`);
   const { rowCount } = await db.query('delete from auth.users where email = any($1)', [createdEmails]);
   await db.end();
   console.log(`(${rowCount} test velisi silindi)`);

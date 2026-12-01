@@ -2,15 +2,37 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { createOutbox } from './outboxCore';
 import { pushAnswers, pushProfile } from './remote';
+import { supabase } from './supabase';
 
-const KEY = 'bilsem.outbox.v1';
+/*
+ * Her velinin kendi kuyruğu. Tek ortak kuyruk olsaydı: A çevrimdışı cevap biriktirip çıkar, B girer →
+ * A'nın cevapları B'nin oturumuyla gider, RLS reddeder (kalıcı hata) ve silinirdi.
+ * A'nın kuyruğu A tekrar giriş yapınca gönderilir. Mantık: outboxCore.ts
+ */
+const boxes = new Map<string, ReturnType<typeof createOutbox>>();
 
-/** Uygulamanın tek kuyruğu: AsyncStorage'da kalıcı, Supabase'e gönderir. Mantık: outboxCore.ts */
-const outbox = createOutbox(
-  { get: () => AsyncStorage.getItem(KEY), set: (v) => AsyncStorage.setItem(KEY, v) },
-  { answers: pushAnswers, profile: pushProfile },
-  (kind, item, error) => console.warn(`[outbox] kalıcı hata, ${kind} atıldı`, error, item),
-);
+/**
+ * Gönderim sürerken veli çıkış yaparsa kalan istekler anon oturumla gider, 42501 alır ve "kalıcı" sayılıp
+ * silinirdi. Oturum o veliye ait değilse kodsuz (geçici) hata at: kayıt kuyrukta kalır.
+ */
+const asUser =
+  <A extends unknown[]>(userId: string, fn: (...args: A) => Promise<void>) =>
+  async (...args: A) => {
+    const { data } = await supabase.auth.getSession();
+    if (data.session?.user.id !== userId) throw new Error('Oturum bu veliye ait değil; gönderim ertelendi');
+    return fn(...args);
+  };
 
-export const enqueue = outbox.enqueue;
-export const flush = outbox.flush;
+export function outboxFor(userId: string) {
+  let box = boxes.get(userId);
+  if (!box) {
+    const key = `bilsem.outbox.v1.${userId}`;
+    box = createOutbox(
+      { get: () => AsyncStorage.getItem(key), set: (v) => AsyncStorage.setItem(key, v) },
+      { answers: asUser(userId, pushAnswers), profile: asUser(userId, pushProfile) },
+      (kind, item, error) => console.warn(`[outbox] kalıcı hata, ${kind} atıldı`, error, item),
+    );
+    boxes.set(userId, box);
+  }
+  return box;
+}

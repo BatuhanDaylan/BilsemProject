@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { mergeProfiles, newProfile, update, type Profile } from '@/core/adaptive';
 import { loadProfile, saveProfile } from '@/core/storage';
 import type { Skill } from '@/core/types';
-import { enqueue, flush } from '@/data/outbox';
+import { outboxFor } from '@/data/outbox';
 import { fetchProfile } from '@/data/remote';
 
 export type Answer = { skill: Skill; difficulty: number; correct: boolean };
@@ -23,7 +23,15 @@ type Ctx = {
 const ProgressContext = createContext<Ctx | null>(null);
 
 /** Seçili çocuğun ilerlemesi: önce cihaz önbelleği, sonra sunucuyla birleştirme. */
-export function ProgressProvider({ childId, children }: { childId: string | null; children: React.ReactNode }) {
+export function ProgressProvider({
+  userId,
+  childId,
+  children,
+}: {
+  userId: string | null; // kuyruk veli başına (outbox.ts)
+  childId: string | null;
+  children: React.ReactNode;
+}) {
   const [profile, setProfile] = useState<Profile>(newProfile);
   const [loadedFor, setLoadedFor] = useState<string | null>(null); // önbelleği yüklenen çocuk
   const ready = childId !== null && loadedFor === childId;
@@ -32,7 +40,8 @@ export function ProgressProvider({ childId, children }: { childId: string | null
   const ref = useRef(profile);
 
   useEffect(() => {
-    if (!childId) return;
+    if (!childId || !userId) return;
+    const outbox = outboxFor(userId);
     let cancelled = false;
     const apply = (p: Profile) => {
       if (cancelled) return;
@@ -42,7 +51,7 @@ export function ProgressProvider({ childId, children }: { childId: string | null
     (async () => {
       apply(await loadProfile(childId));
       if (!cancelled) setLoadedFor(childId);
-      await flush(); // bekleyen çevrimdışı cevaplar önce gitsin
+      await outbox.flush(); // bekleyen çevrimdışı cevaplar önce gitsin
       try {
         const merged = mergeProfiles(ref.current, await fetchProfile(childId));
         apply(merged);
@@ -54,16 +63,17 @@ export function ProgressProvider({ childId, children }: { childId: string | null
     return () => {
       cancelled = true;
     };
-  }, [childId]);
+  }, [userId, childId]);
 
   const record = (a: Answer, mode: Mode) => {
     const p = update(ref.current, a.skill, a.difficulty, a.correct);
     ref.current = p;
     setProfile(p);
-    if (childId) {
+    if (childId && userId) {
+      const outbox = outboxFor(userId);
       saveProfile(childId, p);
       const row = { id: Crypto.randomUUID(), child_id: childId, mode, answered_at: new Date().toISOString(), ...a };
-      enqueue(row, p).then(flush);
+      outbox.enqueue(row, p).then(outbox.flush);
     }
     return p;
   };

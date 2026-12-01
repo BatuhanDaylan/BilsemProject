@@ -22,7 +22,7 @@ function RootNavigator() {
   }, [loading]);
 
   return (
-    <ProgressProvider childId={child?.id ?? null}>
+    <ProgressProvider userId={session?.user.id ?? null} childId={child?.id ?? null}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
         <Stack.Protected guard={signedIn}>
           <Stack.Protected guard={hasChild}>

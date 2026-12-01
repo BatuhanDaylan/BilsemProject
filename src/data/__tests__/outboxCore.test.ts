@@ -117,6 +117,18 @@ test('silinmiş çocuğun özeti (RLS reddi) atılır, diğer çocuğunki gider'
   expect(await box.pending()).toEqual({ answers: 0, profiles: 0 });
 });
 
+test('oturum değişince (kodsuz hata) kuyruk silinmez', async () => {
+  const box = createOutbox(memoryStore(), {
+    answers: async () => {
+      throw new Error('Oturum bu veliye ait değil; gönderim ertelendi'); // outbox.ts asUser
+    },
+    profile: async () => {},
+  });
+  await box.enqueue(answer(), newProfile());
+  await box.flush();
+  expect(await box.pending()).toEqual({ answers: 1, profiles: 1 });
+});
+
 test('aynı anda iki flush tek gönderim yapar', async () => {
   let calls = 0;
   const box = createOutbox(memoryStore(), { answers: async () => void calls++, profile: async () => {} });
