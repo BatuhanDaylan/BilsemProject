@@ -14,6 +14,21 @@ const TARGET_OFFSET = Math.log(0.7 / 0.3);
 export const newProfile = (): Profile =>
   Object.fromEntries(SKILLS.map((s) => [s, { ability: START_ABILITY, attempts: 0, correct: 0 }])) as Profile;
 
+const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
+
+/** Kayıttan gelen güvenilmez veriyi profile çevir; bozuk/eksik beceri varsayılana döner. */
+export function sanitizeProfile(saved: unknown): Profile {
+  const base = newProfile();
+  if (typeof saved !== 'object' || saved === null) return base;
+  for (const s of SKILLS) {
+    const st = (saved as Record<string, Partial<SkillStat> | undefined>)[s];
+    const valid =
+      Number.isFinite(st?.ability) && isCount(st?.attempts) && isCount(st?.correct) && st!.correct! <= st!.attempts!;
+    if (valid) base[s] = { ability: Math.max(MIN, Math.min(MAX, st!.ability!)), attempts: st!.attempts!, correct: st!.correct! };
+  }
+  return base;
+}
+
 export const pCorrect = (ability: number, difficulty: number) => 1 / (1 + Math.exp(-(ability - difficulty)));
 
 export const targetDifficulty = (ability: number) =>

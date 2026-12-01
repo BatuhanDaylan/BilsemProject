@@ -1,4 +1,4 @@
-import { newProfile, pickSkill, targetDifficulty, update, weakestSkill, type Profile } from '../adaptive';
+import { newProfile, pickSkill, sanitizeProfile, targetDifficulty, update, weakestSkill, type Profile } from '../adaptive';
 import { buildExam } from '../exam';
 import { mulberry32 } from '../random';
 import { SKILLS, type Skill } from '../types';
@@ -64,4 +64,34 @@ test('deneme: 20 soru, her beceriden 5', () => {
   const exam = buildExam(mulberry32(5));
   expect(exam).toHaveLength(20);
   SKILLS.forEach((s) => expect(exam.filter((q) => q.skill === s)).toHaveLength(5));
+});
+
+describe('sanitizeProfile (kayıttan gelen güvenilmez veri)', () => {
+  test('geçerli kayıt aynen korunur', () => {
+    const p = update(newProfile(), 'number', 3, true);
+    expect(sanitizeProfile(JSON.parse(JSON.stringify(p)))).toEqual(p);
+  });
+
+  test.each([null, 'metin', 42, []])('nesne değilse varsayılan: %p', (raw) => {
+    expect(sanitizeProfile(raw)).toEqual(newProfile());
+  });
+
+  test('bozuk beceri varsayılana döner, sağlamlar korunur, sonuç NaN üretmez', () => {
+    const good = { ability: 3, attempts: 4, correct: 2 };
+    const p = sanitizeProfile({
+      pattern: { ability: 'x', attempts: 1, correct: 0 },
+      matrix: { ability: 2 }, // eksik sayaçlar
+      number: { ability: 2, attempts: 1, correct: 5 }, // doğru > deneme
+      memory: good,
+    });
+    expect(p.pattern).toEqual(newProfile().pattern);
+    expect(p.matrix).toEqual(newProfile().matrix);
+    expect(p.number).toEqual(newProfile().number);
+    expect(p.memory).toEqual(good);
+    expect(Number.isNaN(update(p, 'pattern', 2, true).pattern.ability)).toBe(false);
+  });
+
+  test('aralık dışı yetenek sınırlara çekilir', () => {
+    expect(sanitizeProfile({ memory: { ability: 99, attempts: 1, correct: 1 } }).memory.ability).toBe(5.5);
+  });
 });
