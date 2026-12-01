@@ -1,22 +1,24 @@
+import { Image } from 'expo-image';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TextField } from '@/components/TextField';
-import { C } from '@/components/theme';
-import { Button } from '@/components/ui';
+import { C, R, S, T, useLayout } from '@/components/theme';
+import { Badge, Button, Card, ScreenTitle } from '@/components/ui';
 import { supabase, supabaseConfigError } from '@/data/supabase';
 
 const MESSAGES: Record<string, string> = {
   invalid_credentials: 'E-posta veya şifre hatalı.',
-  user_already_exists: 'Bu e-posta ile zaten bir hesap var. Giriş yapmayı dene.',
-  weak_password: 'Şifre çok zayıf; en az 6 karakter kullan.',
-  email_address_invalid: 'Geçerli bir e-posta adresi gir.',
-  over_request_rate_limit: 'Çok fazla deneme yapıldı; biraz sonra tekrar dene.',
+  user_already_exists: 'Bu e-posta ile zaten bir hesap var. Giriş yapmayı deneyebilirsiniz.',
+  weak_password: 'Şifre çok zayıf; en az 6 karakter kullanın.',
+  email_address_invalid: 'Geçerli bir e-posta adresi girin.',
+  over_request_rate_limit: 'Çok fazla deneme yapıldı; biraz sonra tekrar deneyin.',
 };
 
 /** Veli girişi/kaydı. Başarılı oturumda kök düzen kendiliğinden yönlendirir. */
 export default function SignIn() {
+  const { landscape } = useLayout();
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -24,7 +26,9 @@ export default function SignIn() {
   const [message, setMessage] = useState<string | null>(supabaseConfigError);
 
   const submit = async () => {
-    if (!email.trim() || password.length < 6) return setMessage('E-posta ve en az 6 karakterli şifre gir.');
+    if (!email.trim() || password.length < 6) {
+      return setMessage('E-posta adresinizi ve en az 6 karakterli şifrenizi girin.');
+    }
     setBusy(true);
     setMessage(null);
     const creds = { email: email.trim(), password };
@@ -32,18 +36,39 @@ export default function SignIn() {
       mode === 'in' ? await supabase.auth.signInWithPassword(creds) : await supabase.auth.signUp(creds);
     setBusy(false);
     if (error) return setMessage((error.code && MESSAGES[error.code]) || error.message);
-    if (mode === 'up' && !data.session) setMessage('Hesap açıldı. E-postana gelen bağlantıyla onaylayıp giriş yap.');
+    if (mode === 'up' && !data.session) {
+      setMessage('Hesabınız açıldı. E-postanıza gelen bağlantıyla onaylayıp giriş yapabilirsiniz.');
+    }
   };
 
   return (
-    <SafeAreaView style={{ flex: 1 }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-          <View style={styles.card}>
-            <Text style={styles.title}>Bilsem Hazırlık</Text>
-            <Text style={styles.sub}>
-              {mode === 'in' ? 'Veli girişi' : 'Veli hesabı oluştur'} · çocuğunun ilerlemesi bu hesapta saklanır
-            </Text>
+    <SafeAreaView style={styles.safe}>
+      <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={[styles.page, landscape && styles.pageLandscape]} keyboardShouldPersistTaps="handled">
+          <View style={[styles.hero, landscape && styles.heroLandscape]}>
+            <Image
+              source={require('@/assets/images/maskot.jpg')}
+              contentFit="contain"
+              accessibilityLabel="Bilsem maskotu"
+              style={[styles.mascot, landscape && styles.mascotLandscape]}
+            />
+            <ScreenTitle
+              title="Bilsem Hazırlık"
+              subtitle="Çocuğunuzun ilerlemesi güvenle veli hesabınızda saklanır."
+              align="center"
+            />
+          </View>
+
+          <Card style={styles.card}>
+            <View style={styles.cardHeader}>
+              <Badge label={mode === 'in' ? 'Veli girişi' : 'Yeni veli hesabı'} tone="primary" />
+              <Text style={styles.cardLead}>
+                {mode === 'in'
+                  ? 'Kayıtlı e-posta adresinizle devam edin.'
+                  : 'Birkaç saniyede ücretsiz veli hesabı oluşturun.'}
+              </Text>
+            </View>
+
             <TextField
               label="E-posta"
               value={email}
@@ -62,17 +87,32 @@ export default function SignIn() {
               placeholder="En az 6 karakter"
               onSubmitEditing={submit}
             />
-            {message && <Text style={styles.message}>{message}</Text>}
-            <Button title={busy ? 'Bekle...' : mode === 'in' ? 'Giriş yap' : 'Hesap oluştur'} onPress={busy ? () => {} : submit} />
-            <Button
-              title={mode === 'in' ? 'Hesabın yok mu? Kayıt ol' : 'Hesabın var mı? Giriş yap'}
-              variant="ghost"
-              onPress={() => {
-                setMode(mode === 'in' ? 'up' : 'in');
-                setMessage(supabaseConfigError);
-              }}
-            />
-          </View>
+
+            {message ? (
+              <View style={styles.messageBox}>
+                <Text style={styles.message}>{message}</Text>
+              </View>
+            ) : null}
+
+            <View style={styles.actions}>
+              <Button
+                title={busy ? 'Bekle...' : mode === 'in' ? 'Giriş yap' : 'Hesap oluştur'}
+                onPress={busy ? () => {} : submit}
+              />
+              <Button
+                title={mode === 'in' ? 'Hesabınız yok mu? Kayıt olun' : 'Hesabınız var mı? Giriş yapın'}
+                variant="ghost"
+                onPress={() => {
+                  setMode(mode === 'in' ? 'up' : 'in');
+                  setMessage(supabaseConfigError);
+                }}
+              />
+            </View>
+
+            <Text style={styles.privacy}>
+              Çocuğunuzun yalnızca takma adını ve sınıfını saklıyoruz; kişisel bilgi talep edilmez.
+            </Text>
+          </Card>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -80,19 +120,69 @@ export default function SignIn() {
 }
 
 const styles = StyleSheet.create({
-  page: { flexGrow: 1, justifyContent: 'center', padding: 24 },
+  safe: { flex: 1 },
+  page: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: S.lg,
+    gap: S.lg,
+  },
+  pageLandscape: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: S.xl,
+  },
+  hero: {
+    alignItems: 'center',
+    gap: S.sm,
+    maxWidth: 420,
+    width: '100%',
+  },
+  heroLandscape: {
+    flex: 1,
+    maxWidth: 360,
+  },
+  mascot: {
+    width: 112,
+    height: 112,
+  },
+  mascotLandscape: {
+    width: 140,
+    height: 140,
+  },
   card: {
     width: '100%',
-    maxWidth: 480,
-    alignSelf: 'center',
-    gap: 16,
-    backgroundColor: C.card,
-    borderRadius: 24,
-    padding: 28,
-    borderWidth: 2,
-    borderColor: C.border,
+    maxWidth: 460,
   },
-  title: { fontSize: 32, fontWeight: '800', color: C.text, textAlign: 'center' },
-  sub: { fontSize: 16, color: C.muted, textAlign: 'center', marginBottom: 8 },
-  message: { fontSize: 16, color: C.danger, textAlign: 'center' },
+  cardHeader: {
+    alignItems: 'flex-start',
+    gap: S.xs,
+  },
+  cardLead: {
+    ...T.caption,
+  },
+  messageBox: {
+    backgroundColor: C.dangerBg,
+    borderWidth: 1.5,
+    borderColor: C.danger,
+    borderRadius: R.md,
+    paddingHorizontal: S.md,
+    paddingVertical: S.sm,
+  },
+  message: {
+    ...T.caption,
+    color: C.danger,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  actions: {
+    gap: S.xs,
+    marginTop: S.xs,
+  },
+  privacy: {
+    ...T.caption,
+    textAlign: 'center',
+  },
 });

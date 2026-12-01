@@ -5,7 +5,7 @@ import type { Choice, Question } from '@/core/types';
 
 import { FigureView } from './FigureView';
 import { GridView, Rows, StimulusView } from './StimulusView';
-import { C, useLayout } from './theme';
+import { C, R, S, SHADOW, T, useLayout } from './theme';
 import { Button } from './ui';
 
 function ChoiceContent({ choice, size }: { choice: Choice; size: number }) {
@@ -57,7 +57,9 @@ export function QuestionCard({
       <View style={styles.center}>
         <Text style={styles.prompt}>Kutuları aklında tut!</Text>
         <StimulusView stimulus={s} />
-        <Text style={styles.hint}>{Math.round(memorizeMs / 1000)} saniye sonra kaybolacak</Text>
+        <View style={styles.hintPill}>
+          <Text style={styles.hint}>{Math.round(memorizeMs / 1000)} saniye sonra kaybolacak</Text>
+        </View>
       </View>
     );
   }
@@ -79,6 +81,9 @@ export function QuestionCard({
           render={(o, i) => {
             const reveal = selected !== null;
             const isAnswer = i === question.answerIndex;
+            const isWrongPick = reveal && i === selected && !isAnswer;
+            const isRightReveal = reveal && isAnswer;
+            const isDimmed = reveal && !isAnswer && i !== selected;
             return (
               <Pressable
                 key={i}
@@ -88,22 +93,35 @@ export function QuestionCard({
                 style={({ pressed }) => [
                   styles.option,
                   { width: optSize, height: optSize },
-                  pressed && !reveal && { borderColor: C.primary },
-                  reveal && isAnswer && { borderColor: C.success, backgroundColor: C.successBg },
-                  reveal && i === selected && !isAnswer && { borderColor: C.danger, backgroundColor: C.dangerBg },
+                  pressed && !reveal && styles.optionPressed,
+                  isRightReveal && styles.optionCorrect,
+                  isWrongPick && styles.optionWrong,
+                  isDimmed && styles.optionDimmed,
                 ]}
               >
                 <ChoiceContent choice={o} size={optSize} />
+                {isRightReveal ? (
+                  <View style={[styles.mark, styles.markCorrect]}>
+                    <Text style={styles.markText}>✓</Text>
+                  </View>
+                ) : null}
+                {isWrongPick ? (
+                  <View style={[styles.mark, styles.markWrong]}>
+                    <Text style={styles.markText}>✕</Text>
+                  </View>
+                ) : null}
               </Pressable>
             );
           }}
         />
 
         {selected !== null && (
-          <View style={styles.center}>
-            <Text style={[styles.feedback, { color: correct ? C.success : C.danger }]}>
-              {correct ? 'Harika, doğru!' : 'Olmadı, doğrusu yeşil olan.'}
-            </Text>
+          <View style={styles.feedbackWrap}>
+            <View style={[styles.feedbackBanner, correct ? styles.feedbackCorrect : styles.feedbackWrong]}>
+              <Text style={[styles.feedback, { color: correct ? C.success : C.danger }]}>
+                {correct ? 'Harika, doğru bildin!' : 'Neredeyse! Doğrusu yeşil olan.'}
+              </Text>
+            </View>
             <Button title="Devam" onPress={() => onDone(correct)} />
           </View>
         )}
@@ -113,19 +131,70 @@ export function QuestionCard({
 }
 
 const styles = StyleSheet.create({
-  body: { flexGrow: 1, gap: 24, paddingBottom: 24 },
+  body: { flexGrow: 1, gap: S.lg, paddingBottom: S.lg },
   center: { alignItems: 'center', justifyContent: 'center', gap: 20 },
-  prompt: { fontSize: 22, fontWeight: '700', color: '#2B2A33', textAlign: 'center' },
-  hint: { fontSize: 16, color: '#6B6977' },
+  prompt: { ...T.heading, fontSize: 22, lineHeight: 30, textAlign: 'center', paddingHorizontal: S.sm },
+  hintPill: {
+    backgroundColor: C.accentSoft,
+    paddingHorizontal: S.md,
+    paddingVertical: S.xs,
+    borderRadius: R.pill,
+  },
+  hint: { ...T.label, color: C.accent },
   option: {
     backgroundColor: C.card,
-    borderRadius: 18,
+    borderRadius: R.lg,
     borderWidth: 3,
+    borderBottomWidth: 5,
     borderColor: C.border,
     alignItems: 'center',
     justifyContent: 'center',
+    ...SHADOW.card,
   },
-  num: { color: C.text, fontWeight: '700' },
+  optionPressed: {
+    borderColor: C.primary,
+    backgroundColor: C.primarySoft,
+    borderBottomWidth: 3,
+    transform: [{ scale: 0.97 }],
+  },
+  optionCorrect: {
+    borderColor: C.success,
+    borderWidth: 4,
+    borderBottomWidth: 6,
+    backgroundColor: C.successBg,
+  },
+  optionWrong: {
+    borderColor: C.danger,
+    borderWidth: 4,
+    borderBottomWidth: 6,
+    backgroundColor: C.dangerBg,
+  },
+  optionDimmed: {
+    opacity: 0.55,
+  },
+  mark: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 28,
+    height: 28,
+    borderRadius: R.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  markCorrect: { backgroundColor: C.success },
+  markWrong: { backgroundColor: C.danger },
+  markText: { color: C.primaryText, fontSize: 16, fontWeight: '800' },
+  num: { color: C.text, fontWeight: '800' },
   word: { color: C.text, fontWeight: '700', textAlign: 'center', paddingHorizontal: 8 },
-  feedback: { fontSize: 22, fontWeight: '700' },
+  feedbackWrap: { alignItems: 'center', gap: S.md, width: '100%' },
+  feedbackBanner: {
+    paddingHorizontal: S.lg,
+    paddingVertical: S.sm,
+    borderRadius: R.pill,
+    borderWidth: 2,
+  },
+  feedbackCorrect: { backgroundColor: C.successBg, borderColor: C.success },
+  feedbackWrong: { backgroundColor: C.dangerBg, borderColor: C.danger },
+  feedback: { ...T.heading, textAlign: 'center' },
 });

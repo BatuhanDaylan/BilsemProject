@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Report } from '@/core/report';
 
-import { C } from './theme';
+import { C, R, S, T } from './theme';
 
 const HEIGHT = 120;
 
@@ -17,10 +17,10 @@ export function DailyBars({ daily }: { daily: Report['daily'] }) {
   const sel = daily[selected];
 
   return (
-    <View style={{ gap: 10 }}>
+    <View style={styles.wrap}>
       <View style={styles.plot}>
         {daily.map((d, i) => {
-          const h = d.attempts ? Math.max(6, (d.attempts / max) * HEIGHT) : 2; // boş gün: taban çizgisi
+          const h = d.attempts ? Math.max(8, (d.attempts / max) * HEIGHT) : 3; // boş gün: taban çizgisi
           return (
             <Pressable
               key={d.day}
@@ -48,28 +48,50 @@ export function DailyBars({ daily }: { daily: Report['daily'] }) {
           </Text>
         ))}
       </View>
-      <Text style={styles.caption}>
-        {sel.label}: {sel.attempts ? `${sel.attempts} soru, ${sel.correct} doğru` : 'çalışma yok'}
-      </Text>
+      <View style={styles.captionPill}>
+        <Text style={styles.caption}>
+          {sel.label}: {sel.attempts ? `${sel.attempts} soru, ${sel.correct} doğru` : 'çalışma yok'}
+        </Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  wrap: { gap: S.sm },
   plot: {
     height: HEIGHT,
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 2, // çubuklar arası yüzey boşluğu
-    borderBottomWidth: 1,
+    gap: 4, // çubuklar arası yüzey boşluğu
+    borderBottomWidth: 2,
     borderColor: C.border,
   },
   slot: { flex: 1, height: '100%', justifyContent: 'flex-end', paddingHorizontal: 4 }, // dokunma alanı çubuktan büyük
-  bar: { backgroundColor: C.primary, borderTopLeftRadius: 4, borderTopRightRadius: 4, opacity: 0.75 },
-  barSelected: { opacity: 1 },
-  empty: { backgroundColor: C.border, opacity: 1 },
-  labels: { flexDirection: 'row', gap: 2 },
-  label: { flex: 1, textAlign: 'center', fontSize: 13, color: C.muted },
-  labelSelected: { color: C.text, fontWeight: '700' },
-  caption: { fontSize: 15, color: C.text, textAlign: 'center' },
+  bar: {
+    backgroundColor: C.primary,
+    borderTopLeftRadius: R.sm,
+    borderTopRightRadius: R.sm,
+    opacity: 0.45,
+  },
+  barSelected: {
+    opacity: 1,
+  },
+  empty: {
+    backgroundColor: C.border,
+    borderTopLeftRadius: 2,
+    borderTopRightRadius: 2,
+    opacity: 1,
+  },
+  labels: { flexDirection: 'row', gap: 4 },
+  label: { flex: 1, textAlign: 'center', ...T.caption },
+  labelSelected: { color: C.primary, fontWeight: '700' },
+  captionPill: {
+    alignSelf: 'center',
+    backgroundColor: C.surface,
+    paddingHorizontal: S.md,
+    paddingVertical: S.xs,
+    borderRadius: R.pill,
+  },
+  caption: { ...T.caption, color: C.text, fontWeight: '600', textAlign: 'center' },
 });

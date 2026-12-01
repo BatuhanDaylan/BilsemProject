@@ -4,8 +4,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { QuestionCard } from '@/components/QuestionCard';
-import { C } from '@/components/theme';
-import { Button, Difficulty } from '@/components/ui';
+import { C, R, S, SHADOW, T } from '@/components/theme';
+import { Badge, Button, Difficulty } from '@/components/ui';
 import type { Profile } from '@/core/adaptive';
 import { nextQuestion } from '@/core/next';
 import { mulberry32 } from '@/core/random';
@@ -39,21 +39,25 @@ export default function Study() {
     router.replace('/results');
   };
 
+  const correctCount = answers.filter((a) => a.correct).length;
+
   return (
     <SafeAreaView style={styles.page}>
       <View style={styles.header}>
-        <View>
-          <Text style={styles.skill}>
-            {SKILL_LABELS[question.skill]}
-            {focus ? ' · odak çalışma' : ''}
-          </Text>
+        <View style={styles.meta}>
+          <View style={styles.skillRow}>
+            <Text style={styles.skill}>{SKILL_LABELS[question.skill]}</Text>
+            {focus ? <Badge label="Odak" tone="accent" /> : null}
+          </View>
           <Difficulty level={question.difficulty} />
         </View>
-        <Text style={styles.count}>
-          {answers.filter((a) => a.correct).length} / {answers.length} doğru
-        </Text>
-        <Button title="Bitir" variant="ghost" onPress={finish} />
+
+        <View style={styles.right}>
+          <Badge label={`${correctCount} / ${answers.length} doğru`} tone="primary" />
+          <Button title="Bitir" variant="ghost" onPress={finish} />
+        </View>
       </View>
+
       {/* Sayaç: aynı banka sorusu üst üste gelse de kart sıfırlansın (yoksa önceki cevapta takılır). */}
       <QuestionCard key={`${answers.length}-${question.id}`} question={question} feedback onDone={onDone} />
     </SafeAreaView>
@@ -61,8 +65,42 @@ export default function Study() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, padding: 16, gap: 8 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  skill: { fontSize: 18, fontWeight: '700', color: C.text },
-  count: { fontSize: 17, color: C.muted },
+  page: {
+    flex: 1,
+    paddingHorizontal: S.md,
+    paddingTop: S.sm,
+    paddingBottom: S.sm,
+    gap: S.sm,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: S.sm,
+    backgroundColor: C.card,
+    borderRadius: R.lg,
+    borderWidth: 2,
+    borderColor: C.border,
+    paddingHorizontal: S.md,
+    paddingVertical: S.sm,
+    ...SHADOW.card,
+  },
+  meta: {
+    flex: 1,
+    gap: 2,
+  },
+  skillRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: S.xs,
+  },
+  skill: {
+    ...T.label,
+  },
+  right: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: S.xs,
+  },
 });
