@@ -1,26 +1,46 @@
+import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
-import { C } from './theme';
+import { C, R, S, T } from './theme';
 
-export function TextField({ label, ...props }: TextInputProps & { label: string }) {
+export function TextField({ label, onFocus, onBlur, style, ...props }: TextInputProps & { label: string }) {
+  const [focused, setFocused] = useState(false);
+
   return (
-    <View style={{ gap: 6, alignSelf: 'stretch' }}>
+    <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput placeholderTextColor={C.muted} style={styles.input} {...props} />
+      <TextInput
+        placeholderTextColor={C.muted}
+        style={[styles.input, focused && styles.inputFocused, style]}
+        onFocus={(e) => {
+          setFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
+        {...props}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  label: { fontSize: 16, fontWeight: '600', color: C.text },
+  wrap: { gap: S.xs, alignSelf: 'stretch' },
+  label: { ...T.label },
   input: {
     backgroundColor: C.card,
     borderWidth: 2,
     borderColor: C.border,
-    borderRadius: 14,
-    paddingHorizontal: 16,
+    borderRadius: R.md,
+    paddingHorizontal: S.md,
     paddingVertical: 14,
     fontSize: 18,
     color: C.text,
+  },
+  inputFocused: {
+    borderColor: C.primary,
+    backgroundColor: C.primarySoft,
   },
 });

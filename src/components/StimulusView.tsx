@@ -1,13 +1,15 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { Figure, Grid, Stimulus } from '@/core/types';
 
 import { FigureView } from './FigureView';
-import { C, useLayout } from './theme';
+import { C, R, S, SHADOW, T, useLayout } from './theme';
 
-function Cell({ size, children }: { size: number; children?: React.ReactNode }) {
+function Cell({ size, children }: { size: number; children?: ReactNode }) {
+  const missing = children === undefined;
   return (
-    <View style={[styles.cell, { width: size, height: size }]}>
+    <View style={[styles.cell, missing && styles.cellMissing, { width: size, height: size }]}>
       {children ?? <Text style={[styles.qmark, { fontSize: size * 0.5 }]}>?</Text>}
     </View>
   );
@@ -23,7 +25,7 @@ const figureCell = (f: Figure | null, i: number, size: number) => (
  * Satır satır çizilir (flexWrap değil): hücre = boyut/n ondalık çıkınca yuvarlama son hücreyi alt satıra
  * kaydırıyordu (telefonda 3×3 ızgara 2 sütuna dönüp seçeneklerin üstüne biniyordu).
  */
-export function Rows<T>({ items, perRow, gap, render }: { items: T[]; perRow: number; gap: number; render: (item: T, i: number) => React.ReactNode }) {
+export function Rows<T>({ items, perRow, gap, render }: { items: T[]; perRow: number; gap: number; render: (item: T, i: number) => ReactNode }) {
   const rows = Array.from({ length: Math.ceil(items.length / perRow) }, (_, r) => items.slice(r * perRow, r * perRow + perRow));
   return (
     <View style={{ gap }}>
@@ -45,7 +47,7 @@ export function GridView({ grid, size }: { grid: Grid; size: number }) {
       gap={0}
       render={(i) => (
         <View key={i} style={{ width: cell, height: cell, padding: 2 }}>
-          <View style={[styles.gridCell, grid.lit.includes(i) && { backgroundColor: C.lit, borderColor: C.lit }]} />
+          <View style={[styles.gridCell, grid.lit.includes(i) && styles.gridCellLit]} />
         </View>
       )}
     />
@@ -103,17 +105,43 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
   cell: {
     backgroundColor: C.card,
-    borderRadius: 14,
+    borderRadius: R.md,
     borderWidth: 2,
+    borderBottomWidth: 3,
     borderColor: C.border,
     alignItems: 'center',
     justifyContent: 'center',
+    ...SHADOW.card,
+  },
+  cellMissing: {
+    backgroundColor: C.accentSoft,
+    borderColor: C.accent,
+    borderStyle: 'dashed',
+    borderBottomWidth: 2,
   },
   qmark: { color: C.accent, fontWeight: '800' },
-  num: { color: C.text, fontWeight: '700' },
-  textCard: { backgroundColor: C.card, borderRadius: 18, borderWidth: 2, borderColor: C.border, padding: 24 },
-  textBody: { fontSize: 26, lineHeight: 36, fontWeight: '700', color: C.text, textAlign: 'center' },
+  num: { color: C.text, fontWeight: '800' },
+  textCard: {
+    backgroundColor: C.card,
+    borderRadius: R.lg,
+    borderWidth: 2,
+    borderBottomWidth: 4,
+    borderColor: C.border,
+    padding: S.lg,
+    ...SHADOW.card,
+  },
+  textBody: { fontSize: 25, lineHeight: 35, fontWeight: '700', color: C.text, textAlign: 'center' },
   mirror: { width: 0, borderLeftWidth: 4, borderStyle: 'dashed', borderColor: C.accent },
-  mirrorLabel: { fontSize: 16, color: C.accent, fontWeight: '700' },
-  gridCell: { flex: 1, borderRadius: 8, borderWidth: 2, borderColor: C.border, backgroundColor: C.card },
+  mirrorLabel: { ...T.label, color: C.accent },
+  gridCell: {
+    flex: 1,
+    borderRadius: R.sm - 2,
+    borderWidth: 2,
+    borderColor: C.border,
+    backgroundColor: C.card,
+  },
+  gridCellLit: {
+    backgroundColor: C.lit,
+    borderColor: C.primaryDark,
+  },
 });

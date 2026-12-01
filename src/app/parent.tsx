@@ -4,8 +4,8 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DailyBars } from '@/components/DailyBars';
-import { C, useLayout } from '@/components/theme';
-import { Button } from '@/components/ui';
+import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
+import { Badge, Button, Card, ScreenTitle } from '@/components/ui';
 import { isSkillVisible } from '@/core/bank';
 import { buildReport, type Report, type Trend } from '@/core/report';
 import { SKILL_LABELS } from '@/core/types';
@@ -13,7 +13,17 @@ import { fetchReport, listChildren, type Child } from '@/data/remote';
 import { useBank } from '@/state/bank';
 import { useSession } from '@/state/session';
 
-const TREND_TEXT: Record<Exclude<Trend, null>, string> = { up: '↑ yükseliyor', down: '↓ düşüyor', flat: '→ aynı' };
+const TREND_TEXT: Record<Exclude<Trend, null>, string> = {
+  up: '↑ yükseliyor',
+  down: '↓ düşüyor',
+  flat: '→ sabit',
+};
+
+const TREND_COLOR: Record<Exclude<Trend, null>, string> = {
+  up: C.success,
+  down: C.danger,
+  flat: C.muted,
+};
 
 /** Veli paneli: sayılar sunucuda cevap günlüğünden hesaplanır (tüm cihazlar dahil). */
 export default function Parent() {
@@ -32,7 +42,7 @@ export default function Parent() {
         setChildren(list);
         setChildId((cur) => cur ?? list[0]?.id ?? null);
       })
-      .catch(() => setError('Çocuklar yüklenemedi. İnternet bağlantını kontrol et.'));
+      .catch(() => setError('Çocuk profilleri yüklenemedi. İnternet bağlantınızı kontrol edin.'));
   }, [reload]);
 
   useEffect(() => {
@@ -40,7 +50,7 @@ export default function Parent() {
     let cancelled = false;
     fetchReport(childId)
       .then((raw) => !cancelled && setReport({ id: childId, data: buildReport(raw) }))
-      .catch(() => !cancelled && setError('Rapor yüklenemedi. İnternet bağlantını kontrol et.'));
+      .catch(() => !cancelled && setError('Rapor yüklenemedi. İnternet bağlantınızı kontrol edin.'));
     return () => {
       cancelled = true;
     };
@@ -56,31 +66,39 @@ export default function Parent() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1 }}>
+    <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.page}>
         <View style={styles.header}>
-          <Text style={styles.title}>Veli paneli</Text>
+          <View style={styles.headerTitle}>
+            <ScreenTitle
+              title="Veli paneli"
+              subtitle={child ? `${child.name} · ${child.grade}. sınıf ilerleme özeti` : 'Haftalık çalışma ve beceri özeti'}
+            />
+          </View>
           <Button title="Kapat" variant="ghost" onPress={() => router.back()} />
         </View>
 
-        {children && children.length > 1 && (
+        {children && children.length > 1 ? (
           <View style={styles.tabs}>
-            {children.map((c) => (
-              <Pressable
-                key={c.id}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: c.id === childId }}
-                onPress={() => setChildId(c.id)}
-                style={[styles.tab, c.id === childId && styles.tabOn]}
-              >
-                <Text style={[styles.tabText, c.id === childId && { color: C.primaryText }]}>{c.name}</Text>
-              </Pressable>
-            ))}
+            {children.map((c) => {
+              const selected = c.id === childId;
+              return (
+                <Pressable
+                  key={c.id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  onPress={() => setChildId(c.id)}
+                  style={[styles.tab, selected && styles.tabOn]}
+                >
+                  <Text style={[styles.tabText, selected && styles.tabTextOn]}>{c.name}</Text>
+                </Pressable>
+              );
+            })}
           </View>
-        )}
+        ) : null}
 
-        {error && (
-          <View style={styles.card}>
+        {error ? (
+          <Card>
             <Text style={styles.error}>{error}</Text>
             <Button
               title="Tekrar dene"
@@ -90,76 +108,104 @@ export default function Parent() {
                 setReload((n) => n + 1);
               }}
             />
-          </View>
-        )}
-        {children?.length === 0 && <Text style={styles.muted}>Henüz çocuk eklenmedi.</Text>}
-        {!error && childId && !data && <ActivityIndicator color={C.primary} style={{ marginTop: 40 }} />}
+          </Card>
+        ) : null}
 
-        {data && child && (
+        {children?.length === 0 ? (
+          <Card>
+            <Text style={styles.muted}>Henüz çocuk profili eklenmedi.</Text>
+          </Card>
+        ) : null}
+
+        {!error && childId && !data ? <ActivityIndicator color={C.primary} style={styles.loader} /> : null}
+
+        {data && child ? (
           <>
             <View style={styles.tiles}>
-              <Tile value={String(data.week.attempts)} label="soru (7 gün)" />
+              <Tile value={String(data.week.attempts)} label="soru (son 7 gün)" />
               <Tile value={data.week.accuracy === null ? '–' : `%${data.week.accuracy}`} label="doğru oranı" />
               <Tile value={`${data.week.activeDays}/7`} label="çalışılan gün" />
             </View>
 
-            <View style={[styles.row, landscape && { flexDirection: 'row' }]}>
-              <View style={[styles.card, landscape && { flex: 1 }]}>
-                <Text style={styles.cardTitle}>Günlük soru sayısı</Text>
+            <View style={[styles.row, landscape && styles.rowLandscape]}>
+              <Card style={[styles.cardFlex, landscape && styles.half]}>
+                <View style={styles.cardHead}>
+                  <Text style={styles.cardTitle}>Günlük çalışma</Text>
+                  <Text style={styles.muted}>Son 7 günde çözülen soru sayısı</Text>
+                </View>
                 <DailyBars daily={data.daily} />
-              </View>
+              </Card>
 
-              <View style={[styles.card, landscape && { flex: 1 }]}>
-                <Text style={styles.cardTitle}>Bu hafta</Text>
+              <Card style={[styles.cardFlex, landscape && styles.half]}>
+                <Text style={styles.cardTitle}>Bu haftaki öneri</Text>
                 {data.focus ? (
                   <>
+                    <View style={styles.focusBadgeWrap}>
+                      <Badge label={SKILL_LABELS[data.focus]} tone="danger" />
+                    </View>
                     <Text style={styles.body}>
-                      {child.name} en çok <Text style={{ fontWeight: '700' }}>{SKILL_LABELS[data.focus]}</Text>{' '}
-                      sorularında zorlanıyor. Kısa ve sık çalışmalar bu alanda en çok fark yaratır.
+                      {child.name} bu hafta en çok{' '}
+                      <Text style={styles.bold}>{SKILL_LABELS[data.focus]}</Text> sorularında zorlanıyor. Kısa ve
+                      düzenli tekrarlar bu alanda belirgin ilerleme sağlar.
                     </Text>
                     <Button title={`${SKILL_LABELS[data.focus]} çalıştır`} onPress={studyFocus} />
                   </>
                 ) : (
                   <Text style={styles.body}>
-                    Öneri için bir becerinin en az 5 cevabı olmalı. {child.name} çalıştıkça burada odaklanılacak
-                    alanı göstereceğiz.
+                    Öneri oluşturabilmemiz için bir beceride en az 5 cevap gerekiyor. {child.name} çalıştıkça
+                    odaklanılacak alanı burada göstereceğiz.
                   </Text>
                 )}
-              </View>
+              </Card>
             </View>
 
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Beceriler (tüm zamanlar)</Text>
-              {data.skills.filter((s) => isSkillVisible(s.skill, bank.length, s.attempts)).map((s) => (
-                <View key={s.skill} style={styles.skillRow}>
-                  <View style={styles.skillHead}>
-                    <Text style={[styles.label, s.skill === data.focus && { color: C.danger }]}>
-                      {s.label}
-                      {s.skill === data.focus ? '  · odak alanı' : ''}
-                    </Text>
-                    <Text style={styles.muted}>
-                      {s.accuracy === null ? 'henüz yok' : `%${s.accuracy} · ${s.attempts} soru`}
-                      {s.trend ? `  ${TREND_TEXT[s.trend]}` : ''}
-                    </Text>
-                  </View>
-                  <View style={styles.track}>
-                    <View
-                      style={[
-                        styles.fill,
-                        { width: `${s.accuracy ?? 0}%` },
-                        s.skill === data.focus && { backgroundColor: C.danger },
-                      ]}
-                    />
-                  </View>
-                </View>
-              ))}
+            <Card>
+              <View style={styles.cardHead}>
+                <Text style={styles.cardTitle}>Beceriler (tüm zamanlar)</Text>
+                <Text style={styles.muted}>Doğru oranı ve son 7 günlük gidiş yönü</Text>
+              </View>
+
+              <View style={styles.skillList}>
+                {data.skills
+                  .filter((s) => isSkillVisible(s.skill, bank.length, s.attempts))
+                  .map((s) => {
+                    const isFocus = s.skill === data.focus;
+                    const fillPct = s.accuracy ? Math.max(s.accuracy, 6) : 0;
+                    return (
+                      <View key={s.skill} style={styles.skillRow}>
+                        <View style={styles.skillHead}>
+                          <View style={styles.skillNameWrap}>
+                            <Text style={[styles.label, isFocus && styles.labelFocus]}>{s.label}</Text>
+                            {isFocus ? <Badge label="odak alanı" tone="danger" /> : null}
+                          </View>
+                          <View style={styles.statWrap}>
+                            <Text style={styles.stat}>
+                              {s.accuracy === null ? 'henüz yok' : `%${s.accuracy} · ${s.attempts} soru`}
+                            </Text>
+                            {s.trend ? (
+                              <Text style={[styles.trend, { color: TREND_COLOR[s.trend] }]}>
+                                {TREND_TEXT[s.trend]}
+                              </Text>
+                            ) : null}
+                          </View>
+                        </View>
+                        <View style={[styles.track, isFocus && styles.trackFocus]}>
+                          {fillPct > 0 ? (
+                            <View style={[styles.fill, { width: `${fillPct}%` }, isFocus && styles.fillFocus]} />
+                          ) : null}
+                        </View>
+                      </View>
+                    );
+                  })}
+              </View>
+
               <Text style={styles.note}>
-                Sayılar {child.name} adına tüm cihazlarda verilen cevaplardan hesaplanır. Gidiş yönü son 7 günü
-                öncesiyle karşılaştırır.
+                Veriler {child.name} adına tüm cihazlarda verilen cevaplardan hesaplanır. Gidiş yönü son 7 günü önceki
+                dönemle karşılaştırır. Yalnızca takma ad ve çalışma istatistikleri saklanır.
               </Text>
-            </View>
+            </Card>
           </>
-        )}
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -175,26 +221,165 @@ function Tile({ value, label }: { value: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 20, gap: 16, maxWidth: 1000, width: '100%', alignSelf: 'center' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontSize: 30, fontWeight: '800', color: C.text },
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tab: { paddingVertical: 10, paddingHorizontal: 18, borderRadius: 999, borderWidth: 2, borderColor: C.primary },
-  tabOn: { backgroundColor: C.primary },
-  tabText: { fontSize: 16, fontWeight: '700', color: C.primary },
-  tiles: { flexDirection: 'row', gap: 12 },
-  tile: { flex: 1, backgroundColor: C.card, borderRadius: 18, borderWidth: 2, borderColor: C.border, padding: 16, gap: 2 },
-  tileValue: { fontSize: 30, fontWeight: '800', color: C.text },
-  row: { gap: 16 },
-  card: { backgroundColor: C.card, borderRadius: 20, borderWidth: 2, borderColor: C.border, padding: 20, gap: 14 },
-  cardTitle: { fontSize: 19, fontWeight: '700', color: C.text },
-  body: { fontSize: 16, lineHeight: 23, color: C.text },
-  skillRow: { gap: 6 },
-  skillHead: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
-  label: { fontSize: 16, fontWeight: '600', color: C.text },
-  muted: { fontSize: 14, color: C.muted },
-  track: { height: 10, borderRadius: 5, backgroundColor: C.border, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 5, backgroundColor: C.success },
-  note: { fontSize: 13, color: C.muted, lineHeight: 18 },
-  error: { fontSize: 16, color: C.danger },
+  safe: { flex: 1 },
+  page: {
+    padding: S.lg,
+    gap: S.md,
+    maxWidth: 1000,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: S.sm,
+  },
+  headerTitle: {
+    flex: 1,
+  },
+  tabs: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: S.xs,
+  },
+  tab: {
+    paddingVertical: S.sm,
+    paddingHorizontal: S.md,
+    borderRadius: R.pill,
+    borderWidth: 2,
+    borderColor: C.border,
+    backgroundColor: C.card,
+  },
+  tabOn: {
+    backgroundColor: C.primary,
+    borderColor: C.primaryDark,
+  },
+  tabText: {
+    ...T.label,
+    color: C.text,
+  },
+  tabTextOn: {
+    color: C.primaryText,
+  },
+  loader: {
+    marginTop: S.xl,
+  },
+  tiles: {
+    flexDirection: 'row',
+    gap: S.sm,
+  },
+  tile: {
+    flex: 1,
+    backgroundColor: C.card,
+    borderRadius: R.lg,
+    borderWidth: 2,
+    borderColor: C.border,
+    padding: S.md,
+    gap: 2,
+    ...SHADOW.card,
+  },
+  tileValue: {
+    ...T.title,
+    fontVariant: ['tabular-nums'],
+  },
+  row: {
+    gap: S.md,
+  },
+  rowLandscape: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  cardFlex: {
+    justifyContent: 'space-between',
+  },
+  half: {
+    flex: 1,
+  },
+  cardHead: {
+    gap: 2,
+  },
+  cardTitle: {
+    ...T.heading,
+  },
+  focusBadgeWrap: {
+    alignItems: 'flex-start',
+  },
+  body: {
+    ...T.body,
+  },
+  bold: {
+    fontWeight: '700',
+  },
+  skillList: {
+    gap: S.md,
+  },
+  skillRow: {
+    gap: S.xs,
+  },
+  skillHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: S.xs,
+  },
+  skillNameWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: S.xs,
+  },
+  label: {
+    ...T.label,
+  },
+  labelFocus: {
+    color: C.danger,
+  },
+  statWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: S.sm,
+  },
+  stat: {
+    ...T.caption,
+    fontVariant: ['tabular-nums'],
+  },
+  trend: {
+    ...T.caption,
+    fontWeight: '700',
+  },
+  track: {
+    height: 14,
+    borderRadius: R.pill,
+    backgroundColor: C.surface,
+    borderWidth: 1.5,
+    borderColor: C.border,
+    overflow: 'hidden',
+  },
+  trackFocus: {
+    backgroundColor: C.dangerBg,
+    borderColor: C.danger,
+  },
+  fill: {
+    height: '100%',
+    borderRadius: R.pill,
+    backgroundColor: C.success,
+  },
+  fillFocus: {
+    backgroundColor: C.danger,
+  },
+  muted: {
+    ...T.caption,
+  },
+  note: {
+    ...T.caption,
+    borderTopWidth: 1.5,
+    borderTopColor: C.border,
+    paddingTop: S.sm,
+  },
+  error: {
+    ...T.body,
+    color: C.danger,
+  },
 });
