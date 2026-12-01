@@ -43,3 +43,7 @@ yarn-error.*
 *.tsbuildinfo
 /ios
 /android
+
+# --- Kişisel araçlar (her geliştiricide farklı) ---
+graphify-out/
+.claude/settings.local.json

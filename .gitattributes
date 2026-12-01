@@ -1,0 +1,5 @@
+# Satır sonları: Windows/macOS/Linux geliştiricileri arasında hep LF (gereksiz diff ve uyarı olmasın).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ttf binary
