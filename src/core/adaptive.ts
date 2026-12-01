@@ -52,18 +52,21 @@ export function update(profile: Profile, skill: Skill, difficulty: number, corre
   };
 }
 
-/** Sıradaki beceri: önce soğuk başlangıç, sonra zayıf olana ağırlıklı rastgele. */
-export function pickSkill(profile: Profile, rng: Rng, focus?: Skill): Skill {
-  if (focus && rng() < 0.7) return focus;
-  const cold = SKILLS.filter((s) => profile[s].attempts < COLD_START);
+/**
+ * Sıradaki beceri: önce soğuk başlangıç, sonra zayıf olana ağırlıklı rastgele.
+ * `available`: o an soru üretilebilen beceriler (ör. soru bankası boşsa sözel hariç).
+ */
+export function pickSkill(profile: Profile, rng: Rng, focus?: Skill, available: readonly Skill[] = SKILLS): Skill {
+  if (focus && available.includes(focus) && rng() < 0.7) return focus;
+  const cold = available.filter((s) => profile[s].attempts < COLD_START);
   if (cold.length) return cold[Math.floor(rng() * cold.length)];
-  const weights = SKILLS.map((s) => (MAX + 0.5 - profile[s].ability) ** 2);
+  const weights = available.map((s) => (MAX + 0.5 - profile[s].ability) ** 2);
   let r = rng() * weights.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < SKILLS.length; i++) {
+  for (let i = 0; i < available.length; i++) {
     r -= weights[i];
-    if (r <= 0) return SKILLS[i];
+    if (r <= 0) return available[i];
   }
-  return SKILLS[SKILLS.length - 1];
+  return available[available.length - 1];
 }
 
 /** En az bir kez denenmiş beceriler içinde en düşük yetenek. */

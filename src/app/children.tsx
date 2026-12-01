@@ -83,6 +83,7 @@ export default function Children() {
           <Button title={busy ? 'Ekleniyor...' : 'Ekle ve başla'} onPress={busy ? () => {} : add} />
         </View>
 
+        {!!list?.length && <Button title="Veli paneli" variant="secondary" onPress={() => router.push('/parent')} />}
         <Text style={styles.muted}>Veli: {session?.user.email}</Text>
         <Button title="Çıkış yap" variant="ghost" onPress={signOut} />
       </ScrollView>

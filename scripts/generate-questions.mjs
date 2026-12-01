@@ -1,0 +1,195 @@
+// Gemini ile sözel soru üretir → doğrular → tekrarları eler → "pending" (onay bekliyor) olarak DB'ye yazar.
+// Uygulamaya çıkması için `npm run bank:review` ile onaylanmalı.
+//   npm run bank:generate                 → 10 soru
+//   npm run bank:generate -- --count 20
+// Sağlayıcı: supabase/.env'de GEMINI_API_KEY varsa Gemini API, yoksa Antigravity CLI (`agy`, aboneliğinle giriş).
+// Gerekli (supabase/.env, git dışı): SUPABASE_DB_URL. İsteğe bağlı: GEMINI_API_KEY, GEMINI_MODEL.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { connect } from '../supabase/db.mjs';
+import { itemKey, LIMITS, validateBankItem } from '../src/core/bankValidation.ts';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const envFile = (() => {
+  try {
+    return fs.readFileSync(path.join(here, '../supabase/.env'), 'utf8');
+  } catch {
+    return '';
+  }
+})();
+const env = (name, fallback) =>
+  process.env[name] || envFile.match(new RegExp(`^${name}=(.*)$`, 'm'))?.[1].trim() || fallback;
+
+const apiKey = env('GEMINI_API_KEY');
+const model = env('GEMINI_MODEL', apiKey ? 'gemini-flash-latest' : null); // agy: kendi varsayılan modeli (agy models)
+const countArg = process.argv.indexOf('--count');
+const count = Math.min(30, Math.max(1, Number(countArg > 0 ? process.argv[countArg + 1] : 10) || 10));
+
+const SYSTEM = `Sen Türkiye'de BİLSEM tanılama sınavına hazırlanan 1-3. sınıf (6-9 yaş) çocuklar için
+sözel akıl yürütme soruları yazan bir eğitim uzmanısın.
+
+Soru türleri (karışık üret):
+- Benzetme: "Kuş → yuva, Arı → ?" (cevap: kovan)
+- Farklı olanı bul: dört kelimeden üçü bir gruba ait, biri değil
+- Sınıflandırma: "Hangisi bir taşıttır?"
+- Sıralama/ilişki: "Ali Ece'den uzun, Ece Can'dan uzun. En kısa kim?"
+- Zıt/eş anlam (zorluk 1-2 için)
+
+Kurallar:
+- TEK ve tartışmasız doğru cevap olmalı; çeldiriciler mantıklı ama kesin yanlış olmalı.
+- Çocuğun bildiği günlük kelimeler; korkutucu, şiddet, din, siyaset, marka içeren içerik yok.
+- Türkçe yazım kurallarına uy. Seçenekler 1-3 kelime.
+- "instruction" kısa yönerge (en çok ${LIMITS.instruction} karakter), "content" sorunun kendisi
+  (en çok ${LIMITS.content} karakter; cevabı ele vermesin), "options" tam 4 seçenek
+  (her biri en çok ${LIMITS.option} karakter), "answerIndex" doğru seçeneğin 0-3 indeksi,
+  "explanation" veliye kısa açıklama (en çok ${LIMITS.explanation} karakter).
+- "difficulty" 1 (en kolay) - 5 (en zor); zorlukları dengeli dağıt.
+- Doğru cevabın konumunu değiştir (hep aynı indeks olmasın).`;
+
+const SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    questions: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          difficulty: { type: 'INTEGER' },
+          instruction: { type: 'STRING' },
+          content: { type: 'STRING' },
+          options: { type: 'ARRAY', items: { type: 'STRING' } },
+          answerIndex: { type: 'INTEGER' },
+          explanation: { type: 'STRING' },
+        },
+        required: ['difficulty', 'instruction', 'content', 'options', 'answerIndex', 'explanation'],
+      },
+    },
+  },
+  required: ['questions'],
+};
+
+const userPrompt = (avoid) =>
+  `${count} yeni soru üret.${avoid.length ? `\nŞunlara benzeyenleri TEKRAR ETME:\n- ${avoid.join('\n- ')}` : ''}`;
+
+/** Yanıt metnindeki JSON'u ayıkla: fence veya baş/son açıklama metni gelebilir. */
+function parseQuestions(text) {
+  const unfenced = text.replace(/```(?:json)?/g, '');
+  try {
+    return JSON.parse(unfenced.slice(unfenced.indexOf('{'), unfenced.lastIndexOf('}') + 1)).questions ?? [];
+  } catch {
+    throw new Error(`Gemini yanıtı JSON değil: ${text.slice(0, 300)}`);
+  }
+}
+
+/** API şeması (OBJECT/STRING...) → standart JSON Schema (object/string...): tek şema, iki sağlayıcı. */
+const toJsonSchema = (s) =>
+  JSON.parse(JSON.stringify(s), (k, v) => (k === 'type' && typeof v === 'string' ? v.toLowerCase() : v));
+
+/** agy yolu: PATH (yeni terminaller) veya kurulum klasörü (kurulumdan önce açılmış terminaller PATH'i görmez). */
+function agyPath() {
+  const installed = path.join(process.env.LOCALAPPDATA ?? '', 'agy', 'bin', 'agy.exe');
+  return fs.existsSync(installed) ? installed : 'agy';
+}
+
+/**
+ * Antigravity CLI (agy, aboneliğinle giriş). --json-schema ile yanıt şemaya uyar (structured_output).
+ * Ajan olduğu için boş geçici klasörde çalışır (proje dosyalarını görmez); --mode plan ve etkileşimsiz modda
+ * onay verilemediği için araç gerektiren her eylem reddedilir (dokümana göre "soft-deny").
+ * agy.exe gerçek bir program: shell olmadan başlatılır, argümanlar güvenle geçer.
+ */
+async function generateViaAgy(avoid) {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'bilsem-agy-'));
+  const schemaFile = path.join(cwd, 'schema.json');
+  fs.writeFileSync(schemaFile, JSON.stringify(toJsonSchema(SCHEMA)));
+  const prompt = `${SYSTEM}\n\n${userPrompt(avoid)}`;
+  const args = ['-p', prompt, '--output-format', 'json', '--json-schema', schemaFile, '--mode', 'plan', '--print-timeout', '10m'];
+  if (model) args.push('--model', model);
+  try {
+    const out = await new Promise((resolve, reject) => {
+      const child = spawn(agyPath(), args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', (d) => (stdout += d));
+      child.stderr.on('data', (d) => (stderr += d));
+      child.on('error', (e) =>
+        reject(e.code === 'ENOENT' ? new Error('agy bulunamadı: Antigravity CLI kurulu değil') : e),
+      );
+      child.on('close', (code) =>
+        code === 0 ? resolve({ stdout, stderr }) : reject(new Error(`agy çıkış kodu ${code}: ${(stderr || stdout).slice(-600)}`)),
+      );
+    });
+    if (!out.stdout.trim()) throw new Error(`agy boş çıktı verdi (stderr: ${out.stderr.slice(-400) || 'yok'})`);
+    const envelope = JSON.parse(out.stdout.trim().split('\n').pop()); // tek satır JSON zarfı
+    if (envelope.status !== 'SUCCESS') throw new Error(`agy durumu ${envelope.status}: ${JSON.stringify(envelope.error ?? '')}`);
+    return envelope.structured_output?.questions ?? parseQuestions(envelope.response ?? '');
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+/** Gemini API. Boş yanıt = içerik bloğu (net hata); 429'da API'nin söylediği kadar bekle, bir kez yeniden dene. */
+async function generateViaApi(avoid, retried = false) {
+  const prompt = userPrompt(avoid);
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, // anahtar URL'de değil (loglara düşmesin)
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM }] },
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.9, responseMimeType: 'application/json', responseSchema: SCHEMA },
+    }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 429 && !retried) {
+    const wait = Number(String(body.error?.message ?? '').match(/retry in ([\d.]+)s/i)?.[1] ?? 30);
+    console.log(`Kota doldu (429), ${Math.ceil(wait)} sn bekleniyor...`);
+    await new Promise((r) => setTimeout(r, Math.ceil(wait) * 1000));
+    return generateViaApi(avoid, true);
+  }
+  if (!res.ok) throw new Error(`Gemini ${res.status}: ${body.error?.message ?? 'bilinmeyen hata'}`);
+  const candidate = body.candidates?.[0];
+  const blocked = body.promptFeedback?.blockReason ?? (candidate?.finishReason !== 'STOP' ? candidate?.finishReason : null);
+  if (!candidate || blocked) throw new Error(`Gemini üretimi durdurdu: ${blocked ?? 'aday yok'}`);
+  return parseQuestions(candidate.content?.parts?.map((p) => p.text ?? '').join('') ?? '');
+}
+
+const source = apiKey ? `gemini-api:${model}` : `antigravity-cli${model ? `:${model}` : ''}`;
+const generate = apiKey ? generateViaApi : generateViaAgy;
+
+const db = await connect();
+if (!db) throw new Error('supabase/.env içinde SUPABASE_DB_URL yok.');
+try {
+  const existing = (await db.query('select dedupe_key, content from public.questions order by created_at desc')).rows;
+  const keys = new Set(existing.map((r) => r.dedupe_key));
+  console.log(`Üretiliyor (${source})...`);
+  const raw = await generate(existing.slice(0, 40).map((r) => r.content));
+
+  const rejected = {};
+  let inserted = 0;
+  for (const item of raw) {
+    const v = validateBankItem(item, 'verbal');
+    const reason = !v.ok ? v.reason : keys.has(itemKey(v.item)) ? 'tekrar' : null;
+    if (reason) {
+      rejected[reason] = (rejected[reason] ?? 0) + 1;
+      continue;
+    }
+    const q = v.item;
+    keys.add(itemKey(q));
+    const res = await db.query(
+      `insert into public.questions (skill, difficulty, instruction, content, options, answer_index, explanation, source, dedupe_key)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict (dedupe_key) do nothing`,
+      [q.skill, q.difficulty, q.instruction, q.content, q.options, q.answerIndex, q.explanation, source, itemKey(q)],
+    );
+    inserted += res.rowCount; // çakışmada (tekrar) 0: sayaç gerçeği göstersin
+  }
+  const { rows } = await db.query("select count(*)::int n from public.questions where status = 'pending'");
+  console.log(`Gemini ${raw.length} soru döndürdü → ${inserted} eklendi (onay bekliyor).`);
+  if (Object.keys(rejected).length) console.log('Elenenler:', rejected);
+  console.log(`Onay bekleyen toplam: ${rows[0].n}. İncelemek için: npm run bank:review`);
+} finally {
+  await db.end();
+}

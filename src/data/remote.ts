@@ -1,4 +1,7 @@
 import { sanitizeProfile, type Profile } from '@/core/adaptive';
+import type { BankQuestion } from '@/core/bank';
+import { validateBankItem } from '@/core/bankValidation';
+import type { RawReport } from '@/core/report';
 import type { AnswerRow } from './outboxCore';
 import { supabase } from './supabase';
 
@@ -43,4 +46,23 @@ export async function pushProfile(childId: string, profile: Profile): Promise<vo
   const rows = Object.entries(profile).map(([skill, s]) => ({ child_id: childId, skill, ...s }));
   const { error } = await supabase.from('skill_stats').upsert(rows, { onConflict: 'child_id,skill' });
   if (error) throw error;
+}
+
+/** Onaylı soru bankası (RLS yalnızca status='approved' döndürür). Bozuk satır atlanır, liste düşmez. */
+export async function fetchBank(): Promise<BankQuestion[]> {
+  const { data, error } = await supabase
+    .from('questions')
+    .select('id, skill, difficulty, instruction, content, options, answer_index, explanation');
+  if (error) throw error;
+  return data.flatMap((row) => {
+    const v = validateBankItem({ ...row, answerIndex: row.answer_index }, row.skill);
+    return v.ok ? [{ ...v.item, id: row.id }] : [];
+  });
+}
+
+/** Veli paneli raporu (child_report SQL fonksiyonu; RLS: yalnızca kendi çocuğu). */
+export async function fetchReport(childId: string, days = 7): Promise<RawReport> {
+  const { data, error } = await supabase.rpc('child_report', { cid: childId, p_days: days });
+  if (error) throw error;
+  return data as RawReport;
 }

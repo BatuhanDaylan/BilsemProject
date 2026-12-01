@@ -1,6 +1,12 @@
-export type Skill = 'pattern' | 'matrix' | 'number' | 'memory' | 'mirror' | 'rotation';
+export type Skill = 'pattern' | 'matrix' | 'number' | 'memory' | 'mirror' | 'rotation' | 'verbal';
 
-export const SKILLS: Skill[] = ['pattern', 'matrix', 'number', 'memory', 'mirror', 'rotation'];
+export const SKILLS: Skill[] = ['pattern', 'matrix', 'number', 'memory', 'mirror', 'rotation', 'verbal'];
+
+/** Prosedürel üretilmeyen, onaylı soru bankasından gelen beceriler (bkz. bank.ts). */
+export const BANK_SKILLS = ['verbal'] as const satisfies readonly Skill[];
+export type BankSkill = (typeof BANK_SKILLS)[number];
+export type ProceduralSkill = Exclude<Skill, BankSkill>;
+export const PROCEDURAL_SKILLS = SKILLS.filter((s): s is ProceduralSkill => !(BANK_SKILLS as readonly Skill[]).includes(s));
 
 export const SKILL_LABELS: Record<Skill, string> = {
   pattern: 'Şekil Örüntüsü',
@@ -9,6 +15,7 @@ export const SKILL_LABELS: Record<Skill, string> = {
   memory: 'Görsel Bellek',
   mirror: 'Ayna Simetrisi',
   rotation: 'Zihinsel Döndürme',
+  verbal: 'Sözel Akıl Yürütme',
 };
 
 export type ShapeKind = 'circle' | 'square' | 'triangle' | 'star' | 'diamond' | 'arrow';
@@ -25,12 +32,14 @@ export type Stimulus =
   | { type: 'matrix'; cells: (Figure | null)[] } // 9 hücre, satır satır
   | { type: 'numbers'; items: (number | null)[] }
   | { type: 'memory'; grid: Grid; memorizeMs: number }
-  | { type: 'shape'; grid: Grid; mirrorLine?: boolean }; // ayna/döndürme: tek şekil
+  | { type: 'shape'; grid: Grid; mirrorLine?: boolean } // ayna/döndürme: tek şekil
+  | { type: 'text'; text: string }; // sözel: soru bankasından
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
   | { type: 'number'; value: number }
-  | { type: 'grid'; grid: Grid };
+  | { type: 'grid'; grid: Grid }
+  | { type: 'text'; value: string };
 
 export type Question = {
   id: string;

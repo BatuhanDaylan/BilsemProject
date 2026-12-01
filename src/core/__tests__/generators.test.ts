@@ -1,6 +1,6 @@
 import { generateQuestion } from '../generators';
 import { mulberry32 } from '../random';
-import { SKILLS, type Choice, type Figure, type Grid, type Question } from '../types';
+import { PROCEDURAL_SKILLS, type Choice, type Figure, type Grid, type Question } from '../types';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -78,7 +78,7 @@ function fits(q: Question, choice: Choice): boolean {
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 
-describe.each(SKILLS)('%s üreteci', (skill) => {
+describe.each(PROCEDURAL_SKILLS)('%s üreteci', (skill) => {
   test.each([1, 2, 3, 4, 5])('zorluk %i: 200 tohumda tek doğru cevap', (d) => {
     for (let seed = 1; seed <= 200; seed++) {
       const q = generateQuestion(mulberry32(seed), skill, d);

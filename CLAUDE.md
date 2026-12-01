@@ -10,15 +10,18 @@ uyarlanan çalışma öncelikli. Yol haritası: `ROADMAP.md`. Expo kuralları: `
 
 ## Yapı
 - `src/core/` — saf TS, UI'sız test edilir: `generators.ts` (prosedürel sorular), `adaptive.ts` (uyarlama
-  motoru), `exam.ts`, `storage.ts` (çocuk başına önbellek). Testler `src/core/__tests__/`.
+  motoru), `next.ts` (sıradaki soru: prosedürel veya banka), `bank.ts` + `bankValidation.ts` (onaylı AI soruları),
+  `exam.ts`, `report.ts` (veli paneli hesapları), `storage.ts` (çocuk başına önbellek). Testler `src/core/__tests__/`.
 - `src/data/` — Supabase istemcisi, sorgular (`remote.ts`), çevrimdışı kuyruk (`outbox.ts` bağlar, mantık
   `outboxCore.ts`: bağımlılıksız, birim testli). Kalıcı DB hatası (22xxx/23xxx/42501) kaydı atar, geçici hata tutar.
 - `src/state/` — `session.tsx` (veli oturumu + seçili çocuk), `progress.tsx` (çocuğun profili).
-- `src/app/` — `_layout.tsx` içinde iç içe `Stack.Protected`: sign-in → children → uygulama.
+- `src/app/` — `_layout.tsx` içinde iç içe `Stack.Protected`: sign-in → children/parent (veli) → uygulama (çocuk).
+  Veli paneli (`parent.tsx`) sayıları sunucuda `child_report()` SQL fonksiyonundan alır (cevap günlüğü, İstanbul günleri).
 
 ## Komutlar
 - Çalıştır: `npx expo start` (web: `npx expo start --web`, Android: `npm run android`)
-- Test: `npm test` · Backend uçtan uca: `npm run check:backend` (gerçek Supabase'e test velileri açar) · Tip: `npm run typecheck` · Lint: `npx expo lint` · Paket ekle: `npx expo install <paket>`
+- Soru bankası: `npm run bank:generate [-- --count 20]` (Gemini → pending) · `npm run bank:review` (etkileşimli onay)
+- Test: `npm test` · Backend uçtan uca: `npm run check:backend` (gerçek Supabase'e test velileri açar, sonunda siler) · Tip: `npm run typecheck` · Lint: `npx expo lint` · Paket ekle: `npx expo install <paket>`
 
 ## Kurallar ve tuzaklar
 - Her soruda **tam bir** seçenek kurala uymalı; `generators.test.ts` bağımsız çözücüyle 200 tohum dener.
@@ -33,10 +36,14 @@ uyarlanan çalışma öncelikli. Yol haritası: `ROADMAP.md`. Expo kuralları: `
 - Windows'ta arka plan `expo start` durdurulsa da node alt süreci 8081'i tutabilir → eski bundle sunulur.
   Port sahibini kontrol et, süreci öldür, `--clear` ile başlat. Metro dosya değişikliğini kaçırabilir: "düzeltme
   işe yaramadı" demeden önce bundle'da yeni kodu ara (curl entry.bundle | grep) veya sunucuyu yeniden başlat.
-- Auth kapısı: guard'lar `loading` bitene kadar donuk (`signedIn`/`hasChild`). Oturum gelip seçili çocuk okunmadan
-  değerlendirilirse kullanıcı /children'a düşer ve orada kalır.
+- Auth kapısı: `loading` bitene kadar Stack HİÇ kurulmaz (`return null`, splash görünür). Yanlış durumla kurulursa
+  guard'lar yönlendirir → açılan adres kaybolur. Guard düşünce Expo Router'ın seçtiği "ilk erişilebilir ekran"
+  belgelenmemiş (sıra/alfabe değil; /parent'a düşüyordu) → ona güvenme: `index` giriş grubunda, çocuk yoksa kendisi
+  `<Redirect href="/children">` yapar.
 - Effect içinde senkron setState lint hatasıdır (React Compiler): durumu türet (bkz. `session.tsx` stored/userId).
 - Yeni tablo eklerken `grant ... to authenticated` yaz: bu projede tablolar API rollerine otomatik açılmıyor
   ("permission denied for table" = GRANT eksik; RLS reddi "row-level security" der).
 - Yeni beceri eklemek: `types.ts` (SKILLS/etiket) + üreteç + test çözücüsü + DB `skill` CHECK kısıtları (migration).
 - Şekil sorularında karşılaştırma `shapeKey` ile (kaydırmadan bağımsız); kaydırılmış doğru şekil de "doğru" görünür.
+- `bankValidation.ts` Node script'i tarafından da doğrudan içe aktarılır (Node 24 TS çalıştırır): yalnızca
+  `import type`, path alias yok, enum yok.

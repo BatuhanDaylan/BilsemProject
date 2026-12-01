@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,6 +13,7 @@ export default function Home() {
   const { profile, ready } = useProgress();
   const { child } = useSession();
   const { landscape } = useLayout();
+  if (!child) return <Redirect href="/children" />;
   if (!ready) return <ActivityIndicator style={{ flex: 1 }} color={C.primary} />;
 
   const weak = weakestSkill(profile);

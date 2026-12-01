@@ -11,6 +11,12 @@ import { Button } from './ui';
 function ChoiceContent({ choice, size }: { choice: Choice; size: number }) {
   if (choice.type === 'figure') return <FigureView figure={choice.figure} size={size * 0.7} />;
   if (choice.type === 'number') return <Text style={[styles.num, { fontSize: size * 0.4 }]}>{choice.value}</Text>;
+  if (choice.type === 'text')
+    return (
+      <Text style={[styles.word, { fontSize: Math.min(size * 0.2, 26) }]} numberOfLines={2} adjustsFontSizeToFit>
+        {choice.value}
+      </Text>
+    );
   return <GridView grid={choice.grid} size={size * 0.85} />;
 }
 
@@ -117,5 +123,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   num: { color: C.text, fontWeight: '700' },
+  word: { color: C.text, fontWeight: '700', textAlign: 'center', paddingHorizontal: 8 },
   feedback: { fontSize: 22, fontWeight: '700' },
 });

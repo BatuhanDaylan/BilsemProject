@@ -6,10 +6,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { QuestionCard } from '@/components/QuestionCard';
 import { C } from '@/components/theme';
 import { Button, Difficulty } from '@/components/ui';
-import { pickSkill, targetDifficulty, type Profile } from '@/core/adaptive';
-import { generateQuestion } from '@/core/generators';
+import type { Profile } from '@/core/adaptive';
+import { nextQuestion } from '@/core/next';
 import { mulberry32 } from '@/core/random';
 import { SKILL_LABELS, SKILLS, type Skill } from '@/core/types';
+import { useBank } from '@/state/bank';
 import { useProgress, type Answer } from '@/state/progress';
 
 /** Uyarlanan çalışma: her cevaptan sonra yetenek güncellenir, sıradaki soru ona göre seçilir. */
@@ -19,18 +20,17 @@ export default function Study() {
   const { profile, record, setLastSession } = useProgress();
   const [rng] = useState(() => mulberry32(Date.now() >>> 0));
 
-  const nextQuestion = (p: Profile) => {
-    const skill = pickSkill(p, rng, focus);
-    return generateQuestion(rng, skill, targetDifficulty(p[skill].ability));
-  };
-  const [question, setQuestion] = useState(() => nextQuestion(profile));
+  const bank = useBank();
+  const [recent] = useState<string[]>(() => []); // yakın zamanda gösterilen banka soruları
+  const next = (p: Profile) => nextQuestion(rng, p, bank, recent, focus);
+  const [question, setQuestion] = useState(() => next(profile));
   const [answers, setAnswers] = useState<Answer[]>([]);
 
   const onDone = (correct: boolean) => {
     const a = { skill: question.skill, difficulty: question.difficulty, correct };
     const updated = record(a, 'study');
     setAnswers((prev) => [...prev, a]);
-    setQuestion(nextQuestion(updated));
+    setQuestion(next(updated));
   };
 
   const finish = () => {

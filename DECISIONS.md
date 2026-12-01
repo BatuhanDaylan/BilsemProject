@@ -22,3 +22,10 @@ Değişen karar silinmez; yeni kayıt açılır ve eskisine "→ #N ile değişt
 **Kanıt:** `npm run check:backend` (RLS, trigger, kısıtlar, idempotent cevap, toplu eklemenin atomik olduğu); `mergeProfiles`/`sanitizeProfile`/`outboxCore` birim testleri.
 **Kuyruk:** Toplu ekleme atomik olduğundan tek bozuk satır tüm kuyruğu kilitlerdi → kalıcı hatada satır satır gönderilir, DB'nin reddettiği (22xxx/23xxx/42501) atılır; ağ/oturum hataları kuyrukta kalır.
 **Bedeli:** Aynı çocuk iki cihazda **aynı anda** çalışırsa bir cihazın birkaç cevabı özetten düşebilir (günlükte kalır). Oturum AsyncStorage'da şifresiz durur (Supabase örneğindeki SecureStore şifrelemesi Faz 2'ye).
+
+## 4. AI soru üretimi: geliştirici script'i + insan onayı (Edge Function değil) — #2'nin AI kısmını değiştirir
+**Bağlam:** Sözel akıl yürütme soruları (benzetme, farklı olan, sınıflandırma) prosedürel üretilemez; LLM gerekir. Çocuğa yanlış/belirsiz soru gitmemeli.
+**Karar:** `npm run bank:generate` (geliştirici makinesi) Gemini'den yapılandırılmış JSON (responseSchema) alır, `src/core/bankValidation.ts` ile doğrular, tekrarları (`dedupe_key`, Türkçe katlama) eler ve `questions` tablosuna `pending` yazar. `npm run bank:review` ile insan onaylar/reddeder. RLS: uygulama yalnızca `approved` okur; insert/update yetkisi yok. Uygulama onaylı bankayı önbelleğe alır (çevrimdışı), banka boşsa sözel beceri hiç seçilmez.
+**Neden:** Üretim kullanıcı eylemi değil, toplu iş; Gemini anahtarı yalnızca geliştiricide (`supabase/.env`), uygulamaya hiç girmez. Edge Function dağıtımı (CLI girişi) bu aşamada gereksiz yük. Doğrulama tek dosyada: Node 24 TS'yi doğrudan çalıştırdığından script de uygulama da aynı kodu kullanır.
+**Kanıt:** `bank.test.ts` (bozuk LLM çıktıları, karıştırmada cevap indeksi, boş bankada sözel yok); `check:backend` (veli yalnızca onaylıyı görür, ekleyemez, onaylayamaz).
+**Bedeli:** Soru üretmek geliştirici işi; öğretmen onaycı için şimdilik terminal script'i (web panel Faz 2+). Anlam doğruluğu tamamen insan onayına bağlı.

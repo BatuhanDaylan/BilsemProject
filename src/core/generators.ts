@@ -1,6 +1,6 @@
 import { allTransformKeys, mirror, nearMiss, randomPolyomino, rotate, shapeKey } from './gridShapes';
 import { pick, randInt, sample, shuffle } from './random';
-import type { Choice, ColorKey, Figure, Grid, Question, Rng, Rotation, ShapeKind, Skill } from './types';
+import type { Choice, ColorKey, Figure, Grid, ProceduralSkill, Question, Rng, Rotation, ShapeKind, Skill } from './types';
 
 const PLAIN_SHAPES: ShapeKind[] = ['circle', 'square', 'triangle', 'star', 'diamond'];
 const COLORS: ColorKey[] = ['red', 'blue', 'green', 'orange', 'purple'];
@@ -219,7 +219,7 @@ function rotationQuestion(rng: Rng, d: number, p: Grid, rotations: Set<string>, 
     { type: 'shape', grid: p }, correct, distractors, (grid) => ({ type: 'grid', grid }));
 }
 
-const GENERATORS: Record<Skill, (rng: Rng, d: number) => Question> = {
+const GENERATORS: Record<ProceduralSkill, (rng: Rng, d: number) => Question> = {
   pattern: generatePattern,
   matrix: generateMatrix,
   number: generateNumber,
@@ -228,5 +228,5 @@ const GENERATORS: Record<Skill, (rng: Rng, d: number) => Question> = {
   rotation: generateRotation,
 };
 
-export const generateQuestion = (rng: Rng, skill: Skill, difficulty: number) =>
+export const generateQuestion = (rng: Rng, skill: ProceduralSkill, difficulty: number) =>
   GENERATORS[skill](rng, Math.max(1, Math.min(5, Math.round(difficulty))));

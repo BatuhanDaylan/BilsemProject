@@ -4,40 +4,48 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { C } from '@/components/theme';
+import { BankProvider } from '@/state/bank';
 import { ProgressProvider } from '@/state/progress';
 import { SessionProvider, useSession } from '@/state/session';
 
 SplashScreen.preventAutoHideAsync();
 
-/** Giriş yoksa → sign-in; çocuk seçilmemişse → children; ikisi de varsa uygulama. */
+/** Giriş yoksa → sign-in; çocuk seçilmemişse → children (index yönlendirir); ikisi de varsa uygulama. */
 function RootNavigator() {
   const { session, child, loading } = useSession();
-  // Yükleme bitene kadar guard'ları dondur: oturum gelip çocuk henüz okunmadan değerlendirilirse
-  // kullanıcı /children'a düşer ve çocuk yüklenince orada kalır (children hâlâ erişilebilir).
-  const signedIn = !loading && !!session;
+  const signedIn = !!session;
   const hasChild = signedIn && !!child;
 
   useEffect(() => {
     if (!loading) SplashScreen.hide();
   }, [loading]);
 
+  // Oturum ve seçili çocuk okunmadan Stack'i hiç kurma (açılış ekranı görünür). Yanlış durumla kurulursa
+  // guard'lar kullanıcıyı başka ekrana yönlendirir: açılan adres kaybolur, yanlış ekrana düşülür.
+  if (loading) return null;
+
   return (
-    <ProgressProvider userId={session?.user.id ?? null} childId={child?.id ?? null}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
-        <Stack.Protected guard={signedIn}>
-          <Stack.Protected guard={hasChild}>
+    <BankProvider enabled={signedIn}>
+      <ProgressProvider userId={session?.user.id ?? null} childId={child?.id ?? null}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
+          <Stack.Protected guard={signedIn}>
+            {/* index kendisi yönlendirir (çocuk yoksa /children): guard düşüşündeki "ilk erişilebilir ekran"
+                seçimi belgelenmemiş ve /parent'a düşüyordu. */}
             <Stack.Screen name="index" />
-            <Stack.Screen name="study" />
-            <Stack.Screen name="exam" />
-            <Stack.Screen name="results" />
+            <Stack.Protected guard={hasChild}>
+              <Stack.Screen name="study" />
+              <Stack.Screen name="exam" />
+              <Stack.Screen name="results" />
+            </Stack.Protected>
+            <Stack.Screen name="children" />
+            <Stack.Screen name="parent" />
           </Stack.Protected>
-          <Stack.Screen name="children" />
-        </Stack.Protected>
-        <Stack.Protected guard={!signedIn}>
-          <Stack.Screen name="sign-in" />
-        </Stack.Protected>
-      </Stack>
-    </ProgressProvider>
+          <Stack.Protected guard={!signedIn}>
+            <Stack.Screen name="sign-in" />
+          </Stack.Protected>
+        </Stack>
+      </ProgressProvider>
+    </BankProvider>
   );
 }
 

@@ -1,7 +1,7 @@
 import { newProfile, pickSkill, mergeProfiles, sanitizeProfile, targetDifficulty, update, weakestSkill, type Profile } from '../adaptive';
 import { buildExam } from '../exam';
 import { mulberry32 } from '../random';
-import { SKILLS, type Skill } from '../types';
+import { PROCEDURAL_SKILLS, SKILLS, type Skill } from '../types';
 
 test('doğru cevap yeteneği artırır, yanlış düşürür', () => {
   const p = newProfile();
@@ -48,7 +48,7 @@ test('odak beceri verilince çoğunlukla o seçilir', () => {
 
 test('simülasyon: zayıf beceriye sahip öğrenciyi motor tespit eder', () => {
   // Gerçek yetenekler: bellek zayıf. Öğrenci P(doğru) olasılığıyla cevaplar.
-  const real: Record<Skill, number> = { pattern: 4, matrix: 4, number: 3.5, memory: 1.5, mirror: 3.5, rotation: 4 };
+  const real: Record<Skill, number> = { pattern: 4, matrix: 4, number: 3.5, memory: 1.5, mirror: 3.5, rotation: 4, verbal: 3.5 };
   const rng = mulberry32(9);
   let p = newProfile();
   for (let i = 0; i < 120; i++) {
@@ -60,10 +60,10 @@ test('simülasyon: zayıf beceriye sahip öğrenciyi motor tespit eder', () => {
   expect(weakestSkill(p)).toBe('memory');
 });
 
-test('deneme: her beceriden 5 soru', () => {
+test('deneme: banka boşsa yalnızca prosedürel beceriler, her birinden 5', () => {
   const exam = buildExam(mulberry32(5));
-  expect(exam).toHaveLength(SKILLS.length * 5);
-  SKILLS.forEach((s) => expect(exam.filter((q) => q.skill === s)).toHaveLength(5));
+  expect(exam).toHaveLength(PROCEDURAL_SKILLS.length * 5);
+  PROCEDURAL_SKILLS.forEach((s) => expect(exam.filter((q) => q.skill === s)).toHaveLength(5));
 });
 
 describe('sanitizeProfile (kayıttan gelen güvenilmez veri)', () => {

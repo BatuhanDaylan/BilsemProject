@@ -8,12 +8,14 @@ import { C } from '@/components/theme';
 import { Button } from '@/components/ui';
 import { buildExam, EXAM_SECONDS } from '@/core/exam';
 import { mulberry32 } from '@/core/random';
+import { useBank } from '@/state/bank';
 import { useProgress, type Answer } from '@/state/progress';
 
 /** Deneme: her beceriden 5 soru, süreli, soru başına geri bildirim yok (gerçek sınav gibi). */
 export default function Exam() {
   const { record, setLastSession } = useProgress();
-  const [questions] = useState(() => buildExam(mulberry32(Date.now() >>> 0)));
+  const bank = useBank();
+  const [questions] = useState(() => buildExam(mulberry32(Date.now() >>> 0), bank));
   const [index, setIndex] = useState(0);
   const [left, setLeft] = useState(EXAM_SECONDS);
   const answers = useRef<Answer[]>([]);

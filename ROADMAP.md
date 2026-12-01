@@ -36,6 +36,8 @@ Hedef: tablette açılan, uyarlanan çalışmayı gösteren uçtan uca akış. *
 "Çalış" modu o beceriden daha çok soru getirir. Saat ~03:00'te kapsam kesimi: bellek sorusu yetişmezse çıkar.
 
 ## Faz 1 — MVP (Aralık, ~2 hafta) → sezon içinde mağazada olmak
+Durum (2026-12-01): ✅ Supabase (veli/çocuk/RLS/çevrimdışı kuyruk) · ✅ 7 beceri (ayna, döndürme, sözel eklendi) ·
+✅ AI soru üretimi + onay script'leri (Antigravity CLI kurulumu bekleniyor) · ✅ veli paneli (2026-12-02) · ⏳ kapalı test
 - Supabase: veli hesabı + çocuk profilleri (KVKK: veri veliye ait, çocukta e-posta yok), ilerleme senkronu.
 - Soru türlerini ~10'a çıkar: prosedürel (örüntü/matris/sayı/simetri/döndürme) + AI üretimi (Gemini) +
   elle onay kuyruğu (sözel/mantık/dikkat). Onaylanmayan soru yayına çıkmaz.

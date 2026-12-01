@@ -89,6 +89,45 @@ check(count === 1, 'aynı cevap iki kez gönderilince tek kayıt', `count=${coun
 r = await a.from('answers').update({ correct: false }).eq('id', answer.id).select();
 check(r.error?.code === '42501' || r.data?.length === 0, 'cevap günlüğü güncellenemez', why(r));
 
+// Veli raporu: sayılar günlükten; 7 gün (boşlar 0); başka veli boş rapor alır (security invoker + RLS)
+r = await a.rpc('child_report', { cid: child.id, p_days: 7 });
+const mem = r.data?.skills?.find((s) => s.skill === 'memory');
+const todayCount = r.data?.daily?.at(-1)?.attempts;
+check(!r.error && r.data.daily.length === 7 && mem?.attempts === 1 && mem?.correct === 1 && todayCount >= 2,
+  'veli raporu: günlükten doğru sayılar, 7 günlük seri', why(r) + ` ${JSON.stringify(r.data)}`);
+r = await a.rpc('child_report', { cid: child.id, p_days: 10000000 });
+check(!r.error && r.data.daily.length === 90, 'rapor gün sayısı 90 ile sınırlı (dev sorgu yok)', why(r) + ` gün=${r.data?.daily?.length}`);
+r = await b.rpc('child_report', { cid: child.id, p_days: 7 });
+check(!r.error && r.data.skills.length === 0 && r.data.daily.every((d) => d.attempts === 0),
+  'başka veli raporda hiçbir şey görmez', why(r));
+r = await anon.rpc('child_report', { cid: child.id });
+check(r.error?.code === '42501', 'giriş yapmamış kullanıcı rapor fonksiyonunu çağıramaz', why(r));
+
+// Soru bankası: veli yalnızca onaylıyı görür, ekleyemez, onaylayamaz (soru ekleme yalnızca DB bağlantısıyla).
+const db = await connect();
+if (db) {
+  const q = (status, tag) => ({
+    status, skill: 'verbal', difficulty: 2, instruction: 'Test?', content: `check ${tag}`, explanation: 'test',
+    options: ['a', 'b', 'c', 'd'], answer_index: 0, dedupe_key: `check-${tag}-${randomUUID()}`, source: 'check',
+  });
+  const ins = async (row) => (await db.query(
+    `insert into public.questions (status, skill, difficulty, instruction, content, explanation, options, answer_index, dedupe_key, source)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`, Object.values(row))).rows[0].id;
+  const pendingId = await ins(q('pending', 'p'));
+  const approvedId = await ins(q('approved', 'a'));
+  try {
+    r = await a.from('questions').select('id').in('id', [pendingId, approvedId]);
+    check(!r.error && r.data.length === 1 && r.data[0].id === approvedId, 'veli yalnızca onaylı soruyu görür', why(r));
+    r = await a.from('questions').insert({ ...q('approved', 'x') });
+    check(r.error?.code === '42501', 'veli soru ekleyemez', why(r));
+    r = await a.from('questions').update({ status: 'approved' }).eq('id', pendingId).select();
+    check(r.error?.code === '42501' || r.data?.length === 0, 'veli soruyu onaylayamaz', why(r));
+  } finally {
+    await db.query('delete from public.questions where id = any($1)', [[pendingId, approvedId]]);
+    await db.end();
+  }
+} else console.log('(soru bankası kontrolleri atlandı: supabase/.env yok)');
+
 // Temizlik (cascade: özet + cevaplar da silinir)
 const { error: delErr } = await a.from('children').delete().eq('id', child.id);
 check(!delErr, 'veli kendi çocuğunu siler', delErr?.message);

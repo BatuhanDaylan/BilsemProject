@@ -61,6 +61,13 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
       </View>
     );
   }
+  if (stimulus.type === 'text') {
+    return (
+      <View style={[styles.textCard, { maxWidth: stimW }]}>
+        <Text style={styles.textBody}>{stimulus.text}</Text>
+      </View>
+    );
+  }
   const size = Math.min(stimW, unit * 3.2);
   if (stimulus.type === 'shape' && stimulus.mirrorLine) {
     return (
@@ -86,6 +93,8 @@ const styles = StyleSheet.create({
   },
   qmark: { color: C.accent, fontWeight: '800' },
   num: { color: C.text, fontWeight: '700' },
+  textCard: { backgroundColor: C.card, borderRadius: 18, borderWidth: 2, borderColor: C.border, padding: 24 },
+  textBody: { fontSize: 26, lineHeight: 36, fontWeight: '700', color: C.text, textAlign: 'center' },
   mirror: { width: 0, borderLeftWidth: 4, borderStyle: 'dashed', borderColor: C.accent },
   mirrorLabel: { fontSize: 16, color: C.accent, fontWeight: '700' },
   gridCell: { flex: 1, borderRadius: 8, borderWidth: 2, borderColor: C.border, backgroundColor: C.card },
