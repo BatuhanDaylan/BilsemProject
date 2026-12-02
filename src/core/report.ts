@@ -1,4 +1,5 @@
-import { SKILL_LABELS, SKILLS, type Skill } from './types';
+import { weakestSkill, type Profile } from './adaptive';
+import { BANK_SKILLS, SKILL_LABELS, SKILLS, type Skill } from './types';
 
 /** child_report() SQL fonksiyonunun döndürdüğü ham veri. */
 export type RawReport = {
@@ -28,7 +29,6 @@ export type Report = {
   focus: Skill | null;
 };
 
-const MIN_FOR_FOCUS = 5; // bu kadar cevap yoksa "zayıf" demek erken
 const MIN_FOR_TREND = 3; // karşılaştırılan iki dönemde de en az bu kadar cevap
 const TREND_POINTS = 10; // doğru oranında bu kadar puan fark → yükseliş/düşüş
 const WEEKDAYS = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
@@ -49,7 +49,11 @@ function trendOf(s: RawReport['skills'][number]): Trend {
   return diff >= TREND_POINTS ? 'up' : diff <= -TREND_POINTS ? 'down' : 'flat';
 }
 
-export function buildReport(raw: RawReport): Report {
+/**
+ * `profile`: sunucudaki beceri puanları (skill_stats). Odak, ana ekranla aynı kuralla (weakestSkill) seçilir:
+ * doğru oranı uyarlama yüzünden ~%70'te eşitlendiği için zayıflığı göstermez. Banka boşsa sözel önerilmez.
+ */
+export function buildReport(raw: RawReport, profile: Profile, bankSize: number): Report {
   const bySkill = new Map(raw.skills.map((s) => [s.skill, s]));
   // Tüm beceriler sabit sırada (sunucunun bilmediği eski/yeni beceriler sessizce atlanır).
   const skills: SkillRow[] = SKILLS.map((skill) => {
@@ -63,8 +67,7 @@ export function buildReport(raw: RawReport): Report {
     };
   });
 
-  const candidates = skills.filter((s) => s.attempts >= MIN_FOR_FOCUS);
-  const focus = candidates.length ? candidates.reduce((a, b) => (b.accuracy! < a.accuracy! ? b : a)).skill : null;
+  const focus = weakestSkill(profile, bankSize > 0 ? [] : BANK_SKILLS);
 
   const attempts = raw.daily.reduce((n, d) => n + d.attempts, 0);
   const correct = raw.daily.reduce((n, d) => n + d.correct, 0);

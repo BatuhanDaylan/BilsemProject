@@ -7,9 +7,10 @@ import { DailyBars } from '@/components/DailyBars';
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
 import { Badge, Button, Card, LoadingState, ScreenTitle } from '@/components/ui';
 import { isSkillVisible } from '@/core/bank';
-import { buildReport, type Report, type Trend } from '@/core/report';
+import type { Profile } from '@/core/adaptive';
+import { buildReport, type RawReport, type Trend } from '@/core/report';
 import { SKILL_LABELS } from '@/core/types';
-import { fetchReport, listChildren, type Child } from '@/data/remote';
+import { fetchProfile, fetchReport, listChildren, type Child } from '@/data/remote';
 import { useBank } from '@/state/bank';
 import { useSession } from '@/state/session';
 
@@ -33,7 +34,8 @@ export default function Parent() {
   const bank = useBank();
   const [children, setChildren] = useState<Child[] | null>(null);
   const [childId, setChildId] = useState<string | null>(active?.id ?? null);
-  const [report, setReport] = useState<{ id: string; data: Report } | null>(null);
+  // Ham veri saklanır; rapor render'da kurulur → banka sonradan yüklenince odak da güncellenir.
+  const [report, setReport] = useState<{ id: string; raw: RawReport; profile: Profile } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
 
@@ -49,8 +51,9 @@ export default function Parent() {
   useEffect(() => {
     if (!childId) return;
     let cancelled = false;
-    fetchReport(childId)
-      .then((raw) => !cancelled && setReport({ id: childId, data: buildReport(raw) }))
+    // Beceri puanları (skill_stats) odak önerisi için: ana ekranla aynı kural (weakestSkill).
+    Promise.all([fetchReport(childId), fetchProfile(childId)])
+      .then(([raw, profile]) => !cancelled && setReport({ id: childId, raw, profile }))
       .catch(() => !cancelled && setError('Rapor yüklenemedi. İnternet bağlantınızı kontrol edin.'));
     return () => {
       cancelled = true;
@@ -58,7 +61,8 @@ export default function Parent() {
   }, [childId, reload]);
 
   const child = children?.find((c) => c.id === childId) ?? null;
-  const data = report?.id === childId ? report.data : null; // eski çocuğun raporu bir an görünmesin
+  // eski çocuğun raporu bir an görünmesin
+  const data = report?.id === childId ? buildReport(report.raw, report.profile, bank.length) : null;
   const visibleSkills = data
     ? data.skills.filter((s) => isSkillVisible(s.skill, bank.length, s.attempts))
     : [];
@@ -160,14 +164,14 @@ export default function Parent() {
               </Card>
 
               <Card style={[styles.cardFlex, landscape && styles.half]}>
-                <Text style={styles.cardTitle}>Bu haftaki öneri</Text>
+                <Text style={styles.cardTitle}>Öneri</Text>
                 {data.focus ? (
                   <>
                     <View style={styles.focusBadgeWrap}>
                       <Badge label={SKILL_LABELS[data.focus]} tone="danger" />
                     </View>
                     <Text style={styles.body}>
-                      {child.name} bu hafta en çok{' '}
+                      {child.name} şu sıralar en çok{' '}
                       <Text style={styles.bold}>{SKILL_LABELS[data.focus]}</Text> sorularında zorlanıyor. Kısa ve
                       düzenli tekrarlar bu alanda belirgin ilerleme sağlar.
                     </Text>
@@ -177,13 +181,13 @@ export default function Parent() {
                   <View style={styles.emptySuggestion}>
                     <Badge label="Henüz veri yok" tone="primary" />
                     <Text style={styles.body}>
-                      {child.name} henüz çalışma yapmadı. Bir beceride en az 5 soru çözüldüğünde odaklanılacak alanı
-                      burada önereceğiz.
+                      {child.name} henüz çalışma yapmadı. En az iki beceride 3&apos;er soru çözüldüğünde odaklanılacak
+                      alanı burada önereceğiz.
                     </Text>
                   </View>
                 ) : (
                   <Text style={styles.body}>
-                    Öneri oluşturabilmemiz için bir beceride en az 5 cevap gerekiyor. {child.name} çalıştıkça
+                    Öneri oluşturabilmemiz için en az iki beceride 3&apos;er cevap gerekiyor. {child.name} çalıştıkça
                     odaklanılacak alanı burada göstereceğiz.
                   </Text>
                 )}
