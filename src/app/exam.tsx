@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 
 import { QuestionCard } from '@/components/QuestionCard';
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
 import { Button } from '@/components/ui';
-import { buildExam, EXAM_SECONDS } from '@/core/exam';
+import { buildExam, EXAM_SECONDS, remainingSeconds } from '@/core/exam';
 import { formatClock } from '@/core/format';
 import { mulberry32 } from '@/core/random';
 import { useBank } from '@/state/bank';
@@ -19,7 +19,9 @@ export default function Exam() {
   const bank = useBank();
   const [questions] = useState(() => buildExam(mulberry32(Date.now() >>> 0), bank));
   const [index, setIndex] = useState(0);
-  const [left, setLeft] = useState(EXAM_SECONDS);
+  const [start] = useState(() => Date.now());
+  const [now, setNow] = useState(start);
+  const left = remainingSeconds(start, now, EXAM_SECONDS);
   const answers = useRef<Answer[]>([]);
   const finished = useRef(false);
 
@@ -31,8 +33,20 @@ export default function Exam() {
   };
 
   useEffect(() => {
-    const t = setInterval(() => setLeft((s) => s - 1), 1000);
-    return () => clearInterval(t);
+    const tick = () => setNow(Date.now());
+    const t = setInterval(tick, 1000);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') tick();
+    });
+    return () => {
+      clearInterval(t);
+      sub?.remove();
+    };
+  }, []);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub.remove();
   }, []);
   useEffect(() => {
     if (left <= 0) finish(true);
