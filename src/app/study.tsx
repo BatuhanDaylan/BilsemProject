@@ -9,9 +9,17 @@ import { Badge, Button, Difficulty } from '@/components/ui';
 import type { Profile } from '@/core/adaptive';
 import { nextQuestion } from '@/core/next';
 import { mulberry32 } from '@/core/random';
+import { currentStreak } from '@/core/streak';
 import { SKILL_LABELS, SKILLS, type Skill } from '@/core/types';
 import { useBank } from '@/state/bank';
 import { useProgress, type Answer } from '@/state/progress';
+
+function streakBadgeLabel(streak: number): string | null {
+  if (streak < 3) return null;
+  if (streak >= 10) return `Muhteşem! ${streak} üst üste!`;
+  if (streak >= 5) return `Harika! ${streak} üst üste!`;
+  return `${streak} doğru üst üste!`;
+}
 
 /** Uyarlanan çalışma: her cevaptan sonra yetenek güncellenir, sıradaki soru ona göre seçilir. */
 export default function Study() {
@@ -40,6 +48,7 @@ export default function Study() {
   };
 
   const correctCount = answers.filter((a) => a.correct).length;
+  const streakLabel = streakBadgeLabel(currentStreak(answers));
 
   return (
     <SafeAreaView style={styles.page}>
@@ -53,6 +62,7 @@ export default function Study() {
         </View>
 
         <View style={styles.right}>
+          {streakLabel ? <Badge label={streakLabel} tone="success" /> : null}
           <Badge label={`${correctCount} / ${answers.length} doğru`} tone="primary" />
           <Button title="Bitir" variant="ghost" onPress={finish} />
         </View>
@@ -101,6 +111,9 @@ const styles = StyleSheet.create({
   right: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    flexShrink: 1,
     gap: S.xs,
   },
 });
