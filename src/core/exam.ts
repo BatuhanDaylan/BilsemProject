@@ -3,7 +3,8 @@ import { generateQuestion } from './generators';
 import { shuffle } from './random';
 import { PROCEDURAL_SKILLS, type Question, type Rng } from './types';
 
-export const EXAM_SECONDS = 20 * 60;
+// Soru başına ~40 sn: 8 prosedürel beceri × 5 = 40 soru (+5 sözel) → 30 dk.
+export const EXAM_SECONDS = 30 * 60;
 const LEVELS = [1, 2, 3, 4, 5];
 
 /** Gerçek saatten kalan saniye (arka planda geçen süre sayılır; 0..totalSeconds arası). */
