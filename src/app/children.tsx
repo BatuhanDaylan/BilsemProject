@@ -1,29 +1,40 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TextField } from '@/components/TextField';
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
-import { Badge, Button, Card, ScreenTitle } from '@/components/ui';
+import { Badge, Button, Card, LoadingState, ScreenTitle } from '@/components/ui';
 import { addChild, listChildren, type Child } from '@/data/remote';
 import { useSession } from '@/state/session';
 
 /** "Kim çalışıyor?" — velinin çocukları; yeni çocuk ekleme (yalnızca takma ad + sınıf). */
 export default function Children() {
   const { child: active, selectChild, signOut, session } = useSession();
-  const { landscape } = useLayout();
+  const { landscape, width } = useLayout();
+  const narrow = width < 420;
   const [list, setList] = useState<Child[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [grade, setGrade] = useState(1);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     listChildren()
-      .then(setList)
-      .catch(() => setError('Çocuk profilleri yüklenemedi. İnternet bağlantınızı kontrol edin.'));
-  }, []);
+      .then((rows) => {
+        if (!cancelled) setList(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError('Çocuk profilleri yüklenemedi. İnternet bağlantınızı kontrol edin.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reload]);
 
   const choose = (c: Child) => {
     selectChild(c);
@@ -46,113 +57,162 @@ export default function Children() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-        <ScreenTitle
-          title="Kim çalışıyor?"
-          subtitle={
-            hasChildren
-              ? 'Kendi kartına dokun, hemen başlayalım.'
-              : 'Başlamak için aşağıdan bir çocuk profili ekleyin.'
-          }
-          align="center"
-        />
+      <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          contentContainerStyle={[styles.page, narrow && styles.pageNarrow]}
+          keyboardShouldPersistTaps="handled"
+        >
+          <ScreenTitle
+            title="Kim çalışıyor?"
+            subtitle={
+              hasChildren
+                ? 'Kendi kartına dokun, hemen başlayalım.'
+                : 'Başlamak için aşağıdan bir çocuk profili ekleyin.'
+            }
+            align="center"
+          />
 
-        {list === null && !error ? <ActivityIndicator color={C.primary} /> : null}
+          {list === null && !loadError ? (
+            <LoadingState message="Çocuk profilleri yükleniyor..." />
+          ) : null}
 
-        <View style={[styles.content, landscape && hasChildren && styles.contentLandscape]}>
-          {hasChildren ? (
-            <View style={[styles.kidsCol, landscape && styles.colHalf]}>
-              <View style={styles.grid}>
-                {list?.map((c) => {
-                  const isActive = c.id === active?.id;
-                  return (
-                    <Pressable
-                      key={c.id}
-                      accessibilityRole="button"
-                      onPress={() => choose(c)}
-                      style={({ pressed }) => [
-                        styles.kid,
-                        isActive && styles.kidActive,
-                        pressed && styles.kidPressed,
-                      ]}
-                    >
-                      <View style={[styles.avatarWrap, isActive && styles.avatarWrapActive]}>
-                        <Text style={styles.avatar}>{c.name.trim().charAt(0).toLocaleUpperCase('tr-TR')}</Text>
-                      </View>
-                      <Text style={styles.kidName} numberOfLines={1}>
-                        {c.name}
-                      </Text>
-                      <Text style={styles.muted}>{c.grade}. sınıf</Text>
-                      {isActive ? <Badge label="Seçili" tone="primary" /> : null}
-                    </Pressable>
-                  );
-                })}
+          {list === null && loadError ? (
+            <Card style={styles.errorCard}>
+              <View accessibilityRole="alert" style={styles.errorCardBody}>
+                <Text style={styles.errorCardTitle}>Profiller yüklenemedi</Text>
+                <Text style={styles.error}>{loadError}</Text>
               </View>
+              <Button
+                title="Tekrar dene"
+                variant="secondary"
+                onPress={() => {
+                  setLoadError(null);
+                  setReload((n) => n + 1);
+                }}
+              />
+            </Card>
+          ) : null}
+
+          {list !== null ? (
+            <View style={[styles.content, landscape && hasChildren && styles.contentLandscape]}>
+              {hasChildren ? (
+                <View style={[styles.kidsCol, landscape && styles.colHalf]}>
+                  <View style={styles.grid}>
+                    {list.map((c) => {
+                      const isActive = c.id === active?.id;
+                      return (
+                        <Pressable
+                          key={c.id}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: isActive }}
+                          accessibilityLabel={`${c.name}, ${c.grade}. sınıf${isActive ? ', seçili' : ''}`}
+                          onPress={() => choose(c)}
+                          style={({ pressed }) => [
+                            styles.kid,
+                            narrow && styles.kidNarrow,
+                            isActive && styles.kidActive,
+                            pressed && styles.kidPressed,
+                          ]}
+                        >
+                          <View
+                            style={[styles.avatarWrap, isActive && styles.avatarWrapActive]}
+                            importantForAccessibility="no-hide-descendants"
+                            accessibilityElementsHidden
+                          >
+                            <Text style={styles.avatar}>
+                              {c.name.trim().charAt(0).toLocaleUpperCase('tr-TR')}
+                            </Text>
+                          </View>
+                          <Text style={styles.kidName} numberOfLines={1} ellipsizeMode="tail">
+                            {c.name}
+                          </Text>
+                          <Text style={styles.muted}>{c.grade}. sınıf</Text>
+                          {isActive ? <Badge label="Seçili" tone="primary" /> : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
+
+              <Card style={[styles.card, landscape && hasChildren && styles.colHalf]}>
+                <View style={styles.cardHead}>
+                  <Text style={styles.cardTitle}>
+                    {hasChildren ? 'Başka bir çocuk ekleyin' : 'İlk çocuğunuzu ekleyin'}
+                  </Text>
+                  <Text style={styles.privacy}>
+                    {hasChildren
+                      ? 'Çocuğunuzun yalnızca takma adını ve sınıfını saklıyoruz.'
+                      : 'Henüz kayıtlı çocuk profili yok. İlk profili ekledikten sonra hemen çalışmaya başlayabilirsiniz.'}
+                  </Text>
+                </View>
+
+                <TextField
+                  label="Adı veya takma adı"
+                  value={name}
+                  onChangeText={setName}
+                  maxLength={30}
+                  placeholder="Örn. Ela"
+                  returnKeyType="done"
+                  onSubmitEditing={add}
+                />
+
+                <View style={styles.gradeSection}>
+                  <Text style={styles.label}>Sınıfı</Text>
+                  <View style={styles.grades}>
+                    {[1, 2, 3].map((g) => {
+                      const selected = g === grade;
+                      return (
+                        <Pressable
+                          key={g}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                          onPress={() => setGrade(g)}
+                          style={({ pressed }) => [
+                            styles.grade,
+                            selected && styles.gradeOn,
+                            pressed && styles.gradePressed,
+                          ]}
+                        >
+                          <Text style={[styles.gradeText, selected && styles.gradeTextOn]}>{g}. sınıf</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {error ? (
+                  <View
+                    style={styles.errorBox}
+                    accessibilityRole="alert"
+                    accessibilityLiveRegion="polite"
+                  >
+                    <Text style={styles.error}>{error}</Text>
+                  </View>
+                ) : null}
+
+                <Button
+                  title={busy ? 'Ekleniyor...' : 'Ekle ve başla'}
+                  disabled={busy}
+                  onPress={busy ? () => {} : add}
+                />
+              </Card>
             </View>
           ) : null}
 
-          <Card style={[styles.card, landscape && hasChildren && styles.colHalf]}>
-            <View style={styles.cardHead}>
-              <Text style={styles.cardTitle}>
-                {hasChildren ? 'Başka bir çocuk ekleyin' : 'İlk çocuğunuzu ekleyin'}
-              </Text>
-              <Text style={styles.privacy}>
-                Çocuğunuzun yalnızca takma adını ve sınıfını saklıyoruz.
-              </Text>
-            </View>
-
-            <TextField
-              label="Adı veya takma adı"
-              value={name}
-              onChangeText={setName}
-              maxLength={30}
-              placeholder="Örn. Ela"
-            />
-
-            <View style={styles.gradeSection}>
-              <Text style={styles.label}>Sınıfı</Text>
-              <View style={styles.grades}>
-                {[1, 2, 3].map((g) => {
-                  const selected = g === grade;
-                  return (
-                    <Pressable
-                      key={g}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      onPress={() => setGrade(g)}
-                      style={({ pressed }) => [
-                        styles.grade,
-                        selected && styles.gradeOn,
-                        pressed && styles.gradePressed,
-                      ]}
-                    >
-                      <Text style={[styles.gradeText, selected && styles.gradeTextOn]}>{g}. sınıf</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-
-            {error ? (
-              <View style={styles.errorBox}>
-                <Text style={styles.error}>{error}</Text>
-              </View>
+          <View style={styles.footer}>
+            {hasChildren ? (
+              <Button title="Veli paneli" variant="secondary" onPress={() => router.push('/parent')} />
             ) : null}
-
-            <Button title={busy ? 'Ekleniyor...' : 'Ekle ve başla'} onPress={busy ? () => {} : add} />
-          </Card>
-        </View>
-
-        <View style={styles.footer}>
-          {hasChildren ? (
-            <Button title="Veli paneli" variant="secondary" onPress={() => router.push('/parent')} />
-          ) : null}
-          <View style={styles.accountRow}>
-            <Text style={styles.muted}>Veli hesabı: {session?.user.email}</Text>
-            <Button title="Çıkış yap" variant="ghost" onPress={signOut} />
+            <View style={styles.accountRow}>
+              <Text style={styles.accountText} numberOfLines={1} ellipsizeMode="middle">
+                Veli hesabı: {session?.user.email}
+              </Text>
+              <Button title="Çıkış yap" variant="ghost" onPress={signOut} />
+            </View>
           </View>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -164,10 +224,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: S.lg,
+    paddingBottom: S.xl,
     gap: S.lg,
     maxWidth: 1000,
     width: '100%',
     alignSelf: 'center',
+  },
+  pageNarrow: {
+    padding: S.md,
+    paddingBottom: S.xl,
   },
   content: {
     width: '100%',
@@ -193,10 +258,13 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: S.md,
     justifyContent: 'center',
+    width: '100%',
   },
   kid: {
-    width: 156,
+    width: 148,
+    minHeight: 168,
     alignItems: 'center',
+    justifyContent: 'center',
     gap: S.xs,
     paddingVertical: S.md,
     paddingHorizontal: S.sm,
@@ -206,6 +274,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 5,
     borderColor: C.border,
     ...SHADOW.card,
+  },
+  kidNarrow: {
+    width: '47%',
   },
   kidActive: {
     borderColor: C.primary,
@@ -234,6 +305,7 @@ const styles = StyleSheet.create({
   kidName: {
     ...T.heading,
     textAlign: 'center',
+    maxWidth: '100%',
   },
   card: {
     width: '100%',
@@ -260,13 +332,15 @@ const styles = StyleSheet.create({
   },
   grade: {
     flex: 1,
-    paddingVertical: 14,
+    minHeight: 50,
+    paddingVertical: 12,
     borderRadius: R.md,
     borderWidth: 2,
     borderBottomWidth: 4,
     borderColor: C.border,
     backgroundColor: C.card,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   gradeOn: {
     backgroundColor: C.primary,
@@ -281,6 +355,19 @@ const styles = StyleSheet.create({
   },
   gradeTextOn: {
     color: C.primaryText,
+  },
+  errorCard: {
+    width: '100%',
+    maxWidth: 480,
+    backgroundColor: C.dangerBg,
+    borderColor: C.danger,
+  },
+  errorCardBody: {
+    gap: S.xs,
+  },
+  errorCardTitle: {
+    ...T.heading,
+    color: C.danger,
   },
   errorBox: {
     backgroundColor: C.dangerBg,
@@ -303,6 +390,12 @@ const styles = StyleSheet.create({
   accountRow: {
     alignItems: 'center',
     gap: S.xs,
+    maxWidth: '100%',
+  },
+  accountText: {
+    ...T.caption,
+    maxWidth: '100%',
+    textAlign: 'center',
   },
   muted: {
     ...T.caption,

@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { QuestionCard } from '@/components/QuestionCard';
-import { C, R, S, SHADOW, T } from '@/components/theme';
+import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
 import { Badge, Button, Difficulty } from '@/components/ui';
 import type { Profile } from '@/core/adaptive';
 import { nextQuestion } from '@/core/next';
@@ -47,26 +47,49 @@ export default function Study() {
     router.replace('/results');
   };
 
+  const { width } = useLayout();
+  const compact = width < 600;
   const correctCount = answers.filter((a) => a.correct).length;
   const streakLabel = streakBadgeLabel(currentStreak(answers));
 
   return (
     <SafeAreaView style={styles.page}>
-      <View style={styles.header}>
-        <View style={styles.meta}>
-          <View style={styles.skillRow}>
-            <Text style={styles.skill}>{SKILL_LABELS[question.skill]}</Text>
-            {focus ? <Badge label="Odak" tone="accent" /> : null}
+      {compact ? (
+        <View style={[styles.header, styles.headerCompact]}>
+          <View style={styles.headerTop}>
+            <View style={[styles.skillRow, styles.skillRowCompact]}>
+              <Text style={styles.skill}>{SKILL_LABELS[question.skill]}</Text>
+              {focus ? <Badge label="Odak" tone="accent" /> : null}
+            </View>
+            <View style={styles.finishWrap}>
+              <Button title="Bitir" variant="ghost" onPress={finish} />
+            </View>
           </View>
-          <Difficulty level={question.difficulty} />
+          <View style={styles.headerBottom}>
+            <Difficulty level={question.difficulty} />
+            <View style={styles.right}>
+              {streakLabel ? <Badge label={streakLabel} tone="success" /> : null}
+              <Badge label={`${correctCount} / ${answers.length} doğru`} tone="primary" />
+            </View>
+          </View>
         </View>
+      ) : (
+        <View style={styles.header}>
+          <View style={styles.meta}>
+            <View style={styles.skillRow}>
+              <Text style={styles.skill}>{SKILL_LABELS[question.skill]}</Text>
+              {focus ? <Badge label="Odak" tone="accent" /> : null}
+            </View>
+            <Difficulty level={question.difficulty} />
+          </View>
 
-        <View style={styles.right}>
-          {streakLabel ? <Badge label={streakLabel} tone="success" /> : null}
-          <Badge label={`${correctCount} / ${answers.length} doğru`} tone="primary" />
-          <Button title="Bitir" variant="ghost" onPress={finish} />
+          <View style={styles.right}>
+            {streakLabel ? <Badge label={streakLabel} tone="success" /> : null}
+            <Badge label={`${correctCount} / ${answers.length} doğru`} tone="primary" />
+            <Button title="Bitir" variant="ghost" onPress={finish} />
+          </View>
         </View>
-      </View>
+      )}
 
       {/* Sayaç: aynı banka sorusu üst üste gelse de kart sıfırlansın (yoksa önceki cevapta takılır). */}
       <QuestionCard key={`${answers.length}-${question.id}`} question={question} feedback onDone={onDone} />
@@ -95,8 +118,27 @@ const styles = StyleSheet.create({
     paddingVertical: S.sm,
     ...SHADOW.card,
   },
+  headerCompact: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: S.xs,
+  },
+  headerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: S.xs,
+  },
+  headerBottom: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: S.xs,
+  },
   meta: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   skillRow: {
@@ -105,8 +147,16 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: S.xs,
   },
+  skillRowCompact: {
+    flex: 1,
+    minWidth: 0,
+  },
   skill: {
     ...T.label,
+    flexShrink: 1,
+  },
+  finishWrap: {
+    flexShrink: 0,
   },
   right: {
     flexDirection: 'row',

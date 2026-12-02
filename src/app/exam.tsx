@@ -2,9 +2,10 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Polyline } from 'react-native-svg';
 
 import { QuestionCard } from '@/components/QuestionCard';
-import { C, R, S, SHADOW, T } from '@/components/theme';
+import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
 import { Button } from '@/components/ui';
 import { buildExam, EXAM_SECONDS } from '@/core/exam';
 import { formatClock } from '@/core/format';
@@ -46,21 +47,60 @@ export default function Exam() {
     else setIndex(index + 1);
   };
 
-  const lowTime = left < 60;
+  const { width } = useLayout();
+  const narrow = width < 400;
+  const lowTime = left <= 60;
 
   return (
     <SafeAreaView style={styles.page}>
-      <View style={styles.header}>
-        <Text style={styles.title}>
+      <View
+        style={[
+          styles.header,
+          { paddingHorizontal: narrow ? S.sm : S.md, gap: narrow ? S.xs : S.sm },
+        ]}
+      >
+        <Text
+          style={styles.title}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
+        >
           Soru {index + 1} / {questions.length}
         </Text>
-        <View style={[styles.timerPill, lowTime && styles.timerPillLow]}>
+        <View
+          accessible
+          accessibilityLabel={`Kalan süre ${formatClock(left)}`}
+          accessibilityLiveRegion={lowTime ? 'polite' : 'none'}
+          style={[styles.timerPill, lowTime && styles.timerPillLow]}
+        >
+          <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+            <Circle
+              cx={12}
+              cy={12}
+              r={9}
+              stroke={lowTime ? C.danger : C.muted}
+              strokeWidth={2.2}
+            />
+            <Polyline
+              points="12,7 12,12 15.5,14"
+              stroke={lowTime ? C.danger : C.muted}
+              strokeWidth={2.2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
           <Text style={[styles.timer, lowTime && styles.timerLow]}>{formatClock(left)}</Text>
         </View>
-        <Button title="Bitir" variant="ghost" onPress={() => (answers.current.length ? finish() : router.back())} />
+        <View style={styles.finishWrap}>
+          <Button title="Bitir" variant="ghost" onPress={() => (answers.current.length ? finish() : router.back())} />
+        </View>
       </View>
 
-      <View style={styles.track}>
+      <View
+        accessibilityRole="progressbar"
+        accessibilityLabel={`Soru ${index + 1} / ${questions.length}`}
+        style={styles.track}
+      >
         <View style={[styles.fill, { width: `${(index / questions.length) * 100}%` }]} />
       </View>
 
@@ -92,15 +132,20 @@ const styles = StyleSheet.create({
   },
   title: {
     ...T.label,
+    flexShrink: 1,
     fontVariant: ['tabular-nums'],
   },
   timerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: S.xs,
     backgroundColor: C.surface,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: C.border,
     borderRadius: R.pill,
-    paddingHorizontal: S.md,
+    paddingHorizontal: S.sm,
     paddingVertical: 4,
+    flexShrink: 0,
   },
   timerPillLow: {
     backgroundColor: C.dangerBg,
@@ -112,6 +157,9 @@ const styles = StyleSheet.create({
   },
   timerLow: {
     color: C.danger,
+  },
+  finishWrap: {
+    flexShrink: 0,
   },
   track: {
     height: 12,

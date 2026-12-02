@@ -3,7 +3,14 @@ import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-na
 
 import { C, R, S, T } from './theme';
 
-export function TextField({ label, onFocus, onBlur, style, ...props }: TextInputProps & { label: string }) {
+export function TextField({
+  label,
+  onFocus,
+  onBlur,
+  style,
+  accessibilityLabel,
+  ...props
+}: TextInputProps & { label: string }) {
   const [focused, setFocused] = useState(false);
 
   return (
@@ -11,6 +18,8 @@ export function TextField({ label, onFocus, onBlur, style, ...props }: TextInput
       <Text style={styles.label}>{label}</Text>
       <TextInput
         placeholderTextColor={C.muted}
+        selectionColor={C.primary}
+        accessibilityLabel={accessibilityLabel ?? label}
         style={[styles.input, focused && styles.inputFocused, style]}
         onFocus={(e) => {
           setFocused(true);
@@ -36,6 +45,7 @@ const styles = StyleSheet.create({
     borderRadius: R.md,
     paddingHorizontal: S.md,
     paddingVertical: 14,
+    minHeight: 52,
     fontSize: 18,
     color: C.text,
   },

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Line } from 'react-native-svg';
 
 import type { Figure, Grid, Stimulus } from '@/core/types';
 
@@ -9,15 +10,19 @@ import { C, R, S, SHADOW, T, useLayout } from './theme';
 function Cell({ size, children }: { size: number; children?: ReactNode }) {
   const missing = children === undefined;
   return (
-    <View style={[styles.cell, missing && styles.cellMissing, { width: size, height: size }]}>
-      {children ?? <Text style={[styles.qmark, { fontSize: size * 0.5 }]}>?</Text>}
+    <View
+      accessible={missing}
+      accessibilityLabel={missing ? 'Soru işareti' : undefined}
+      style={[styles.cell, missing && styles.cellMissing, { width: size, height: size }]}
+    >
+      {children ?? <Text style={[styles.qmark, { fontSize: size * 0.46 }]}>?</Text>}
     </View>
   );
 }
 
 const figureCell = (f: Figure | null, i: number, size: number) => (
   <Cell key={i} size={size}>
-    {f ? <FigureView figure={f} size={size * 0.75} /> : undefined}
+    {f ? <FigureView figure={f} size={size * 0.82} /> : undefined}
   </Cell>
 );
 
@@ -39,18 +44,37 @@ export function Rows<T>({ items, perRow, gap, render }: { items: T[]; perRow: nu
 }
 
 export function GridView({ grid, size }: { grid: Grid; size: number }) {
-  const cell = size / grid.size;
+  const framed = size >= 130;
+  const frameInset = framed ? 16 : 0;
+  const cell = (size - frameInset) / grid.size;
+  const pad = Math.max(1, Math.min(3, Math.round(cell * 0.06)));
+  const radius = Math.max(3, Math.min(R.sm - 2, Math.round(cell * 0.16)));
+  const borderW = cell < 24 ? 1.5 : 2;
+  const litSet = new Set(grid.lit);
+
   return (
-    <Rows
-      items={Array.from({ length: grid.size * grid.size }, (_, i) => i)}
-      perRow={grid.size}
-      gap={0}
-      render={(i) => (
-        <View key={i} style={{ width: cell, height: cell, padding: 2 }}>
-          <View style={[styles.gridCell, grid.lit.includes(i) && styles.gridCellLit]} />
-        </View>
-      )}
-    />
+    <View
+      accessible
+      accessibilityLabel={`${grid.size}x${grid.size} ızgara, ${grid.lit.length} boyalı kutu`}
+      style={[{ width: size, height: size }, framed && styles.gridFrame]}
+    >
+      <Rows
+        items={Array.from({ length: grid.size * grid.size }, (_, i) => i)}
+        perRow={grid.size}
+        gap={0}
+        render={(i) => (
+          <View key={i} style={{ width: cell, height: cell, padding: pad }}>
+            <View
+              style={[
+                styles.gridCell,
+                { borderRadius: radius, borderWidth: borderW },
+                litSet.has(i) && styles.gridCellLit,
+              ]}
+            />
+          </View>
+        )}
+      />
+    </View>
   );
 }
 
@@ -69,11 +93,22 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
   if (stimulus.type === 'numbers') {
     const n = stimulus.items.length;
     const size = Math.min(unit, (stimW - 8 * n) / n);
+    const maxDigits = Math.max(1, ...stimulus.items.map((x) => (x === null ? 1 : String(x).length)));
+    const numScale = maxDigits >= 3 ? 0.3 : maxDigits === 2 ? 0.37 : 0.43;
     return (
       <View style={styles.row}>
         {stimulus.items.map((x, i) => (
           <Cell key={i} size={size}>
-            {x === null ? undefined : <Text style={[styles.num, { fontSize: size * 0.4 }]}>{x}</Text>}
+            {x === null ? undefined : (
+              <Text
+                style={[styles.num, { fontSize: size * numScale }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.65}
+              >
+                {x}
+              </Text>
+            )}
           </Cell>
         ))}
       </View>
@@ -82,7 +117,14 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
   if (stimulus.type === 'text') {
     return (
       <View style={[styles.textCard, { maxWidth: stimW }]}>
-        <Text style={styles.textBody}>{stimulus.text}</Text>
+        <Text
+          style={[
+            styles.textBody,
+            { fontSize: landscape ? 24 : 21, lineHeight: landscape ? 34 : 30 },
+          ]}
+        >
+          {stimulus.text}
+        </Text>
       </View>
     );
   }
@@ -90,11 +132,29 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
   if (stimulus.type === 'shape' && stimulus.mirrorLine) {
     // Izgara + boşluk + ayna çizgisi + "ayna" etiketi stimW'ye sığmalı (telefonda etiket kenardan taşıyordu).
     const mirrorSize = Math.min(size, stimW - 110);
+    const lineHeight = mirrorSize + 12;
     return (
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+      <View style={styles.mirrorWrap}>
         <GridView grid={stimulus.grid} size={mirrorSize} />
-        <View style={[styles.mirror, { height: mirrorSize * 1.1 }]} />
-        <Text style={styles.mirrorLabel}>ayna</Text>
+        <View accessible accessibilityLabel="Ayna sağ tarafta" style={styles.mirrorGroup}>
+          <View style={[styles.mirrorBar, { height: lineHeight }]}>
+            <Svg width={12} height={lineHeight}>
+              <Line
+                x1={6}
+                y1={6}
+                x2={6}
+                y2={mirrorSize + 6}
+                stroke={C.accent}
+                strokeWidth={3.5}
+                strokeDasharray="7,6"
+                strokeLinecap="round"
+              />
+            </Svg>
+          </View>
+          <View style={styles.mirrorBadge}>
+            <Text style={styles.mirrorLabel}>Ayna</Text>
+          </View>
+        </View>
       </View>
     );
   }
@@ -118,9 +178,16 @@ const styles = StyleSheet.create({
     borderColor: C.accent,
     borderStyle: 'dashed',
     borderBottomWidth: 2,
+    shadowOpacity: 0,
+    elevation: 0,
   },
   qmark: { color: C.accent, fontWeight: '800' },
-  num: { color: C.text, fontWeight: '800' },
+  num: {
+    color: C.text,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    paddingHorizontal: 2,
+  },
   textCard: {
     backgroundColor: C.card,
     borderRadius: R.lg,
@@ -130,15 +197,37 @@ const styles = StyleSheet.create({
     padding: S.lg,
     ...SHADOW.card,
   },
-  textBody: { fontSize: 25, lineHeight: 35, fontWeight: '700', color: C.text, textAlign: 'center' },
-  mirror: { width: 0, borderLeftWidth: 4, borderStyle: 'dashed', borderColor: C.accent },
+  textBody: { fontWeight: '700', color: C.text, textAlign: 'center' },
+  mirrorWrap: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  mirrorGroup: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  mirrorBar: {
+    width: 12,
+    borderRadius: R.pill,
+    backgroundColor: C.accentSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mirrorBadge: {
+    backgroundColor: C.accentSoft,
+    borderColor: C.accent,
+    borderWidth: 1.5,
+    borderRadius: R.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
   mirrorLabel: { ...T.label, color: C.accent },
-  gridCell: {
-    flex: 1,
-    borderRadius: R.sm - 2,
+  gridFrame: {
+    backgroundColor: C.card,
+    borderRadius: R.md,
     borderWidth: 2,
     borderColor: C.border,
-    backgroundColor: C.card,
+    padding: 6,
+    ...SHADOW.card,
+  },
+  gridCell: {
+    flex: 1,
+    borderColor: C.borderStrong,
+    backgroundColor: C.surface,
   },
   gridCellLit: {
     backgroundColor: C.lit,
