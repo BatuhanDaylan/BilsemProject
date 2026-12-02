@@ -6,6 +6,12 @@ import { PROCEDURAL_SKILLS, type Question, type Rng } from './types';
 export const EXAM_SECONDS = 20 * 60;
 const LEVELS = [1, 2, 3, 4, 5];
 
+/** Gerçek saatten kalan saniye (arka planda geçen süre sayılır; 0..totalSeconds arası). */
+export function remainingSeconds(startMs: number, nowMs: number, totalSeconds: number): number {
+  const elapsed = Math.max(0, Math.floor((nowMs - startMs) / 1000));
+  return Math.max(0, totalSeconds - elapsed);
+}
+
 /**
  * Deneme: her prosedürel beceriden zorluk 1-5 birer soru; soru bankasında en az 5 farklı soru varsa
  * sözelden de 5 soru. Karışık sırada.

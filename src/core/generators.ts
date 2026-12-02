@@ -145,7 +145,7 @@ const sameGrid = (a: Grid, b: Grid) => a.size === b.size && a.lit.join() === b.l
 export function generateMemory(rng: Rng, d: number): Question {
   const size = d <= 3 ? 3 : 4;
   const count = [3, 4, 5, 5, 6][d - 1];
-  const memorizeMs = [4000, 3500, 3000, 3500, 3000][d - 1];
+  const memorizeMs = [4000, 4000, 3000, 4000, 3000][d - 1]; // tam saniye: geri sayım yarım saniyede yanıltmasın
   const cells = Array.from({ length: size * size }, (_, i) => i);
   const lit = sample(rng, cells, count).sort((a, b) => a - b);
   const correct: Grid = { size, lit };
