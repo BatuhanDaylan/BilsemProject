@@ -1,8 +1,48 @@
 import Svg, { Circle, G, Polygon, Rect } from 'react-native-svg';
 
-import type { ColorKey, Figure } from '@/core/types';
+import type { ColorKey, Figure, Rotation, ShapeKind } from '@/core/types';
 
 import { FIGURE_COLORS } from './theme';
+
+const COLOR_NAMES: Record<ColorKey, string> = {
+  red: 'kırmızı',
+  blue: 'mavi',
+  green: 'yeşil',
+  orange: 'turuncu',
+  purple: 'mor',
+};
+
+const SHAPE_FORMS: Record<ShapeKind, { nom: string; abl: string; dat: string }> = {
+  circle: { nom: 'daire', abl: 'daireden', dat: 'daireye' },
+  square: { nom: 'kare', abl: 'kareden', dat: 'kareye' },
+  triangle: { nom: 'üçgen', abl: 'üçgenden', dat: 'üçgene' },
+  star: { nom: 'yıldız', abl: 'yıldızdan', dat: 'yıldıza' },
+  diamond: { nom: 'elmas', abl: 'elmastan', dat: 'elmasa' },
+  arrow: { nom: 'ok', abl: 'oktan', dat: 'oka' },
+};
+
+const ROTATION_NAMES: Record<Rotation, string> = {
+  0: 'yukarı bakan',
+  90: 'sağa bakan',
+  180: 'aşağı bakan',
+  270: 'sola bakan',
+};
+
+/** Şeklin erişilebilirlik için Türkçe okunuşu. */
+export function describeFigure(
+  figure: Figure,
+  gramCase: 'nom' | 'abl' | 'dat' = 'nom',
+  includeDirection = false,
+  includeColor = true,
+): string {
+  const { shape, color, rotation } = figure;
+  const hasDir = shape === 'arrow' || (shape === 'triangle' && (rotation !== 0 || includeDirection));
+  const parts: string[] = [];
+  if (hasDir) parts.push(ROTATION_NAMES[rotation]);
+  if (includeColor) parts.push(COLOR_NAMES[color]);
+  parts.push(SHAPE_FORMS[shape][gramCase]);
+  return parts.join(' ');
+}
 
 const FIGURE_STROKES: Record<ColorKey, string> = {
   red: '#9E2318',

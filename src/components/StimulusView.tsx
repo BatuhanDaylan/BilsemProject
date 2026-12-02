@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Line } from 'react-native-svg';
+import Svg, { Line, Polyline } from 'react-native-svg';
 
 import type { Figure, Grid, Stimulus } from '@/core/types';
 
-import { FigureView } from './FigureView';
+import { describeFigure, FigureView } from './FigureView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 
 function Cell({ size, children }: { size: number; children?: ReactNode }) {
@@ -26,6 +26,47 @@ const figureCell = (f: Figure | null, i: number, size: number) => (
   </Cell>
 );
 
+function AnalogyArrow({ width }: { width: number }) {
+  const height = Math.round(width * 0.64);
+  return (
+    <Svg width={width} height={height} viewBox="0 0 44 28">
+      <Line
+        x1={4}
+        y1={14}
+        x2={36}
+        y2={14}
+        stroke={C.accent}
+        strokeWidth={4.5}
+        strokeLinecap="round"
+      />
+      <Polyline
+        points="26,5 38,14 26,23"
+        fill="none"
+        stroke={C.accent}
+        strokeWidth={4.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function describeAnalogy(a: Figure, b: Figure, c: Figure): string {
+  const showDir = a.rotation !== 0 || b.rotation !== 0 || c.rotation !== 0;
+  return `Birinci çift: ${describeFigure(a, 'abl', showDir)} ${describeFigure(b, 'dat', showDir)}. İkinci çift: ${describeFigure(c, 'abl', showDir)} soru işaretine.`;
+}
+
+function describeGridMatrix(cells: (Grid | null)[]): string {
+  const rows = [0, 1, 2].map((r) => {
+    const items = cells
+      .slice(r * 3, r * 3 + 3)
+      .map((g) => (g ? `${g.lit.length} boyalı kutu` : 'soru işareti'))
+      .join(', ');
+    return `${r + 1}. satır: ${items}`;
+  });
+  return `3x3 ızgara birleşim matrisi. ${rows.join('. ')}.`;
+}
+
 /**
  * Satır satır çizilir (flexWrap değil): hücre = boyut/n ondalık çıkınca yuvarlama son hücreyi alt satıra
  * kaydırıyordu (telefonda 3×3 ızgara 2 sütuna dönüp seçeneklerin üstüne biniyordu).
@@ -35,7 +76,7 @@ export function Rows<T>({ items, perRow, gap, render }: { items: T[]; perRow: nu
   return (
     <View style={{ gap }}>
       {rows.map((row, r) => (
-        <View key={r} style={{ flexDirection: 'row', gap }}>
+        <View key={r} style={{ flexDirection: 'row', gap, justifyContent: 'center' }}>
           {row.map((item, c) => render(item, r * perRow + c))}
         </View>
       ))}
@@ -90,6 +131,51 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
     const size = Math.min(unit, (stimW - 16) / 3, (landscape ? height - 220 : height * 0.4) / 3);
     return <Rows items={stimulus.cells} perRow={3} gap={8} render={(f, i) => figureCell(f, i, size)} />;
   }
+  if (stimulus.type === 'gridMatrix') {
+    const size = Math.min(unit * 1.15, (stimW - 16) / 3, (landscape ? height - 220 : height * 0.42) / 3);
+    const subN = stimulus.cells.find((g) => g !== null)?.size ?? 3;
+    const gridSize = Math.max(48, Math.floor((size * 0.82) / subN) * subN);
+    return (
+      <View accessible accessibilityLabel={describeGridMatrix(stimulus.cells)}>
+        <Rows
+          items={stimulus.cells}
+          perRow={3}
+          gap={8}
+          render={(g, i) => (
+            <Cell key={i} size={size}>
+              {g ? <GridView grid={g} size={gridSize} /> : undefined}
+            </Cell>
+          )}
+        />
+      </View>
+    );
+  }
+  if (stimulus.type === 'analogy') {
+    const arrowW = 40;
+    const colGap = 12;
+    const rowGap = 14;
+    const maxW = (stimW - arrowW - colGap * 2) / 2;
+    const maxH = ((landscape ? height - 220 : height * 0.38) - rowGap) / 2;
+    const size = Math.max(56, Math.min(unit * 1.1, maxW, maxH));
+    return (
+      <View
+        accessible
+        accessibilityLabel={describeAnalogy(stimulus.a, stimulus.b, stimulus.c)}
+        style={[styles.analogyWrap, { gap: rowGap }]}
+      >
+        <View style={[styles.analogyRow, { gap: colGap }]}>
+          {figureCell(stimulus.a, 0, size)}
+          <AnalogyArrow width={arrowW} />
+          {figureCell(stimulus.b, 1, size)}
+        </View>
+        <View style={[styles.analogyRow, { gap: colGap }]}>
+          {figureCell(stimulus.c, 2, size)}
+          <AnalogyArrow width={arrowW} />
+          {figureCell(null, 3, size)}
+        </View>
+      </View>
+    );
+  }
   if (stimulus.type === 'numbers') {
     const n = stimulus.items.length;
     const size = Math.min(unit, (stimW - 8 * n) / n);
@@ -128,6 +214,81 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
       </View>
     );
   }
+  if (stimulus.type === 'cipher') {
+    const keyGap = 6;
+    const keyPerRow = stimulus.key.length <= 4 ? stimulus.key.length : stimW >= 340 ? 5 : 3;
+    const innerKeyW = stimW - 20;
+    const keyCardW = Math.max(
+      54,
+      Math.min(landscape ? Math.min(82, unit * 0.92) : 76, Math.floor((innerKeyW - keyGap * (keyPerRow - 1)) / keyPerRow)),
+    );
+    const keyFigSize = Math.round(keyCardW * 0.54);
+    const keyDigitSize = Math.max(16, Math.round(keyCardW * 0.28));
+    const keyLabel = `Anahtar: ${stimulus.key
+      .map((e) => `${describeFigure(e.figure, 'nom', false, stimulus.matchColor)} ${e.digit}`)
+      .join(', ')}`;
+
+    return (
+      <View style={[styles.cipherWrap, { maxWidth: stimW }]}>
+        <View accessible accessibilityLabel={keyLabel} style={[styles.cipherKeyBox, { maxWidth: stimW }]}>
+          <Text style={styles.cipherSectionLabel}>Anahtar</Text>
+          <Rows
+            items={stimulus.key}
+            perRow={keyPerRow}
+            gap={keyGap}
+            render={(entry, i) => (
+              <View key={i} style={[styles.cipherKeyCard, { width: keyCardW }]}>
+                <FigureView figure={entry.figure} size={keyFigSize} />
+                <View style={styles.cipherKeyRow}>
+                  <Text style={styles.cipherEq}>=</Text>
+                  <Text style={[styles.cipherDigit, { fontSize: keyDigitSize }]}>{entry.digit}</Text>
+                </View>
+              </View>
+            )}
+          />
+        </View>
+
+        {stimulus.query.kind === 'figures' ? (
+          (() => {
+            const figs = stimulus.query.figures;
+            const n = figs.length;
+            const codeSize = Math.max(50, Math.min(unit * 0.92, (stimW - 8 * (n - 1) - 16) / n));
+            const codeLabel = `Şifre: ${figs
+              .map((f) => describeFigure(f, 'nom', false, stimulus.matchColor))
+              .join(', ')}`;
+            return (
+              <View accessible accessibilityLabel={codeLabel} style={styles.cipherQueryBox}>
+                <View style={styles.cipherBadge}>
+                  <Text style={styles.cipherBadgeText}>Şifre</Text>
+                </View>
+                <View style={styles.row}>{figs.map((f, i) => figureCell(f, i, codeSize))}</View>
+              </View>
+            );
+          })()
+        ) : (
+          <View
+            accessible
+            accessibilityLabel={`Sayı: ${stimulus.query.value}`}
+            style={styles.cipherQueryBox}
+          >
+            <View style={styles.cipherBadge}>
+              <Text style={styles.cipherBadgeText}>Sayı</Text>
+            </View>
+            <View style={styles.cipherNumberCard}>
+              <Text
+                style={[
+                  styles.cipherNumberText,
+                  { fontSize: Math.max(30, Math.min(44, unit * 0.5)) },
+                ]}
+              >
+                {stimulus.query.value}
+              </Text>
+            </View>
+          </View>
+        )}
+      </View>
+    );
+  }
   const size = Math.min(stimW, unit * (stimulus.type === 'memory' ? 3.2 : 2.8));
   if (stimulus.type === 'shape' && stimulus.mirrorLine) {
     // Izgara + boşluk + ayna çizgisi + "ayna" etiketi stimW'ye sığmalı (telefonda etiket kenardan taşıyordu).
@@ -163,6 +324,8 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
+  analogyWrap: { alignItems: 'center' },
+  analogyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   cell: {
     backgroundColor: C.card,
     borderRadius: R.md,
@@ -198,6 +361,67 @@ const styles = StyleSheet.create({
     ...SHADOW.card,
   },
   textBody: { fontWeight: '700', color: C.text, textAlign: 'center' },
+  cipherWrap: { alignItems: 'center', gap: S.md },
+  cipherKeyBox: {
+    backgroundColor: C.surface,
+    borderRadius: R.lg,
+    borderWidth: 2,
+    borderColor: C.borderStrong,
+    padding: S.sm,
+    gap: S.xs,
+    alignItems: 'center',
+  },
+  cipherSectionLabel: { ...T.caption, fontWeight: '700', color: C.muted },
+  cipherKeyCard: {
+    backgroundColor: C.card,
+    borderRadius: R.md,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
+    borderColor: C.border,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    gap: 4,
+    ...SHADOW.card,
+  },
+  cipherKeyRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  cipherEq: { fontSize: 15, fontWeight: '700', color: C.muted },
+  cipherDigit: { fontWeight: '800', color: C.text, fontVariant: ['tabular-nums'] },
+  cipherQueryBox: {
+    backgroundColor: C.accentSoft,
+    borderRadius: R.lg,
+    borderWidth: 2,
+    borderColor: C.accent,
+    paddingHorizontal: S.sm,
+    paddingVertical: S.sm,
+    gap: S.xs,
+    alignItems: 'center',
+  },
+  cipherBadge: {
+    backgroundColor: C.card,
+    borderRadius: R.pill,
+    borderWidth: 1.5,
+    borderColor: C.accent,
+    paddingHorizontal: 10,
+    paddingVertical: 2,
+  },
+  cipherBadgeText: { ...T.caption, fontWeight: '700', color: C.accent },
+  cipherNumberCard: {
+    backgroundColor: C.card,
+    borderRadius: R.md,
+    borderWidth: 2,
+    borderBottomWidth: 3,
+    borderColor: C.border,
+    paddingHorizontal: S.lg,
+    paddingVertical: S.xs,
+    ...SHADOW.card,
+  },
+  cipherNumberText: {
+    fontWeight: '800',
+    color: C.text,
+    fontVariant: ['tabular-nums'],
+    letterSpacing: 4,
+  },
   mirrorWrap: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   mirrorGroup: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   mirrorBar: {
