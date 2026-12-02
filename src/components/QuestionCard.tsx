@@ -1,23 +1,70 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import type { Choice, Question } from '@/core/types';
+import type { Choice, ColorKey, Question, Rotation, ShapeKind } from '@/core/types';
 
 import { FigureView } from './FigureView';
 import { GridView, Rows, StimulusView } from './StimulusView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 import { Button } from './ui';
 
-function ChoiceContent({ choice, size }: { choice: Choice; size: number }) {
-  if (choice.type === 'figure') return <FigureView figure={choice.figure} size={size * 0.7} />;
-  if (choice.type === 'number') return <Text style={[styles.num, { fontSize: size * 0.4 }]}>{choice.value}</Text>;
+const COLOR_NAMES: Record<ColorKey, string> = {
+  red: 'kırmızı',
+  blue: 'mavi',
+  green: 'yeşil',
+  orange: 'turuncu',
+  purple: 'mor',
+};
+
+const SHAPE_NAMES: Record<ShapeKind, string> = {
+  circle: 'daire',
+  square: 'kare',
+  triangle: 'üçgen',
+  star: 'yıldız',
+  diamond: 'elmas',
+  arrow: 'ok',
+};
+
+const ROTATION_NAMES: Record<Rotation, string> = {
+  0: 'yukarı bakan',
+  90: 'sağa bakan',
+  180: 'aşağı bakan',
+  270: 'sola bakan',
+};
+
+function describeChoice(choice: Choice): string {
+  if (choice.type === 'figure') {
+    const { shape, color, rotation } = choice.figure;
+    const hasDir = shape === 'arrow' || (shape === 'triangle' && rotation !== 0);
+    return hasDir
+      ? `${ROTATION_NAMES[rotation]} ${COLOR_NAMES[color]} ${SHAPE_NAMES[shape]}`
+      : `${COLOR_NAMES[color]} ${SHAPE_NAMES[shape]}`;
+  }
+  if (choice.type === 'number') return String(choice.value);
+  if (choice.type === 'text') return choice.value;
+  return `${choice.grid.size}x${choice.grid.size} ızgara, ${choice.grid.lit.length} boyalı kutu`;
+}
+
+function ChoiceContent({ choice, size, numScale }: { choice: Choice; size: number; numScale: number }) {
+  if (choice.type === 'figure') return <FigureView figure={choice.figure} size={size * 0.76} />;
+  if (choice.type === 'number')
+    return (
+      <Text
+        style={[styles.num, { fontSize: size * numScale }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.65}
+      >
+        {choice.value}
+      </Text>
+    );
   if (choice.type === 'text')
     return (
       <Text style={[styles.word, { fontSize: Math.min(size * 0.2, 26) }]} numberOfLines={2} adjustsFontSizeToFit>
         {choice.value}
       </Text>
     );
-  return <GridView grid={choice.grid} size={size * 0.85} />;
+  return <GridView grid={choice.grid} size={size * 0.8} />;
 }
 
 /**
@@ -33,17 +80,28 @@ export function QuestionCard({
   feedback: boolean;
   onDone: (correct: boolean) => void;
 }) {
-  const { landscape, unit } = useLayout();
+  const { width, landscape, unit } = useLayout();
   const s = question.stimulus;
   const memorizeMs = s.type === 'memory' ? s.memorizeMs : 0;
   const [memorizing, setMemorizing] = useState(memorizeMs > 0);
+  const [remainingMs, setRemainingMs] = useState(memorizeMs);
   const [selected, setSelected] = useState<number | null>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
     if (!memorizeMs) return;
     const t = setTimeout(() => setMemorizing(false), memorizeMs);
     return () => clearTimeout(t);
   }, [memorizeMs]);
+
+  useEffect(() => {
+    if (!memorizeMs || !memorizing) return;
+    const started = Date.now();
+    const id = setInterval(() => {
+      setRemainingMs(Math.max(0, memorizeMs - (Date.now() - started)));
+    }, 100);
+    return () => clearInterval(id);
+  }, [memorizeMs, memorizing]);
 
   const correct = selected === question.answerIndex;
   const choose = (i: number) => {
@@ -53,27 +111,52 @@ export function QuestionCard({
   };
 
   if (memorizing) {
+    const secsLeft = Math.max(1, Math.ceil(remainingMs / 1000));
+    const progressPct = Math.max(0, Math.min(100, (remainingMs / memorizeMs) * 100));
+    const hurry = remainingMs <= 1200;
     return (
-      <View style={styles.center}>
+      <ScrollView contentContainerStyle={styles.memorizeBody}>
         <Text style={styles.prompt}>Kutuları aklında tut!</Text>
         <StimulusView stimulus={s} />
-        <View style={styles.hintPill}>
-          <Text style={styles.hint}>{Math.round(memorizeMs / 1000)} saniye sonra kaybolacak</Text>
+        <View style={styles.memoryTimerWrap}>
+          <View
+            style={[styles.hintPill, hurry && styles.hintPillWarn]}
+            accessibilityLiveRegion="polite"
+          >
+            <Text style={[styles.hint, hurry && styles.hintWarn]}>{secsLeft} saniye kaldı</Text>
+          </View>
+          <View style={[styles.memoryTrack, hurry && styles.memoryTrackWarn]}>
+            <View style={[styles.memoryFill, { width: `${progressPct}%` }, hurry && styles.memoryFillWarn]} />
+          </View>
         </View>
-      </View>
+      </ScrollView>
     );
   }
 
-  const optSize = unit * (landscape ? 1.5 : 1.3);
+  const hasStimulus = s.type !== 'memory';
+  const twoCol = landscape && hasStimulus;
+  const optColW = twoCol ? (width - S.md * 2 - S.lg) / 2.2 : width - S.md * 2;
+  const maxOptSize = (optColW - 16) / 2;
+  const optSize = Math.max(64, Math.min(unit * (landscape ? 1.5 : 1.3), maxOptSize));
+  const markSize = Math.max(22, Math.min(28, Math.round(optSize * 0.22)));
+  const maxChoiceDigits = Math.max(
+    1,
+    ...question.options.map((o) => (o.type === 'number' ? String(o.value).length : 1)),
+  );
+  const numScale = maxChoiceDigits >= 3 ? 0.3 : maxChoiceDigits === 2 ? 0.38 : 0.42;
+
   return (
     // Kaydırılabilir: büyük seçeneklerle kısa ekranlarda "Devam" ekranın altında kesilmesin.
-    <ScrollView contentContainerStyle={[styles.body, landscape && { flexDirection: 'row' }]}>
-      <View style={[styles.center, landscape && { flex: 1.2 }]}>
+    <ScrollView
+      ref={scrollRef}
+      contentContainerStyle={[styles.body, twoCol && { flexDirection: 'row', alignItems: 'center' }]}
+    >
+      <View style={[styles.center, twoCol && { flex: 1.2 }]}>
         <Text style={styles.prompt}>{question.prompt}</Text>
-        {s.type !== 'memory' && <StimulusView stimulus={s} />}
+        {hasStimulus && <StimulusView stimulus={s} />}
       </View>
 
-      <View style={[styles.center, landscape && { flex: 1 }]}>
+      <View style={[styles.center, twoCol && { flex: 1 }]}>
         <Rows
           items={question.options}
           perRow={2}
@@ -88,7 +171,8 @@ export function QuestionCard({
               <Pressable
                 key={i}
                 accessibilityRole="button"
-                accessibilityLabel={`Seçenek ${i + 1}`}
+                accessibilityLabel={`Seçenek ${i + 1}: ${describeChoice(o)}`}
+                accessibilityState={{ selected: i === selected, disabled: reveal }}
                 onPress={() => choose(i)}
                 style={({ pressed }) => [
                   styles.option,
@@ -99,15 +183,27 @@ export function QuestionCard({
                   isDimmed && styles.optionDimmed,
                 ]}
               >
-                <ChoiceContent choice={o} size={optSize} />
+                <ChoiceContent choice={o} size={optSize} numScale={numScale} />
                 {isRightReveal ? (
-                  <View style={[styles.mark, styles.markCorrect]}>
-                    <Text style={styles.markText}>✓</Text>
+                  <View
+                    style={[
+                      styles.mark,
+                      styles.markCorrect,
+                      { width: markSize, height: markSize },
+                    ]}
+                  >
+                    <Text style={[styles.markText, { fontSize: Math.round(markSize * 0.56) }]}>✓</Text>
                   </View>
                 ) : null}
                 {isWrongPick ? (
-                  <View style={[styles.mark, styles.markWrong]}>
-                    <Text style={styles.markText}>✕</Text>
+                  <View
+                    style={[
+                      styles.mark,
+                      styles.markWrong,
+                      { width: markSize, height: markSize },
+                    ]}
+                  >
+                    <Text style={[styles.markText, { fontSize: Math.round(markSize * 0.56) }]}>✕</Text>
                   </View>
                 ) : null}
               </Pressable>
@@ -116,8 +212,14 @@ export function QuestionCard({
         />
 
         {selected !== null && (
-          <View style={styles.feedbackWrap}>
-            <View style={[styles.feedbackBanner, correct ? styles.feedbackCorrect : styles.feedbackWrong]}>
+          <View
+            style={styles.feedbackWrap}
+            onLayout={() => scrollRef.current?.scrollToEnd({ animated: true })}
+          >
+            <View
+              accessibilityLiveRegion="polite"
+              style={[styles.feedbackBanner, correct ? styles.feedbackCorrect : styles.feedbackWrong]}
+            >
               <Text style={[styles.feedback, { color: correct ? C.success : C.danger }]}>
                 {correct ? 'Harika, doğru bildin!' : 'Neredeyse! Doğrusu yeşil olan.'}
               </Text>
@@ -132,15 +234,42 @@ export function QuestionCard({
 
 const styles = StyleSheet.create({
   body: { flexGrow: 1, gap: S.lg, paddingBottom: S.lg },
+  memorizeBody: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: S.lg, paddingVertical: S.md },
   center: { alignItems: 'center', justifyContent: 'center', gap: 20 },
   prompt: { ...T.heading, fontSize: 22, lineHeight: 30, textAlign: 'center', paddingHorizontal: S.sm },
+  memoryTimerWrap: { alignItems: 'center', gap: S.xs },
   hintPill: {
     backgroundColor: C.accentSoft,
     paddingHorizontal: S.md,
     paddingVertical: S.xs,
     borderRadius: R.pill,
   },
-  hint: { ...T.label, color: C.accent },
+  hintPillWarn: {
+    backgroundColor: C.warmSoft,
+  },
+  hint: { ...T.label, color: C.accent, fontVariant: ['tabular-nums'] },
+  hintWarn: { color: C.warm },
+  memoryTrack: {
+    width: 220,
+    height: 12,
+    borderRadius: R.pill,
+    backgroundColor: C.surface,
+    borderWidth: 1.5,
+    borderColor: C.border,
+    overflow: 'hidden',
+  },
+  memoryTrackWarn: {
+    backgroundColor: C.warmSoft,
+    borderColor: C.warm,
+  },
+  memoryFill: {
+    height: '100%',
+    borderRadius: R.pill,
+    backgroundColor: C.accent,
+  },
+  memoryFillWarn: {
+    backgroundColor: C.warm,
+  },
   option: {
     backgroundColor: C.card,
     borderRadius: R.lg,
@@ -170,31 +299,31 @@ const styles = StyleSheet.create({
     backgroundColor: C.dangerBg,
   },
   optionDimmed: {
-    opacity: 0.55,
+    opacity: 0.45,
   },
   mark: {
     position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 28,
-    height: 28,
+    top: 5,
+    right: 5,
     borderRadius: R.pill,
+    borderWidth: 2,
+    borderColor: C.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
   markCorrect: { backgroundColor: C.success },
   markWrong: { backgroundColor: C.danger },
-  markText: { color: C.primaryText, fontSize: 16, fontWeight: '800' },
-  num: { color: C.text, fontWeight: '800' },
+  markText: { color: C.primaryText, fontWeight: '800' },
+  num: { color: C.text, fontWeight: '800', fontVariant: ['tabular-nums'], paddingHorizontal: 6 },
   word: { color: C.text, fontWeight: '700', textAlign: 'center', paddingHorizontal: 8 },
   feedbackWrap: { alignItems: 'center', gap: S.md, width: '100%' },
   feedbackBanner: {
     paddingHorizontal: S.lg,
     paddingVertical: S.sm,
-    borderRadius: R.pill,
+    borderRadius: R.lg,
     borderWidth: 2,
   },
   feedbackCorrect: { backgroundColor: C.successBg, borderColor: C.success },
   feedbackWrong: { backgroundColor: C.dangerBg, borderColor: C.danger },
-  feedback: { ...T.heading, textAlign: 'center' },
+  feedback: { fontSize: 18, lineHeight: 24, fontWeight: '700', textAlign: 'center' },
 });
