@@ -49,6 +49,7 @@ export default function Parent() {
   const [verified, setVerified] = useState(() => isParentVerified(Date.now()));
 
   const leave = () => {
+    if (deleting) return;
     if (router.canGoBack()) {
       router.back();
     } else {
@@ -63,7 +64,7 @@ export default function Parent() {
       .then((list) => {
         if (cancelled) return;
         setChildren(list);
-        setChildId((cur) => cur ?? list[0]?.id ?? null);
+        setChildId((cur) => (cur && list.some((c) => c.id === cur) ? cur : (list[0]?.id ?? null)));
       })
       .catch(() => {
         if (!cancelled) setError('Çocuk profilleri yüklenemedi. İnternet bağlantınızı kontrol edin.');
@@ -111,12 +112,13 @@ export default function Parent() {
   const trendBySkill = data ? Object.fromEntries(data.skills.map((s) => [s.skill, s.trend])) : null;
 
   const studyFocus = () => {
-    if (!child || !data?.focus) return;
+    if (deleting || !child || !data?.focus) return;
     selectChild(child);
     router.replace({ pathname: '/study', params: { focus: data.focus } });
   };
 
-  const removeChild = (c: Child) =>
+  const removeChild = (c: Child) => {
+    if (deleting) return;
     confirmDestructive(
       `${c.name} profili silinsin mi?`,
       `${c.name} adına kaydedilen tüm çalışma verisi kalıcı olarak silinir. Bu işlem geri alınamaz.`,
@@ -141,8 +143,10 @@ export default function Parent() {
         }
       },
     );
+  };
 
-  const removeAccount = () =>
+  const removeAccount = () => {
+    if (deleting) return;
     confirmDestructive(
       'Hesabınız silinsin mi?',
       'Veli hesabınız, tüm çocuk profilleri ve çalışma verileri kalıcı olarak silinir. Bu işlem geri alınamaz.',
@@ -164,6 +168,7 @@ export default function Parent() {
         notify('Hesabınız silindi', 'Tüm verileriniz kalıcı olarak silindi.');
       },
     );
+  };
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -177,7 +182,7 @@ export default function Parent() {
             />
           </View>
           <View style={styles.closeWrap}>
-            <Button title="Kapat" variant="ghost" onPress={leave} />
+            <Button title="Kapat" variant="ghost" disabled={deleting} onPress={leave} />
           </View>
         </View>
 
@@ -188,14 +193,18 @@ export default function Parent() {
               return (
                 <Pressable
                   key={c.id}
+                  disabled={deleting}
                   accessibilityRole="tab"
-                  accessibilityState={{ selected }}
+                  accessibilityState={{ selected, disabled: deleting }}
                   accessibilityLabel={`${c.name}, ${c.grade}. sınıf`}
-                  onPress={() => setChildId(c.id)}
+                  onPress={() => {
+                    if (!deleting) setChildId(c.id);
+                  }}
                   style={({ pressed }) => [
                     styles.tab,
                     selected && styles.tabOn,
-                    pressed && styles.tabPressed,
+                    deleting && styles.tabDisabled,
+                    pressed && !deleting && styles.tabPressed,
                   ]}
                 >
                   <Text style={[styles.tabText, selected && styles.tabTextOn]} numberOfLines={1} ellipsizeMode="tail">
@@ -216,6 +225,7 @@ export default function Parent() {
             <Button
               title="Tekrar dene"
               variant="secondary"
+              disabled={deleting}
               onPress={() => {
                 setError(null);
                 setReload((n) => n + 1);
@@ -266,7 +276,7 @@ export default function Parent() {
                       <Text style={styles.bold}>{SKILL_LABELS[data.focus]}</Text> sorularında zorlanıyor. Kısa ve
                       düzenli tekrarlar bu alanda belirgin ilerleme sağlar.
                     </Text>
-                    <Button title={`${SKILL_LABELS[data.focus]} çalıştır`} onPress={studyFocus} />
+                    <Button title={`${SKILL_LABELS[data.focus]} çalıştır`} disabled={deleting} onPress={studyFocus} />
                   </>
                 ) : !hasAnyProgress ? (
                   <View style={styles.emptySuggestion}>
@@ -409,6 +419,9 @@ const styles = StyleSheet.create({
   tabOn: {
     backgroundColor: C.primary,
     borderColor: C.primaryDark,
+  },
+  tabDisabled: {
+    opacity: 0.6,
   },
   tabPressed: {
     opacity: 0.82,

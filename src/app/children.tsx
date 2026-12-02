@@ -11,21 +11,6 @@ import { clearParentVerification } from '@/core/parentGate';
 import { addChild, listChildren, type Child } from '@/data/remote';
 import { useSession } from '@/state/session';
 
-/** Çocuk listesini sunucudan çek; ekran kapandıysa (isCancelled) sonucu yazma. */
-function loadChildren(
-  setList: (rows: Child[]) => void,
-  setLoadError: (message: string) => void,
-  isCancelled: () => boolean = () => false,
-) {
-  listChildren()
-    .then((rows) => {
-      if (!isCancelled()) setList(rows);
-    })
-    .catch(() => {
-      if (!isCancelled()) setLoadError('Çocuk profilleri yüklenemedi. İnternet bağlantınızı kontrol edin.');
-    });
-}
-
 /** "Kim çalışıyor?" — velinin çocukları; yeni çocuk ekleme (yalnızca takma ad + sınıf). */
 export default function Children() {
   const { child: active, selectChild, signOut, session } = useSession();
@@ -33,6 +18,7 @@ export default function Children() {
   const narrow = width < 420;
   const [list, setList] = useState<Child[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [grade, setGrade] = useState(1);
@@ -41,16 +27,32 @@ export default function Children() {
   const [gated, setGated] = useState<(() => void) | null>(null);
   const behindGate = (action: () => void) => setGated(() => action);
 
+  const retryLoad = () => {
+    setLoadError(null);
+    setReload((n) => n + 1);
+  };
+
   // Ekran her öne geldiğinde yeniden çek: veli panelinde silinen profil geri dönülünce listede kalmasın
   // (kalırsa çocuk onu seçip çalışır, cevaplar sunucuda reddedilip kaybolur).
   useFocusEffect(
     useCallback(() => {
+      void reload;
       let cancelled = false;
-      loadChildren(setList, setLoadError, () => cancelled);
+      listChildren()
+        .then((rows) => {
+          if (cancelled) return;
+          setList(rows);
+          setLoadError(null);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setLoadError('Çocuk profilleri yüklenemedi. İnternet bağlantınızı kontrol edin.');
+          }
+        });
       return () => {
         cancelled = true;
       };
-    }, []),
+    }, [reload]),
   );
 
   const choose = (c: Child) => {
@@ -113,15 +115,22 @@ export default function Children() {
                 <Text style={styles.errorCardTitle}>Profiller yüklenemedi</Text>
                 <Text style={styles.error}>{loadError}</Text>
               </View>
-              <Button
-                title="Tekrar dene"
-                variant="secondary"
-                onPress={() => {
-                  setLoadError(null);
-                  loadChildren(setList, setLoadError);
-                }}
-              />
+              <Button title="Tekrar dene" variant="secondary" onPress={retryLoad} />
             </Card>
+          ) : null}
+
+          {list !== null && loadError ? (
+            <View style={[styles.refreshBanner, narrow && styles.refreshBannerNarrow]}>
+              <View
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+                style={[styles.refreshBannerBody, !narrow && styles.refreshBannerBodyWide]}
+              >
+                <Text style={styles.refreshBannerTitle}>Liste güncellenemedi</Text>
+                <Text style={styles.error}>{loadError}</Text>
+              </View>
+              <Button title="Tekrar dene" variant="ghost" onPress={retryLoad} />
+            </View>
           ) : null}
 
           {list !== null ? (
@@ -232,13 +241,11 @@ export default function Children() {
           ) : null}
 
           <View style={styles.footer}>
-            {hasChildren ? (
-              <Button
-                title="Veli paneli"
-                variant="secondary"
-                onPress={() => behindGate(() => router.push('/parent'))}
-              />
-            ) : null}
+            <Button
+              title="Veli paneli"
+              variant="secondary"
+              onPress={() => behindGate(() => router.push('/parent'))}
+            />
             <View style={styles.accountRow}>
               <Text style={styles.accountText} numberOfLines={1} ellipsizeMode="middle">
                 Veli hesabı: {session?.user.email}
@@ -421,6 +428,35 @@ const styles = StyleSheet.create({
   },
   errorCardTitle: {
     ...T.heading,
+    color: C.danger,
+  },
+  refreshBanner: {
+    width: '100%',
+    maxWidth: 640,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: S.sm,
+    backgroundColor: C.dangerBg,
+    borderWidth: 1.5,
+    borderColor: C.danger,
+    borderRadius: R.lg,
+    paddingHorizontal: S.md,
+    paddingVertical: S.sm,
+  },
+  refreshBannerNarrow: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
+  refreshBannerBody: {
+    gap: 2,
+  },
+  refreshBannerBodyWide: {
+    flex: 1,
+    minWidth: 0,
+  },
+  refreshBannerTitle: {
+    ...T.label,
     color: C.danger,
   },
   errorBox: {
