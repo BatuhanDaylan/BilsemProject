@@ -110,7 +110,17 @@ export function LoadingState({ message }: { message: string }) {
   );
 }
 
-export function SkillBars({ profile, highlight }: { profile: Profile; highlight?: Skill | null }) {
+export function SkillBars({
+  profile,
+  highlight,
+  highlightLabel = 'en zayıf alan',
+  renderStatExtra,
+}: {
+  profile: Profile;
+  highlight?: Skill | null;
+  highlightLabel?: string;
+  renderStatExtra?: (skill: Skill) => ReactNode;
+}) {
   const bank = useBank();
   return (
     <View style={styles.barsWrap}>
@@ -125,14 +135,17 @@ export function SkillBars({ profile, highlight }: { profile: Profile; highlight?
             <View style={styles.barLabel}>
               <View style={styles.skillNameWrap}>
                 <Text style={[styles.label, weak && { color: C.danger }]}>{SKILL_LABELS[s]}</Text>
-                {weak ? <Badge label="en zayıf alan" tone="danger" /> : null}
+                {weak ? <Badge label={highlightLabel} tone="danger" /> : null}
               </View>
-              <Text style={styles.stat}>{st.attempts ? `${st.correct}/${st.attempts} doğru` : 'Henüz çözülmedi'}</Text>
+              <View style={styles.statWrap}>
+                <Text style={styles.stat}>{st.attempts ? `${st.correct}/${st.attempts} doğru` : 'Henüz çözülmedi'}</Text>
+                {renderStatExtra ? renderStatExtra(s) : null}
+              </View>
             </View>
             <View
               accessible
               accessibilityRole="progressbar"
-              accessibilityLabel={`${SKILL_LABELS[s]}${weak ? ', en zayıf alan' : ''}`}
+              accessibilityLabel={`${SKILL_LABELS[s]}${weak ? `, ${highlightLabel}` : ''}`}
               accessibilityValue={{ min: 0, max: 100, now: st.attempts ? pct : 0, text: valueText }}
               style={[styles.track, weak && styles.trackWeak]}
             >
@@ -303,6 +316,12 @@ const styles = StyleSheet.create({
   label: {
     ...T.label,
     flexShrink: 1,
+  },
+  statWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: S.sm,
   },
   stat: {
     ...T.caption,
