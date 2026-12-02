@@ -1,16 +1,15 @@
 import * as Speech from 'expo-speech';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { SPEECH_LANGUAGE, SPEECH_RATE } from '@/core/speech';
 
 import { C, R, SHADOW } from './theme';
 
-function safeStop() {
+async function safeStop(): Promise<void> {
   try {
-    const res = Speech.stop();
-    if (res && typeof res.catch === 'function') res.catch(() => {});
+    await Speech.stop();
   } catch {
     // Web veya desteklenmeyen ortamda sessizce yoksay.
   }
@@ -43,32 +42,50 @@ export function SpeakButton({
     let active = true;
     if (autoSpeak && trimmed) {
       const token = ++tokenRef.current;
-      const done = () => {
-        if (active && mountedRef.current && tokenRef.current === token) {
-          setSpeakingKey(null);
+      void (async () => {
+        try {
+          const screenReaderEnabled = await AccessibilityInfo.isScreenReaderEnabled();
+          if (!active || !mountedRef.current || tokenRef.current !== token || screenReaderEnabled) {
+            return;
+          }
+        } catch {
+          if (!active || !mountedRef.current || tokenRef.current !== token) {
+            return;
+          }
         }
-      };
-      try {
-        Speech.speak(trimmed, {
-          language: SPEECH_LANGUAGE,
-          rate: SPEECH_RATE,
-          onStart: () => {
-            if (active && mountedRef.current && tokenRef.current === token) {
-              setSpeakingKey(activeKey);
-            }
-          },
-          onDone: done,
-          onStopped: done,
-          onError: done,
-        });
-      } catch {
-        // Web/tarayıcı TTS hatasında uygulama çökmesin.
-      }
+
+        await safeStop();
+        if (!active || !mountedRef.current || tokenRef.current !== token) {
+          return;
+        }
+
+        const done = () => {
+          if (active && mountedRef.current && tokenRef.current === token) {
+            setSpeakingKey(null);
+          }
+        };
+        try {
+          Speech.speak(trimmed, {
+            language: SPEECH_LANGUAGE,
+            rate: SPEECH_RATE,
+            onStart: () => {
+              if (active && mountedRef.current && tokenRef.current === token) {
+                setSpeakingKey(activeKey);
+              }
+            },
+            onDone: done,
+            onStopped: done,
+            onError: done,
+          });
+        } catch {
+          // Web/tarayıcı TTS hatasında uygulama çökmesin.
+        }
+      })();
     }
     return () => {
       active = false;
       tokenRef.current += 1;
-      safeStop();
+      void safeStop();
     };
   }, [trimmed, activeKey, autoSpeak]);
 
@@ -77,32 +94,40 @@ export function SpeakButton({
     if (speaking) {
       tokenRef.current += 1;
       setSpeakingKey(null);
-      safeStop();
+      void safeStop();
       return;
     }
     const token = ++tokenRef.current;
     setSpeakingKey(activeKey);
-    const done = () => {
-      if (mountedRef.current && tokenRef.current === token) {
-        setSpeakingKey(null);
+    void (async () => {
+      await safeStop();
+      if (!mountedRef.current || tokenRef.current !== token) {
+        return;
       }
-    };
-    try {
-      Speech.speak(trimmed, {
-        language: SPEECH_LANGUAGE,
-        rate: SPEECH_RATE,
-        onStart: () => {
-          if (mountedRef.current && tokenRef.current === token) {
-            setSpeakingKey(activeKey);
-          }
-        },
-        onDone: done,
-        onStopped: done,
-        onError: done,
-      });
-    } catch {
-      setSpeakingKey(null);
-    }
+      const done = () => {
+        if (mountedRef.current && tokenRef.current === token) {
+          setSpeakingKey(null);
+        }
+      };
+      try {
+        Speech.speak(trimmed, {
+          language: SPEECH_LANGUAGE,
+          rate: SPEECH_RATE,
+          onStart: () => {
+            if (mountedRef.current && tokenRef.current === token) {
+              setSpeakingKey(activeKey);
+            }
+          },
+          onDone: done,
+          onStopped: done,
+          onError: done,
+        });
+      } catch {
+        if (mountedRef.current && tokenRef.current === token) {
+          setSpeakingKey(null);
+        }
+      }
+    })();
   };
 
   const iconColor = speaking ? C.primaryText : C.primary;
@@ -110,7 +135,7 @@ export function SpeakButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Soruyu sesli oku"
+      accessibilityLabel={speaking ? 'Okumayı durdur' : 'Yönergeyi sesli oku'}
       accessibilityHint={speaking ? 'Okumayı durdurmak için dokun' : 'Yönergeyi Türkçe sesli dinlemek için dokun'}
       accessibilityState={{ selected: speaking }}
       onPress={onPress}
