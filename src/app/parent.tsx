@@ -138,7 +138,7 @@ export default function Parent() {
           </Card>
         ) : null}
 
-        {!error && (children === null || (childId && !data)) ? (
+        {!error && (children === null || (childId && !data && children.length > 0)) ? (
           <LoadingState message="İlerleme raporu yükleniyor..." />
         ) : null}
 
