@@ -1,6 +1,18 @@
 import { allTransformKeys, mirror, nearMiss, randomPolyomino, rotate, shapeKey } from './gridShapes';
 import { pick, randInt, sample, shuffle } from './random';
-import type { Choice, ColorKey, Figure, Grid, ProceduralSkill, Question, Rng, Rotation, ShapeKind, Skill } from './types';
+import type {
+  Choice,
+  CipherEntry,
+  ColorKey,
+  Figure,
+  Grid,
+  ProceduralSkill,
+  Question,
+  Rng,
+  Rotation,
+  ShapeKind,
+  Skill,
+} from './types';
 
 const PLAIN_SHAPES: ShapeKind[] = ['circle', 'square', 'triangle', 'star', 'diamond'];
 const COLORS: ColorKey[] = ['red', 'blue', 'green', 'orange', 'purple'];
@@ -361,6 +373,259 @@ function rotationQuestion(rng: Rng, d: number, p: Grid, rotations: Set<string>, 
     { type: 'shape', grid: p }, correct, distractors, (grid) => ({ type: 'grid', grid }));
 }
 
+// --- Şifreleme (şekil-sayı anahtarı) ---------------------------------------
+const CIPHER_DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+const ASK_CIPHER_FORWARD = 'Anahtara bak. Bu şifre hangi sayıyı gösteriyor?';
+const ASK_CIPHER_IGNORE_COLOR = 'Anahtara bak. Renk önemli değil, yalnızca şekle bak. Şifre hangi sayı?';
+const ASK_CIPHER_REVERSE = 'Anahtara bak. Bu sayının şifresi hangisi?';
+const ASK_CIPHER_MATCH_COLOR = 'Anahtara bak. Hem şekil hem renk önemli! Şifre hangi sayı?';
+
+const digitsToNumber = (digits: number[]) => Number(digits.join(''));
+
+function buildCipherKey(rng: Rng, figures: Figure[]): CipherEntry[] {
+  const digits = sample(rng, CIPHER_DIGITS, figures.length);
+  return figures.map((figure, i) => ({ figure, digit: digits[i] }));
+}
+
+function buildDistinctKey(rng: Rng, count: number): CipherEntry[] {
+  const shapes = sample(rng, PLAIN_SHAPES, count);
+  const colors = sample(rng, COLORS, count);
+  return buildCipherKey(
+    rng,
+    shapes.map((shape, i) => ({ shape, color: colors[i], rotation: 0 })),
+  );
+}
+
+/**
+ * İlk ve son eleman farklı seçilir: palindrom olmaz, ters çevirme ve komşu takas her zaman
+ * geçerli çeldirici adayı üretir.
+ */
+function pickCipherSequence(
+  rng: Rng,
+  key: CipherEntry[],
+  len: number,
+  firstPool: CipherEntry[] = key,
+): CipherEntry[] {
+  const first = pick(rng, firstPool);
+  const last = pick(rng, key.filter((e) => e !== first));
+  if (len <= 2) return [first, last];
+  const middles: CipherEntry[] = [];
+  for (let i = 1; i < len - 1; i++) {
+    if (len === 3 && key.length >= 3 && rng() < 0.7) {
+      middles.push(pick(rng, key.filter((e) => e !== first && e !== last)));
+    } else {
+      middles.push(pick(rng, key));
+    }
+  }
+  return [first, ...middles, last];
+}
+
+function cipherNumberDistractors(rng: Rng, key: CipherEntry[], seq: CipherEntry[], matchColor: boolean): number[] {
+  const correctDigits = seq.map((e) => e.digit);
+  const correct = digitsToNumber(correctDigits);
+
+  const orderCands: number[] = [digitsToNumber([...correctDigits].reverse())];
+  for (let i = 0; i < correctDigits.length - 1; i++) {
+    if (correctDigits[i] === correctDigits[i + 1]) continue;
+    const swapped = [...correctDigits];
+    [swapped[i], swapped[i + 1]] = [swapped[i + 1], swapped[i]];
+    orderCands.push(digitsToNumber(swapped));
+  }
+
+  const neighborCands: number[] = [];
+  for (let i = 0; i < seq.length; i++) {
+    const replaceWith = (digit: number) => {
+      const next = [...correctDigits];
+      next[i] = digit;
+      neighborCands.push(digitsToNumber(next));
+    };
+    if (matchColor) {
+      key
+        .filter((e) => e.figure.shape === seq[i].figure.shape && e.figure.color !== seq[i].figure.color)
+        .forEach((e) => replaceWith(e.digit));
+    }
+    const pos = key.indexOf(seq[i]);
+    if (pos > 0) replaceWith(key[pos - 1].digit);
+    if (pos >= 0 && pos < key.length - 1) replaceWith(key[pos + 1].digit);
+  }
+
+  const out: number[] = [];
+  const tryAdd = (n: number) => {
+    if (out.length < 3 && n !== correct && !out.includes(n)) out.push(n);
+  };
+
+  tryAdd(orderCands[0]);
+  shuffle(rng, neighborCands).forEach((n) => {
+    if (out.length < 2) tryAdd(n);
+  });
+  shuffle(rng, [...orderCands, ...neighborCands]).forEach(tryAdd);
+
+  if (out.length < 3) {
+    const keyFallbacks: number[] = [];
+    for (let i = 0; i < seq.length; i++) {
+      for (const entry of key) {
+        if (entry.digit === correctDigits[i]) continue;
+        const next = [...correctDigits];
+        next[i] = entry.digit;
+        keyFallbacks.push(digitsToNumber(next));
+      }
+    }
+    shuffle(rng, keyFallbacks).forEach(tryAdd);
+  }
+
+  for (let i = 0; out.length < 3 && i < correctDigits.length; i++) {
+    for (const delta of [1, -1]) {
+      const d = Math.max(1, Math.min(9, correctDigits[i] + delta));
+      if (d !== correctDigits[i]) {
+        const next = [...correctDigits];
+        next[i] = d;
+        tryAdd(digitsToNumber(next));
+      }
+    }
+  }
+
+  if (out.length < 3) throw new Error('Yeterli şifreleme çeldiricisi üretilemedi');
+  return out;
+}
+
+function cipherFigureDistractors(rng: Rng, key: CipherEntry[], seq: CipherEntry[]): Figure[][] {
+  const seqKey = (arr: CipherEntry[]) => arr.map((e) => e.digit).join(',');
+  const correctKey = seqKey(seq);
+
+  const orderCands: CipherEntry[][] = [[...seq].reverse()];
+  for (let i = 0; i < seq.length - 1; i++) {
+    if (seq[i] === seq[i + 1]) continue;
+    const swapped = [...seq];
+    [swapped[i], swapped[i + 1]] = [swapped[i + 1], swapped[i]];
+    orderCands.push(swapped);
+  }
+
+  const neighborCands: CipherEntry[][] = [];
+  for (let i = 0; i < seq.length; i++) {
+    const pos = key.indexOf(seq[i]);
+    if (pos > 0) {
+      const next = [...seq];
+      next[i] = key[pos - 1];
+      neighborCands.push(next);
+    }
+    if (pos >= 0 && pos < key.length - 1) {
+      const next = [...seq];
+      next[i] = key[pos + 1];
+      neighborCands.push(next);
+    }
+  }
+
+  const out: CipherEntry[][] = [];
+  const seen = new Set<string>([correctKey]);
+  const tryAdd = (cand: CipherEntry[]) => {
+    const k = seqKey(cand);
+    if (out.length >= 3 || seen.has(k)) return;
+    seen.add(k);
+    out.push(cand);
+  };
+
+  shuffle(rng, orderCands).forEach((c) => {
+    if (out.length < 1) tryAdd(c);
+  });
+  shuffle(rng, neighborCands).forEach((c) => {
+    if (out.length < 2) tryAdd(c);
+  });
+  shuffle(rng, [...orderCands, ...neighborCands]).forEach(tryAdd);
+
+  if (out.length < 3) {
+    const fallbacks: CipherEntry[][] = [];
+    for (let i = 0; i < seq.length; i++) {
+      for (const entry of key) {
+        if (entry === seq[i]) continue;
+        const next = [...seq];
+        next[i] = entry;
+        fallbacks.push(next);
+      }
+    }
+    shuffle(rng, fallbacks).forEach(tryAdd);
+  }
+
+  if (out.length < 3) throw new Error('Yeterli şekil dizisi çeldiricisi üretilemedi');
+  return out.map((arr) => arr.map((e) => e.figure));
+}
+
+export function generateCipher(rng: Rng, d: number): Question {
+  if (d === 4) {
+    const key = buildDistinctKey(rng, 4);
+    const seq = pickCipherSequence(rng, key, 3);
+    const value = digitsToNumber(seq.map((e) => e.digit));
+    const correct = seq.map((e) => e.figure);
+    const distractors = cipherFigureDistractors(rng, key, seq);
+    return assemble(
+      rng,
+      'cipher',
+      d,
+      ASK_CIPHER_REVERSE,
+      { type: 'cipher', key, matchColor: false, query: { kind: 'number', value } },
+      correct,
+      distractors,
+      (figures) => ({ type: 'figures', figures }),
+    );
+  }
+
+  let key: CipherEntry[];
+  let seq: CipherEntry[];
+  let figures: Figure[];
+  let matchColor = false;
+  let prompt = ASK_CIPHER_FORWARD;
+
+  if (d <= 1) {
+    key = buildDistinctKey(rng, 3);
+    seq = pickCipherSequence(rng, key, 2);
+    figures = seq.map((e) => e.figure);
+  } else if (d === 2) {
+    key = buildDistinctKey(rng, rng() < 0.5 ? 3 : 4);
+    seq = pickCipherSequence(rng, key, 3);
+    figures = seq.map((e) => e.figure);
+  } else if (d === 3) {
+    key = buildDistinctKey(rng, 4);
+    seq = pickCipherSequence(rng, key, rng() < 0.5 ? 3 : 4);
+    figures = seq.map((e) => ({
+      ...e.figure,
+      color: pick(rng, COLORS.filter((c) => c !== e.figure.color)),
+    }));
+    prompt = ASK_CIPHER_IGNORE_COLOR;
+  } else if (rng() < 0.5) {
+    const [s1, s2, s3] = sample(rng, PLAIN_SHAPES, 3);
+    const [c1, c2, c3] = sample(rng, COLORS, 3);
+    const keyFigs = shuffle<Figure>(rng, [
+      { shape: s1, color: c1, rotation: 0 },
+      { shape: s1, color: c2, rotation: 0 },
+      { shape: s2, color: c1, rotation: 0 },
+      { shape: s2, color: c2, rotation: 0 },
+      { shape: s3, color: c3, rotation: 0 },
+    ]);
+    key = buildCipherKey(rng, keyFigs);
+    const sharedEntries = key.filter((e) => e.figure.shape === s1 || e.figure.shape === s2);
+    seq = pickCipherSequence(rng, key, 4, sharedEntries);
+    figures = seq.map((e) => e.figure);
+    matchColor = true;
+    prompt = ASK_CIPHER_MATCH_COLOR;
+  } else {
+    key = buildDistinctKey(rng, 5);
+    seq = pickCipherSequence(rng, key, 4);
+    figures = seq.map((e) => e.figure);
+  }
+
+  const correct = digitsToNumber(seq.map((e) => e.digit));
+  const distractors = cipherNumberDistractors(rng, key, seq, matchColor);
+  return assemble(
+    rng,
+    'cipher',
+    d,
+    prompt,
+    { type: 'cipher', key, matchColor, query: { kind: 'figures', figures } },
+    correct,
+    distractors,
+    (value) => ({ type: 'number', value }),
+  );
+}
+
 const GENERATORS: Record<ProceduralSkill, (rng: Rng, d: number) => Question> = {
   pattern: generatePattern,
   matrix: generateMatrix,
@@ -369,6 +634,7 @@ const GENERATORS: Record<ProceduralSkill, (rng: Rng, d: number) => Question> = {
   mirror: generateMirror,
   rotation: generateRotation,
   analogy: generateAnalogy,
+  cipher: generateCipher,
 };
 
 export const generateQuestion = (rng: Rng, skill: ProceduralSkill, difficulty: number) =>

@@ -1,6 +1,6 @@
 import { generateQuestion, ROTATABLE } from '../generators';
 import { mulberry32 } from '../random';
-import { PROCEDURAL_SKILLS, type Choice, type Figure, type Grid, type Question } from '../types';
+import { PROCEDURAL_SKILLS, type Choice, type CipherEntry, type Figure, type Grid, type Question } from '../types';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -75,6 +75,39 @@ function analogyStepFits(a: Figure, b: Figure, c: Figure, d: Figure): boolean {
 const analogyFits = (a: Figure, b: Figure, c: Figure, d: Figure) =>
   analogyStepFits(a, b, c, d) || analogyStepFits(a, c, b, d);
 
+// Şifreleme: her şekil anahtarda tek eşleşme vermeli; eşleşen rakamlar birleştirildiğinde hedef sayı oluşmalı.
+function cipherDecode(key: CipherEntry[], matchColor: boolean, figures: Figure[]): number | null {
+  const digits: number[] = [];
+  for (const f of figures) {
+    const matches = key.filter((e) =>
+      matchColor
+        ? e.figure.shape === f.shape && e.figure.color === f.color && e.figure.rotation === f.rotation
+        : e.figure.shape === f.shape,
+    );
+    if (matches.length !== 1) return null;
+    digits.push(matches[0].digit);
+  }
+  return Number(digits.join(''));
+}
+
+function cipherFits(
+  key: CipherEntry[],
+  matchColor: boolean,
+  query: { kind: 'figures'; figures: Figure[] } | { kind: 'number'; value: number },
+  choice: Choice,
+): boolean {
+  if (query.kind === 'figures' && choice.type === 'number') {
+    return cipherDecode(key, matchColor, query.figures) === choice.value;
+  }
+  if (query.kind === 'number' && choice.type === 'figures') {
+    return (
+      choice.figures.length === String(query.value).length &&
+      cipherDecode(key, matchColor, choice.figures) === query.value
+    );
+  }
+  return false;
+}
+
 function fits(q: Question, choice: Choice): boolean {
   const s = q.stimulus;
   if (s.type === 'sequence' && choice.type === 'figure')
@@ -89,6 +122,7 @@ function fits(q: Question, choice: Choice): boolean {
     return rotationsOf(s.grid).includes(option); // döndürme: herhangi bir açı doğru sayılır
   }
   if (s.type === 'analogy' && choice.type === 'figure') return analogyFits(s.a, s.b, s.c, choice.figure);
+  if (s.type === 'cipher') return cipherFits(s.key, s.matchColor, s.query, choice);
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 
@@ -155,4 +189,80 @@ test('görsel benzeşim: görsel ayrım, dönmeyen şekil koruması ve yatay/dik
       expect(analogyStepFits(a, c, b, correct)).toBe(true);
     }
   }
+});
+
+test('şifreleme: anahtar 1-9 tekrarsız, zorluk kuralları ve görsel ayrım', () => {
+  let sawMatchColorTrue = false;
+  let sawMatchColorFalse = false;
+
+  for (let seed = 1; seed <= 200; seed++) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      const q = generateQuestion(mulberry32(seed), 'cipher', d);
+      expect(q.stimulus.type).toBe('cipher');
+      if (q.stimulus.type !== 'cipher') continue;
+
+      const { key, matchColor, query } = q.stimulus;
+      const digits = key.map((e) => e.digit);
+      expect(new Set(digits).size).toBe(key.length);
+      digits.forEach((digit) => {
+        expect(Number.isInteger(digit)).toBe(true);
+        expect(digit).toBeGreaterThanOrEqual(1);
+        expect(digit).toBeLessThanOrEqual(9);
+      });
+
+      const keyIds = key.map((e) => (matchColor ? `${e.figure.shape}:${e.figure.color}` : e.figure.shape));
+      expect(new Set(keyIds).size).toBe(key.length);
+
+      if (d === 1) {
+        expect(key).toHaveLength(3);
+        expect(matchColor).toBe(false);
+        expect(query.kind).toBe('figures');
+        if (query.kind === 'figures') expect(query.figures).toHaveLength(2);
+      } else if (d === 2) {
+        expect([3, 4]).toContain(key.length);
+        expect(matchColor).toBe(false);
+        expect(query.kind).toBe('figures');
+        if (query.kind === 'figures') expect(query.figures).toHaveLength(3);
+      } else if (d === 3) {
+        expect(key).toHaveLength(4);
+        expect(matchColor).toBe(false);
+        expect(query.kind).toBe('figures');
+        if (query.kind === 'figures') {
+          expect([3, 4]).toContain(query.figures.length);
+          for (const f of query.figures) {
+            const match = key.find((e) => e.figure.shape === f.shape)!;
+            expect(f.color).not.toBe(match.figure.color);
+          }
+        }
+      } else if (d === 4) {
+        expect(key).toHaveLength(4);
+        expect(matchColor).toBe(false);
+        expect(query.kind).toBe('number');
+        const decoded = q.options.map((o) => {
+          if (o.type !== 'figures') throw new Error('Zorluk 4 seçeneği figures olmalı');
+          expect(o.figures).toHaveLength(3);
+          return cipherDecode(key, false, o.figures);
+        });
+        expect(new Set(decoded).size).toBe(4);
+      } else {
+        expect(key).toHaveLength(5);
+        expect(query.kind).toBe('figures');
+        if (query.kind === 'figures') expect(query.figures).toHaveLength(4);
+        if (matchColor) {
+          sawMatchColorTrue = true;
+          const shapeCounts = new Map<string, number>();
+          key.forEach((e) => shapeCounts.set(e.figure.shape, (shapeCounts.get(e.figure.shape) ?? 0) + 1));
+          expect([...shapeCounts.values()].some((count) => count >= 2)).toBe(true);
+          if (query.kind === 'figures') {
+            expect(query.figures.some((f) => (shapeCounts.get(f.shape) ?? 0) >= 2)).toBe(true);
+          }
+        } else {
+          sawMatchColorFalse = true;
+        }
+      }
+    }
+  }
+
+  expect(sawMatchColorTrue).toBe(true);
+  expect(sawMatchColorFalse).toBe(true);
 });

@@ -33,12 +33,15 @@ export function describeFigure(
   figure: Figure,
   gramCase: 'nom' | 'abl' | 'dat' = 'nom',
   includeDirection = false,
+  includeColor = true,
 ): string {
   const { shape, color, rotation } = figure;
   const hasDir = shape === 'arrow' || (shape === 'triangle' && (rotation !== 0 || includeDirection));
-  return hasDir
-    ? `${ROTATION_NAMES[rotation]} ${COLOR_NAMES[color]} ${SHAPE_FORMS[shape][gramCase]}`
-    : `${COLOR_NAMES[color]} ${SHAPE_FORMS[shape][gramCase]}`;
+  const parts: string[] = [];
+  if (hasDir) parts.push(ROTATION_NAMES[rotation]);
+  if (includeColor) parts.push(COLOR_NAMES[color]);
+  parts.push(SHAPE_FORMS[shape][gramCase]);
+  return parts.join(' ');
 }
 
 const FIGURE_STROKES: Record<ColorKey, string> = {
