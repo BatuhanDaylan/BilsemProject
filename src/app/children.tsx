@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ParentGate } from '@/components/ParentGate';
 import { TextField } from '@/components/TextField';
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
 import { Badge, Button, Card, LoadingState, ScreenTitle } from '@/components/ui';
@@ -21,6 +22,9 @@ export default function Children() {
   const [name, setName] = useState('');
   const [grade, setGrade] = useState(1);
   const [busy, setBusy] = useState(false);
+  // Veli kapısından geçince yapılacak iş (veli paneli / çıkış); null → kapı kapalı.
+  const [gated, setGated] = useState<(() => void) | null>(null);
+  const behindGate = (action: () => void) => setGated(() => action);
 
   useEffect(() => {
     let cancelled = false;
@@ -202,15 +206,28 @@ export default function Children() {
 
           <View style={styles.footer}>
             {hasChildren ? (
-              <Button title="Veli paneli" variant="secondary" onPress={() => router.push('/parent')} />
+              <Button
+                title="Veli paneli"
+                variant="secondary"
+                onPress={() => behindGate(() => router.push('/parent'))}
+              />
             ) : null}
             <View style={styles.accountRow}>
               <Text style={styles.accountText} numberOfLines={1} ellipsizeMode="middle">
                 Veli hesabı: {session?.user.email}
               </Text>
-              <Button title="Çıkış yap" variant="ghost" onPress={signOut} />
+              <Button title="Çıkış yap" variant="ghost" onPress={() => behindGate(signOut)} />
             </View>
           </View>
+          {gated ? (
+            <ParentGate
+              onPass={() => {
+                setGated(null);
+                gated();
+              }}
+              onCancel={() => setGated(null)}
+            />
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
