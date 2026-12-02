@@ -21,7 +21,11 @@ export async function resetPassword(deps: ResetDeps, email: string, code: string
 
   const { error: updateError } = await deps.updatePassword(password);
   if (updateError) {
-    await deps.signOut();
+    try {
+      await deps.signOut();
+    } catch {
+      /* Çıkış başarısız olsa da uyarıyı göster. */
+    }
     deps.notify(
       'Şifre değiştirilemedi',
       `${authErrorMessage(updateError.code, updateError.message)} "Şifremi unuttum" ile tekrar deneyin.`,

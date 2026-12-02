@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -31,6 +31,17 @@ const ACTION: Record<Mode, string> = {
   confirm: 'Onayla',
 };
 
+const RESEND_COOLDOWN_SEC = 60;
+const GENERIC_ERROR = 'Bir sorun oluştu. İnternet bağlantınızı kontrol edip tekrar deneyin.';
+
+function showNotice(title: string, message: string) {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined') window.alert(`${title}\n\n${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+}
+
 /** Veli girişi/kaydı/şifre sıfırlama. Başarılı oturumda kök düzen kendiliğinden yönlendirir. */
 export default function SignIn() {
   const { landscape, width } = useLayout();
@@ -41,8 +52,29 @@ export default function SignIn() {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [resendUntil, setResendUntil] = useState(0);
+  const [resendLeft, setResendLeft] = useState(0);
   const [message, setMessage] = useState<string | null>(supabaseConfigError);
   const [isSuccess, setIsSuccess] = useState(false);
+
+  useEffect(() => {
+    if (!resendUntil) return;
+    const id = setInterval(() => {
+      const left = Math.max(0, Math.ceil((resendUntil - Date.now()) / 1000));
+      setResendLeft(left);
+      if (left === 0) {
+        setResendUntil(0);
+        clearInterval(id);
+      }
+    }, 500);
+    return () => clearInterval(id);
+  }, [resendUntil]);
+
+  const startResendCooldown = () => {
+    setResendUntil(Date.now() + RESEND_COOLDOWN_SEC * 1000);
+    setResendLeft(RESEND_COOLDOWN_SEC);
+  };
 
   const say = (text: string | null, success = false) => {
     setMessage(text);
@@ -51,6 +83,8 @@ export default function SignIn() {
   const goTo = (next: Mode, text: string | null = supabaseConfigError, success = false) => {
     setMode(next);
     setCode('');
+    setResendUntil(0);
+    setResendLeft(0);
     if (next === 'reset') setPassword(''); // "Yeni şifre" alanı eski girişle dolu gelmesin
     say(text, success);
   };
@@ -61,15 +95,18 @@ export default function SignIn() {
     const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail);
     if (error) return fail(error);
     goTo('reset', `${cleanEmail} adresine 6 haneli bir kod gönderdik. Kodu ve yeni şifrenizi girin.`, true);
+    startResendCooldown();
   };
 
   const resendSignupCode = async () => {
     const { error } = await supabase.auth.resend({ type: 'signup', email: cleanEmail });
     if (error) return fail(error);
+    startResendCooldown();
     say('Yeni kod gönderildi. E-postanızı kontrol edin.', true);
   };
 
   const submit = async () => {
+    if (busy || busyRef.current) return;
     if (mode !== 'confirm' && mode !== 'reset' && !cleanEmail) return say('E-posta adresinizi girin.');
     if ((mode === 'in' || mode === 'up') && password.length < 6) {
       return say('E-posta adresinizi ve en az 6 karakterli şifrenizi girin.');
@@ -77,6 +114,7 @@ export default function SignIn() {
     if ((mode === 'reset' || mode === 'confirm') && !isValidCode(code)) {
       return say(`E-postanıza gelen ${CODE_LENGTH} haneli kodu girin.`);
     }
+    busyRef.current = true;
     setBusy(true);
     say(null);
     try {
@@ -90,7 +128,12 @@ export default function SignIn() {
         const { data, error } = await supabase.auth.signUp({ email: cleanEmail, password });
         if (error) return fail(error);
         if (!data.session) {
-          goTo('confirm', `Hesabınız açıldı. ${cleanEmail} adresine gelen 6 haneli kodu girin.`, true);
+          goTo(
+            'confirm',
+            'Bu adres için kod gönderdik. Zaten hesabınız varsa giriş yapın ya da şifrenizi sıfırlayın.',
+            true,
+          );
+          startResendCooldown();
         }
       } else if (mode === 'forgot') {
         await sendResetCode();
@@ -99,8 +142,8 @@ export default function SignIn() {
           {
             verify: (e, token) => supabase.auth.verifyOtp({ email: e, token, type: 'recovery' }),
             updatePassword: (p) => supabase.auth.updateUser({ password: p }),
-            signOut: () => supabase.auth.signOut(),
-            notify: (title, text) => Alert.alert(title, text), // ekran kapanmış olsa da görünür
+            signOut: () => supabase.auth.signOut({ scope: 'local' }),
+            notify: showNotice, // ekran kapanmış olsa da görünür
           },
           cleanEmail,
           code,
@@ -111,16 +154,25 @@ export default function SignIn() {
         const { error } = await supabase.auth.verifyOtp({ email: cleanEmail, token: code, type: 'email' });
         if (error) return fail(error);
       }
+    } catch {
+      say(GENERIC_ERROR);
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
 
   const resend = async () => {
+    if (busy || busyRef.current || resendLeft > 0) return;
+    busyRef.current = true;
     setBusy(true);
+    say(null);
     try {
       await (mode === 'reset' ? sendResetCode() : resendSignupCode());
+    } catch {
+      say(GENERIC_ERROR);
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -177,6 +229,7 @@ export default function SignIn() {
                 label="E-posta"
                 value={email}
                 onChangeText={setEmail}
+                editable={!busy}
                 autoCapitalize="none"
                 autoComplete="email"
                 keyboardType="email-address"
@@ -190,6 +243,7 @@ export default function SignIn() {
                 label={`${CODE_LENGTH} haneli kod`}
                 value={code}
                 onChangeText={(t) => setCode(normalizeCode(t).slice(0, CODE_LENGTH))}
+                editable={!busy}
                 keyboardType="number-pad"
                 autoComplete="one-time-code"
                 textContentType="oneTimeCode"
@@ -203,6 +257,7 @@ export default function SignIn() {
                 label={mode === 'reset' ? 'Yeni şifre' : 'Şifre'}
                 value={password}
                 onChangeText={setPassword}
+                editable={!busy}
                 secureTextEntry
                 autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
                 returnKeyType="done"
@@ -233,7 +288,15 @@ export default function SignIn() {
               ) : (
                 <>
                   {showCode ? (
-                    <Button title="Kodu tekrar gönder" variant="ghost" disabled={busy} onPress={resend} />
+                    <Button
+                      title={resendLeft > 0 ? `Kodu tekrar gönder (${resendLeft} sn)` : 'Kodu tekrar gönder'}
+                      variant="ghost"
+                      disabled={busy || resendLeft > 0}
+                      onPress={resend}
+                    />
+                  ) : null}
+                  {mode === 'confirm' ? (
+                    <Button title="Şifremi unuttum" variant="ghost" disabled={busy} onPress={() => goTo('forgot')} />
                   ) : null}
                   <Button title="Girişe dön" variant="ghost" disabled={busy} onPress={() => goTo('in')} />
                 </>

@@ -44,6 +44,19 @@ describe('resetPassword: kod doğrulanınca ekran kapanır, sonuç kalıcı uyar
     expect(t.notes[0][1]).toMatch(/farklı/);
   });
 
+  test('çıkış reddedilse bile uyarı gösterilir ve hata fırlatılmaz', async () => {
+    const t = setup(null, { code: 'same_password', message: 'x' });
+    t.deps.signOut = async () => {
+      t.calls.push('signOut');
+      throw new Error('ağ hatası');
+    };
+    expect(await resetPassword(t.deps, 'a@b.c', '123456', 'eskisifre')).toBeNull();
+    expect(t.calls).toEqual(['verify', 'update', 'signOut']);
+    expect(t.notes).toHaveLength(1);
+    expect(t.notes[0][0]).toBe('Şifre değiştirilemedi');
+    expect(t.notes[0][1]).toMatch(/farklı/);
+  });
+
   test('başarı: şifre değişti uyarısı, çıkış yok', async () => {
     const t = setup();
     expect(await resetPassword(t.deps, 'a@b.c', '123456', 'yenisifre')).toBeNull();

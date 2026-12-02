@@ -24,6 +24,7 @@ describe('authErrorMessage: Supabase hata kodu → Türkçe', () => {
   test('mevcut giriş/kayıt hataları korunur', () => {
     expect(authErrorMessage('invalid_credentials', 'x')).toBe('E-posta veya şifre hatalı.');
     expect(authErrorMessage('weak_password', 'x')).toMatch(/en az 6 karakter/);
+    expect(authErrorMessage('validation_failed', 'x')).toMatch(/geçerli.*e-posta/i);
   });
   test('kod akışı hataları Türkçe', () => {
     expect(authErrorMessage('otp_expired', 'x')).toMatch(/kod/i);
