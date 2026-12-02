@@ -25,8 +25,15 @@ const asUser =
 
 /** Hesap silinince bekleyen kuyruk da silinsin (artık gönderilecek veli yok). */
 export async function forgetOutbox(userId: string): Promise<void> {
+  const box = boxes.get(userId);
   boxes.delete(userId);
+  await box?.clear(); // süren gönderim bitsin ve kuyruğu geri yazmasın; sonra diskten sil
   await AsyncStorage.removeItem(`bilsem.outbox.v1.${userId}`).catch(() => {});
+}
+
+/** Silinen çocuğun bekleyen kayıtlarını kuyruktan at. */
+export async function purgeChildFromOutbox(userId: string, childId: string): Promise<void> {
+  await outboxFor(userId).purgeChild(childId);
 }
 
 export function outboxFor(userId: string) {

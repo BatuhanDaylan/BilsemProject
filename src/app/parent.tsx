@@ -12,7 +12,7 @@ import { buildReport, type Report, type Trend } from '@/core/report';
 import { afterChildDeleted } from '@/core/deletion';
 import { clearProfile } from '@/core/storage';
 import { SKILL_LABELS } from '@/core/types';
-import { forgetOutbox } from '@/data/outbox';
+import { forgetOutbox, purgeChildFromOutbox } from '@/data/outbox';
 import { deleteChild, deleteMyAccount, endLocalSession, fetchReport, listChildren, type Child } from '@/data/remote';
 import { useBank } from '@/state/bank';
 import { useSession } from '@/state/session';
@@ -32,6 +32,7 @@ const TREND_COLOR: Record<Exclude<Trend, null>, string> = {
 /** Veli paneli: sayılar sunucuda cevap günlüğünden hesaplanır (tüm cihazlar dahil). */
 export default function Parent() {
   const { child: active, selectChild, session } = useSession();
+  const userId = session?.user.id ?? null;
   const [deleting, setDeleting] = useState(false);
   const { landscape, width } = useLayout();
   const narrow = width < 420;
@@ -84,14 +85,17 @@ export default function Parent() {
         setDeleting(true);
         try {
           await deleteChild(c.id);
-          await clearProfile(c.id);
           const next = afterChildDeleted(children ?? [], c.id, active?.id ?? null);
+          // Önce seçimi bırak: ilerleme senkronu durur, silinen profili önbelleğe geri yazamaz.
           if (next.clearActive) selectChild(null);
+          await clearProfile(c.id);
+          if (userId) await purgeChildFromOutbox(userId, c.id);
           if (next.noneLeft) return router.replace('/children');
           setChildren(next.remaining);
           setChildId(next.showId);
         } catch {
-          setError('Profil silinemedi. İnternet bağlantınızı kontrol edin.');
+          // Silme düğmesi sayfanın altında; üstteki hata kartı görünmez → kapanmayan uyarı.
+          notify('Profil silinemedi', 'İnternet bağlantınızı kontrol edip tekrar deneyin.');
         } finally {
           setDeleting(false);
         }
@@ -104,18 +108,18 @@ export default function Parent() {
       'Veli hesabınız, tüm çocuk profilleri ve çalışma verileri kalıcı olarak silinir. Bu işlem geri alınamaz.',
       'Hesabı sil',
       async () => {
-        const userId = session?.user.id;
         setDeleting(true);
         try {
           await deleteMyAccount();
         } catch {
           setDeleting(false);
-          return setError('Hesap silinemedi. İnternet bağlantınızı kontrol edin.');
+          return notify('Hesap silinemedi', 'İnternet bağlantınızı kontrol edip tekrar deneyin.');
         }
         // Sunucuda her şey silindi; cihazda kalan önbellek ve bekleyen kuyruk da gitsin.
+        // Önce seçimi bırak ki ilerleme senkronu silinen profili önbelleğe geri yazmasın.
+        selectChild(null);
         await Promise.all((children ?? []).map((c) => clearProfile(c.id)));
         if (userId) await forgetOutbox(userId);
-        selectChild(null);
         await endLocalSession(); // oturum kapanınca kök düzen giriş ekranına götürür
         notify('Hesabınız silindi', 'Tüm verileriniz kalıcı olarak silindi.');
       },

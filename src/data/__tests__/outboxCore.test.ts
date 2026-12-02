@@ -136,3 +136,34 @@ test('aynı anda iki flush tek gönderim yapar', async () => {
   await Promise.all([box.flush(), box.flush()]);
   expect(calls).toBe(1);
 });
+
+test('purgeChild silinen çocuğun bekleyen cevap ve profilini atar, diğerlerini tutar', async () => {
+  const store = memoryStore();
+  const box = createOutbox(store, fakeServer({ offline: true }).send);
+  await box.enqueue(answer({ child_id: 'c1' }), newProfile());
+  await box.enqueue(answer({ child_id: 'c2' }), newProfile());
+  await box.purgeChild('c1');
+  expect(await box.pending()).toEqual({ answers: 1, profiles: 1 });
+  expect(JSON.parse(store.value!).answers.map((a: AnswerRow) => a.child_id)).toEqual(['c2']);
+});
+
+test('clear: süren gönderim bitince silinen kuyruk diske geri yazılmaz', async () => {
+  const store = memoryStore();
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  const box = createOutbox(store, {
+    answers: async () => {
+      await gate;
+      throw networkError(); // geçici hata: normalde kuyruk diske geri yazılırdı
+    },
+    profile: async () => {},
+  });
+  await box.enqueue(answer(), newProfile());
+  const flushing = box.flush();
+  const cleared = box.clear();
+  store.value = null; // forgetOutbox'ın diskten silmesi
+  release();
+  await Promise.all([flushing, cleared]);
+  expect(store.value).toBeNull();
+  expect(await box.pending()).toEqual({ answers: 0, profiles: 0 });
+});

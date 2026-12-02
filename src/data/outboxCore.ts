@@ -37,6 +37,7 @@ export function createOutbox(
 ) {
   let state: State | null = null;
   let flushing: Promise<void> | null = null;
+  let disposed = false; // clear() sonrası: süren gönderimin finally'si silinen kuyruğu diske geri yazmasın
 
   async function load(): Promise<State> {
     if (state) return state;
@@ -48,7 +49,7 @@ export function createOutbox(
     }
     return state!;
   }
-  const persist = () => store.set(JSON.stringify(state)).catch(() => {});
+  const persist = () => (disposed ? Promise.resolve() : store.set(JSON.stringify(state)).catch(() => {}));
 
   async function sendAnswers(rows: AnswerRow[], done: Set<string>) {
     try {
@@ -105,6 +106,19 @@ export function createOutbox(
         flushing = null;
       });
       return flushing;
+    },
+    /** Silinen çocuğun bekleyen cevap ve profilini at (artık gönderilecek çocuk yok). */
+    async purgeChild(childId: string) {
+      const s = await load();
+      s.answers = s.answers.filter((a) => a.child_id !== childId);
+      delete s.profiles[childId];
+      await persist();
+    },
+    /** Hesap silindi: süren gönderimi bekle, kuyruğu boşalt ve bir daha diske yazma. */
+    async clear() {
+      disposed = true;
+      await flushing?.catch(() => {});
+      state = { answers: [], profiles: {} };
     },
     /** Test/teşhis için kuyruktaki durum. */
     async pending() {
