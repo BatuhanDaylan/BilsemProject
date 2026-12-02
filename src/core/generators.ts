@@ -283,9 +283,11 @@ function gridMatrixDistractors(rng: Rng, a: Grid, b: Grid, correct: Grid, opposi
   return out;
 }
 
-function generateGridMatrix(rng: Rng, d: number, op: 'or' | 'xor'): Question {
+/** Farklı 3 satır bulunamazsa null (çağıran klasik matrise döner); sonsuz döngü olmasın. */
+function generateGridMatrix(rng: Rng, d: number, op: 'or' | 'xor'): Question | null {
   const rows: [Grid, Grid, Grid][] = [];
-  while (rows.length < 3) {
+  for (let tries = 0; rows.length < 3; tries++) {
+    if (tries >= 200) return null;
     const row = makeGridMatrixRow(rng, d, op);
     const dupThird = rows.some((r) => sameGrid(r[2], row[2]));
     const dupPair = rows.some((r) => sameGrid(r[0], row[0]) && sameGrid(r[1], row[1]));
@@ -317,7 +319,8 @@ function generateGridMatrix(rng: Rng, d: number, op: 'or' | 'xor'): Question {
 
 export function generateMatrix(rng: Rng, d: number): Question {
   if (d >= 3 && rng() < 0.5) {
-    return generateGridMatrix(rng, d, d >= 5 ? 'xor' : 'or');
+    const q = generateGridMatrix(rng, d, d >= 5 ? 'xor' : 'or');
+    if (q) return q;
   }
   const S = sample(rng, PLAIN_SHAPES, 3);
   const C = sample(rng, COLORS, 3);

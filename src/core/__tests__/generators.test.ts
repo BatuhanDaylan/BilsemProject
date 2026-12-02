@@ -396,3 +396,9 @@ test('matris ızgara birleşim (OR/XOR): kural çıkarımı, zorluk dağılımı
     expect(counts[d].gridMatrix).toBeGreaterThan(0);
   }
 });
+
+test('matris üreteci kötü RNG ile de sonlanır (ızgara matrisi bulunamazsa klasik matrise döner)', () => {
+  // Hep 0.1: ızgara matrisi seçilir ama her satır aynı çıkar → sınırsız döngü olmamalı.
+  const stuck = () => 0.1;
+  for (const d of [3, 4, 5]) expect(generateQuestion(stuck, 'matrix', d).skill).toBe('matrix');
+});
