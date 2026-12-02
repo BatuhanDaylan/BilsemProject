@@ -27,6 +27,7 @@ export async function syncProfile(childId: string, deps: SyncDeps, hooks: SyncHo
   hooks.onLocalLoaded();
 
   await deps.flush().catch(() => {}); // gönderilemeyen kuyrukta kalır; birleştirmeyi engellemez
+  if (hooks.cancelled()) return; // çocuk değiştiyse eski çocuk için sunucuya hiç sorma
 
   let remote: Profile;
   try {

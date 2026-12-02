@@ -6,7 +6,7 @@ import Svg, { Circle, Polyline } from 'react-native-svg';
 
 import { QuestionCard } from '@/components/QuestionCard';
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
-import { Button } from '@/components/ui';
+import { Button, LoadingState } from '@/components/ui';
 import { buildExam, EXAM_SECONDS, remainingSeconds } from '@/core/exam';
 import { formatClock } from '@/core/format';
 import { mulberry32 } from '@/core/random';
@@ -15,6 +15,18 @@ import { useProgress, type Answer } from '@/state/progress';
 
 /** Deneme: her beceriden 5 soru, süreli, soru başına geri bildirim yok (gerçek sınav gibi). */
 export default function Exam() {
+  // Cevaplar seçili çocuğun profiline işlenir; yeni seçilen çocuğun profili yüklenmeden başlama (study.tsx ile aynı).
+  const { ready } = useProgress();
+  return ready ? (
+    <ExamSession />
+  ) : (
+    <SafeAreaView style={styles.page}>
+      <LoadingState message="Deneme hazırlanıyor..." />
+    </SafeAreaView>
+  );
+}
+
+function ExamSession() {
   const { record, setLastSession } = useProgress();
   const bank = useBank();
   const [questions] = useState(() => buildExam(mulberry32(Date.now() >>> 0), bank));

@@ -54,7 +54,7 @@ export function ProgressProvider({
       childId,
       { loadLocal: loadProfile, saveLocal: saveProfile, flush: () => outbox.flush(), fetchRemote: fetchProfile },
       { current: () => ref.current, apply, onLocalLoaded: () => setLoadedFor(childId), cancelled: () => cancelled },
-    );
+    ).catch(() => {}); // önbellek okuma/yazma hatası: eldeki profille devam
     return () => {
       cancelled = true;
     };

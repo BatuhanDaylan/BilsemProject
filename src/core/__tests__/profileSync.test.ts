@@ -104,6 +104,19 @@ describe('syncProfile', () => {
     expect(fetchRemote).not.toHaveBeenCalled();
   });
 
+  test('cancelled during flush: remote never fetched', async () => {
+    const flush = deferred<void>();
+    const fetchRemote = jest.fn(async () => newProfile());
+    const t = setup({ flush: () => flush.promise, fetchRemote });
+    const run = syncProfile('c1', t.deps, t.hooks);
+    await tick();
+    t.cancel(); // kuyruk gönderilirken çocuk değişti
+    flush.resolve();
+    await run;
+    expect(fetchRemote).not.toHaveBeenCalled();
+    expect(t.saved).toEqual([]);
+  });
+
   test('fetch failure keeps local and does not throw', async () => {
     const t = setup({ fetchRemote: async () => Promise.reject(new Error('ağ yok')) });
     await expect(syncProfile('c1', t.deps, t.hooks)).resolves.toBeUndefined();
