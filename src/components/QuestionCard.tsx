@@ -221,7 +221,7 @@ export function QuestionCard({
               style={[styles.feedbackBanner, correct ? styles.feedbackCorrect : styles.feedbackWrong]}
             >
               <Text style={[styles.feedback, { color: correct ? C.success : C.danger }]}>
-                {correct ? 'Harika, doğru bildin!' : 'Neredeyse! Doğrusu yeşil olan.'}
+                {correct ? 'Harika, doğru bildin!' : 'Neredeyse! Doğrusu ✓ işaretli olan.'}
               </Text>
             </View>
             <Button title="Devam" onPress={() => onDone(correct)} />
@@ -302,9 +302,11 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   mark: {
+    // Kartın köşesinin dışında: içerideki ızgara/şekli örtmesin.
     position: 'absolute',
-    top: 5,
-    right: 5,
+    top: -10,
+    right: -10,
+    zIndex: 1,
     borderRadius: R.pill,
     borderWidth: 2,
     borderColor: C.card,

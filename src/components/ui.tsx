@@ -119,7 +119,7 @@ export function SkillBars({ profile, highlight }: { profile: Profile; highlight?
         const pct = masteryPercent(st.ability);
         const weak = s === highlight;
         const fillPct = st.attempts ? Math.max(pct, 6) : 0;
-        const valueText = st.attempts ? `yüzde ${pct}, ${st.attempts} soruda ${st.correct} doğru` : 'henüz çözülmedi';
+        const valueText = st.attempts ? `beceri düzeyi yüzde ${pct}, ${st.attempts} soruda ${st.correct} doğru` : 'henüz çözülmedi';
         return (
           <View key={s} style={styles.barRow}>
             <View style={styles.barLabel}>
@@ -127,7 +127,7 @@ export function SkillBars({ profile, highlight }: { profile: Profile; highlight?
                 <Text style={[styles.label, weak && { color: C.danger }]}>{SKILL_LABELS[s]}</Text>
                 {weak ? <Badge label="en zayıf alan" tone="danger" /> : null}
               </View>
-              <Text style={styles.stat}>{st.attempts ? `%${pct} · ${st.correct}/${st.attempts}` : 'Henüz çözülmedi'}</Text>
+              <Text style={styles.stat}>{st.attempts ? `${st.correct}/${st.attempts} doğru` : 'Henüz çözülmedi'}</Text>
             </View>
             <View
               accessible
