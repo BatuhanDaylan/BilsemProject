@@ -1,6 +1,6 @@
-export type Skill = 'pattern' | 'matrix' | 'number' | 'memory' | 'mirror' | 'rotation' | 'verbal';
+export type Skill = 'pattern' | 'matrix' | 'number' | 'memory' | 'mirror' | 'rotation' | 'analogy' | 'cipher' | 'verbal';
 
-export const SKILLS: Skill[] = ['pattern', 'matrix', 'number', 'memory', 'mirror', 'rotation', 'verbal'];
+export const SKILLS: Skill[] = ['pattern', 'matrix', 'number', 'memory', 'mirror', 'rotation', 'analogy', 'cipher', 'verbal'];
 
 /** Prosedürel üretilmeyen, onaylı soru bankasından gelen beceriler (bkz. bank.ts). */
 export const BANK_SKILLS = ['verbal'] as const satisfies readonly Skill[];
@@ -15,6 +15,8 @@ export const SKILL_LABELS: Record<Skill, string> = {
   memory: 'Görsel Bellek',
   mirror: 'Ayna Simetrisi',
   rotation: 'Zihinsel Döndürme',
+  analogy: 'Görsel Benzeşim',
+  cipher: 'Şifreleme',
   verbal: 'Sözel Akıl Yürütme',
 };
 
@@ -27,16 +29,28 @@ export type Figure = { shape: ShapeKind; color: ColorKey; rotation: Rotation };
 /** Görsel bellek sorusunda n×n ızgarada boyalı hücrelerin indeksleri (sıralı). */
 export type Grid = { size: number; lit: number[] };
 
+/** Şifreleme anahtarı girişi: bir şekil → 1-9 arası benzersiz rakam. */
+export type CipherEntry = { figure: Figure; digit: number };
+
 export type Stimulus =
   | { type: 'sequence'; items: (Figure | null)[] }
   | { type: 'matrix'; cells: (Figure | null)[] } // 9 hücre, satır satır
+  | { type: 'gridMatrix'; cells: (Grid | null)[] } // 9 hücre (3×3), her hücre küçük ızgara
   | { type: 'numbers'; items: (number | null)[] }
   | { type: 'memory'; grid: Grid; memorizeMs: number }
   | { type: 'shape'; grid: Grid; mirrorLine?: boolean } // ayna/döndürme: tek şekil
+  | { type: 'analogy'; a: Figure; b: Figure; c: Figure } // A → B :: C → ?
+  | {
+      type: 'cipher';
+      key: CipherEntry[];
+      matchColor: boolean;
+      query: { kind: 'figures'; figures: Figure[] } | { kind: 'number'; value: number };
+    }
   | { type: 'text'; text: string }; // sözel: soru bankasından
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
+  | { type: 'figures'; figures: Figure[] }
   | { type: 'number'; value: number }
   | { type: 'grid'; grid: Grid }
   | { type: 'text'; value: string };

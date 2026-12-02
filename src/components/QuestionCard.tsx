@@ -2,53 +2,48 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { MEMORIZE_PROMPT, questionSpeechText } from '@/core/speech';
-import type { Choice, ColorKey, Question, Rotation, ShapeKind } from '@/core/types';
+import type { Choice, Question } from '@/core/types';
 
-import { FigureView } from './FigureView';
+import { describeFigure, FigureView } from './FigureView';
 import { SpeakButton } from './SpeakButton';
 import { GridView, Rows, StimulusView } from './StimulusView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 import { Button } from './ui';
 
-const COLOR_NAMES: Record<ColorKey, string> = {
-  red: 'kırmızı',
-  blue: 'mavi',
-  green: 'yeşil',
-  orange: 'turuncu',
-  purple: 'mor',
-};
-
-const SHAPE_NAMES: Record<ShapeKind, string> = {
-  circle: 'daire',
-  square: 'kare',
-  triangle: 'üçgen',
-  star: 'yıldız',
-  diamond: 'elmas',
-  arrow: 'ok',
-};
-
-const ROTATION_NAMES: Record<Rotation, string> = {
-  0: 'yukarı bakan',
-  90: 'sağa bakan',
-  180: 'aşağı bakan',
-  270: 'sola bakan',
-};
-
 function describeChoice(choice: Choice): string {
-  if (choice.type === 'figure') {
-    const { shape, color, rotation } = choice.figure;
-    const hasDir = shape === 'arrow' || (shape === 'triangle' && rotation !== 0);
-    return hasDir
-      ? `${ROTATION_NAMES[rotation]} ${COLOR_NAMES[color]} ${SHAPE_NAMES[shape]}`
-      : `${COLOR_NAMES[color]} ${SHAPE_NAMES[shape]}`;
-  }
+  if (choice.type === 'figure') return describeFigure(choice.figure);
+  if (choice.type === 'figures') return choice.figures.map((f) => describeFigure(f)).join(', ');
   if (choice.type === 'number') return String(choice.value);
   if (choice.type === 'text') return choice.value;
   return `${choice.grid.size}x${choice.grid.size} ızgara, ${choice.grid.lit.length} boyalı kutu`;
 }
 
-function ChoiceContent({ choice, size, numScale }: { choice: Choice; size: number; numScale: number }) {
+function ChoiceContent({
+  choice,
+  size,
+  width,
+  height,
+  numScale,
+}: {
+  choice: Choice;
+  size: number;
+  width: number;
+  height: number;
+  numScale: number;
+}) {
   if (choice.type === 'figure') return <FigureView figure={choice.figure} size={size * 0.76} />;
+  if (choice.type === 'figures') {
+    const n = choice.figures.length;
+    const gap = n >= 4 ? 3 : 5;
+    const figSize = Math.max(18, Math.min(height * 0.56, (width - 18 - gap * (n - 1)) / n));
+    return (
+      <View style={[styles.choiceFiguresRow, { gap }]}>
+        {choice.figures.map((f, idx) => (
+          <FigureView key={idx} figure={f} size={figSize} />
+        ))}
+      </View>
+    );
+  }
   if (choice.type === 'number')
     return (
       <Text
@@ -146,12 +141,17 @@ export function QuestionCard({
   const optColW = twoCol ? (width - S.md * 2 - S.lg) / 2.2 : width - S.md * 2;
   const maxOptSize = (optColW - 16) / 2;
   const optSize = Math.max(64, Math.min(unit * (landscape ? 1.5 : 1.3), maxOptSize));
-  const markSize = Math.max(22, Math.min(28, Math.round(optSize * 0.22)));
+  const hasFigureSeqOptions = question.options.some((o) => o.type === 'figures');
+  const optW = hasFigureSeqOptions
+    ? Math.min(maxOptSize, Math.max(optSize, unit * (landscape ? 1.9 : 1.8)))
+    : optSize;
+  const optH = hasFigureSeqOptions ? Math.max(68, Math.round(optSize * 0.72)) : optSize;
+  const markSize = Math.max(22, Math.min(28, Math.round(Math.min(optW, optH) * 0.22)));
   const maxChoiceDigits = Math.max(
     1,
     ...question.options.map((o) => (o.type === 'number' ? String(o.value).length : 1)),
   );
-  const numScale = maxChoiceDigits >= 3 ? 0.3 : maxChoiceDigits === 2 ? 0.38 : 0.42;
+  const numScale = maxChoiceDigits >= 4 ? 0.25 : maxChoiceDigits === 3 ? 0.3 : maxChoiceDigits === 2 ? 0.38 : 0.42;
 
   return (
     // Kaydırılabilir: büyük seçeneklerle kısa ekranlarda "Devam" ekranın altında kesilmesin.
@@ -187,14 +187,14 @@ export function QuestionCard({
                 onPress={() => choose(i)}
                 style={({ pressed }) => [
                   styles.option,
-                  { width: optSize, height: optSize },
+                  { width: optW, height: optH },
                   pressed && !reveal && styles.optionPressed,
                   isRightReveal && styles.optionCorrect,
                   isWrongPick && styles.optionWrong,
                   isDimmed && styles.optionDimmed,
                 ]}
               >
-                <ChoiceContent choice={o} size={optSize} numScale={numScale} />
+                <ChoiceContent choice={o} size={optSize} width={optW} height={optH} numScale={numScale} />
                 {isRightReveal ? (
                   <View
                     style={[
@@ -335,6 +335,7 @@ const styles = StyleSheet.create({
   markCorrect: { backgroundColor: C.success },
   markWrong: { backgroundColor: C.danger },
   markText: { color: C.primaryText, fontWeight: '800' },
+  choiceFiguresRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   num: { color: C.text, fontWeight: '800', fontVariant: ['tabular-nums'], paddingHorizontal: 6 },
   word: { color: C.text, fontWeight: '700', textAlign: 'center', paddingHorizontal: 8 },
   feedbackWrap: { alignItems: 'center', gap: S.md, width: '100%' },
