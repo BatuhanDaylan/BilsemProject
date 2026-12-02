@@ -7,6 +7,7 @@ import { ParentGate } from '@/components/ParentGate';
 import { TextField } from '@/components/TextField';
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
 import { Badge, Button, Card, LoadingState, ScreenTitle } from '@/components/ui';
+import { clearParentVerification } from '@/core/parentGate';
 import { addChild, listChildren, type Child } from '@/data/remote';
 import { useSession } from '@/state/session';
 
@@ -45,19 +46,33 @@ export default function Children() {
     router.replace('/');
   };
 
-  const add = async () => {
-    if (!name.trim()) return setError('Lütfen çocuğunuzun adını veya takma adını yazın.');
+  const hasChildren = !!list?.length;
+
+  const add = async (childName: string, childGrade: number) => {
     setBusy(true);
     setError(null);
     try {
-      choose(await addChild(name, grade));
+      choose(await addChild(childName, childGrade));
     } catch {
       setError('Profil eklenemedi. Ad 1-30 karakter olmalı; bağlantınızı kontrol edin.');
       setBusy(false);
     }
   };
 
-  const hasChildren = !!list?.length;
+  const submitAdd = () => {
+    if (busy) return;
+    if (!name.trim()) return setError('Lütfen çocuğunuzun adını veya takma adını yazın.');
+    setError(null);
+    const childName = name;
+    const childGrade = grade;
+    if (hasChildren) {
+      behindGate(() => {
+        void add(childName, childGrade);
+      });
+    } else {
+      void add(childName, childGrade);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -158,7 +173,7 @@ export default function Children() {
                   maxLength={30}
                   placeholder="Örn. Ela"
                   returnKeyType="done"
-                  onSubmitEditing={add}
+                  onSubmitEditing={submitAdd}
                 />
 
                 <View style={styles.gradeSection}>
@@ -198,7 +213,7 @@ export default function Children() {
                 <Button
                   title={busy ? 'Ekleniyor...' : 'Ekle ve başla'}
                   disabled={busy}
-                  onPress={busy ? () => {} : add}
+                  onPress={busy ? () => {} : submitAdd}
                 />
               </Card>
             </View>
@@ -216,14 +231,24 @@ export default function Children() {
               <Text style={styles.accountText} numberOfLines={1} ellipsizeMode="middle">
                 Veli hesabı: {session?.user.email}
               </Text>
-              <Button title="Çıkış yap" variant="ghost" onPress={() => behindGate(signOut)} />
+              <Button
+                title="Çıkış yap"
+                variant="ghost"
+                onPress={() =>
+                  behindGate(() => {
+                    clearParentVerification();
+                    signOut();
+                  })
+                }
+              />
             </View>
           </View>
           {gated ? (
             <ParentGate
               onPass={() => {
+                const action = gated;
                 setGated(null);
-                gated();
+                action();
               }}
               onCancel={() => setGated(null)}
             />

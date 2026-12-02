@@ -4,9 +4,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DailyBars } from '@/components/DailyBars';
+import { ParentGate } from '@/components/ParentGate';
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
 import { Badge, Button, Card, LoadingState, ScreenTitle } from '@/components/ui';
 import { isSkillVisible } from '@/core/bank';
+import { isParentVerified } from '@/core/parentGate';
 import { buildReport, type Report, type Trend } from '@/core/report';
 import { SKILL_LABELS } from '@/core/types';
 import { fetchReport, listChildren, type Child } from '@/data/remote';
@@ -36,18 +38,35 @@ export default function Parent() {
   const [report, setReport] = useState<{ id: string; data: Report } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [verified, setVerified] = useState(() => isParentVerified(Date.now()));
+
+  const leave = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/children');
+    }
+  };
 
   useEffect(() => {
+    if (!verified) return;
+    let cancelled = false;
     listChildren()
       .then((list) => {
+        if (cancelled) return;
         setChildren(list);
         setChildId((cur) => cur ?? list[0]?.id ?? null);
       })
-      .catch(() => setError('Çocuk profilleri yüklenemedi. İnternet bağlantınızı kontrol edin.'));
-  }, [reload]);
+      .catch(() => {
+        if (!cancelled) setError('Çocuk profilleri yüklenemedi. İnternet bağlantınızı kontrol edin.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reload, verified]);
 
   useEffect(() => {
-    if (!childId) return;
+    if (!verified || !childId) return;
     let cancelled = false;
     fetchReport(childId)
       .then((raw) => !cancelled && setReport({ id: childId, data: buildReport(raw) }))
@@ -55,7 +74,15 @@ export default function Parent() {
     return () => {
       cancelled = true;
     };
-  }, [childId, reload]);
+  }, [childId, reload, verified]);
+
+  if (!verified) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <ParentGate onPass={() => setVerified(true)} onCancel={leave} />
+      </SafeAreaView>
+    );
+  }
 
   const child = children?.find((c) => c.id === childId) ?? null;
   const data = report?.id === childId ? report.data : null; // eski çocuğun raporu bir an görünmesin
@@ -82,7 +109,7 @@ export default function Parent() {
             />
           </View>
           <View style={styles.closeWrap}>
-            <Button title="Kapat" variant="ghost" onPress={() => router.back()} />
+            <Button title="Kapat" variant="ghost" onPress={leave} />
           </View>
         </View>
 
