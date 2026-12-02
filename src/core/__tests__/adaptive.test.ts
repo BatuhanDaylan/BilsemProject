@@ -48,7 +48,7 @@ test('odak beceri verilince çoğunlukla o seçilir', () => {
 
 test('simülasyon: zayıf beceriye sahip öğrenciyi motor tespit eder', () => {
   // Gerçek yetenekler: bellek zayıf. Öğrenci P(doğru) olasılığıyla cevaplar.
-  const real: Record<Skill, number> = { pattern: 4, matrix: 4, number: 3.5, memory: 1.5, mirror: 3.5, rotation: 4, verbal: 3.5 };
+  const real: Record<Skill, number> = { pattern: 4, matrix: 4, number: 3.5, memory: 1.5, mirror: 3.5, rotation: 4, analogy: 3.5, verbal: 3.5 };
   const rng = mulberry32(9);
   let p = newProfile();
   for (let i = 0; i < 120; i++) {

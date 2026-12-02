@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Line } from 'react-native-svg';
+import Svg, { Line, Polyline } from 'react-native-svg';
 
 import type { Figure, Grid, Stimulus } from '@/core/types';
 
-import { FigureView } from './FigureView';
+import { describeFigure, FigureView } from './FigureView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 
 function Cell({ size, children }: { size: number; children?: ReactNode }) {
@@ -25,6 +25,36 @@ const figureCell = (f: Figure | null, i: number, size: number) => (
     {f ? <FigureView figure={f} size={size * 0.82} /> : undefined}
   </Cell>
 );
+
+function AnalogyArrow({ width }: { width: number }) {
+  const height = Math.round(width * 0.64);
+  return (
+    <Svg width={width} height={height} viewBox="0 0 44 28">
+      <Line
+        x1={4}
+        y1={14}
+        x2={36}
+        y2={14}
+        stroke={C.accent}
+        strokeWidth={4.5}
+        strokeLinecap="round"
+      />
+      <Polyline
+        points="26,5 38,14 26,23"
+        fill="none"
+        stroke={C.accent}
+        strokeWidth={4.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function describeAnalogy(a: Figure, b: Figure, c: Figure): string {
+  const showDir = a.rotation !== 0 || b.rotation !== 0 || c.rotation !== 0;
+  return `Birinci çift: ${describeFigure(a, 'abl', showDir)} ${describeFigure(b, 'dat', showDir)}. İkinci çift: ${describeFigure(c, 'abl', showDir)} soru işaretine.`;
+}
 
 /**
  * Satır satır çizilir (flexWrap değil): hücre = boyut/n ondalık çıkınca yuvarlama son hücreyi alt satıra
@@ -89,6 +119,32 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
   if (stimulus.type === 'matrix') {
     const size = Math.min(unit, (stimW - 16) / 3, (landscape ? height - 220 : height * 0.4) / 3);
     return <Rows items={stimulus.cells} perRow={3} gap={8} render={(f, i) => figureCell(f, i, size)} />;
+  }
+  if (stimulus.type === 'analogy') {
+    const arrowW = 40;
+    const colGap = 12;
+    const rowGap = 14;
+    const maxW = (stimW - arrowW - colGap * 2) / 2;
+    const maxH = ((landscape ? height - 220 : height * 0.38) - rowGap) / 2;
+    const size = Math.max(56, Math.min(unit * 1.1, maxW, maxH));
+    return (
+      <View
+        accessible
+        accessibilityLabel={describeAnalogy(stimulus.a, stimulus.b, stimulus.c)}
+        style={[styles.analogyWrap, { gap: rowGap }]}
+      >
+        <View style={[styles.analogyRow, { gap: colGap }]}>
+          {figureCell(stimulus.a, 0, size)}
+          <AnalogyArrow width={arrowW} />
+          {figureCell(stimulus.b, 1, size)}
+        </View>
+        <View style={[styles.analogyRow, { gap: colGap }]}>
+          {figureCell(stimulus.c, 2, size)}
+          <AnalogyArrow width={arrowW} />
+          {figureCell(null, 3, size)}
+        </View>
+      </View>
+    );
   }
   if (stimulus.type === 'numbers') {
     const n = stimulus.items.length;
@@ -163,6 +219,8 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
+  analogyWrap: { alignItems: 'center' },
+  analogyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   cell: {
     backgroundColor: C.card,
     borderRadius: R.md,

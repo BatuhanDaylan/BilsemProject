@@ -1,4 +1,4 @@
-import { generateQuestion } from '../generators';
+import { generateQuestion, ROTATABLE } from '../generators';
 import { mulberry32 } from '../random';
 import { PROCEDURAL_SKILLS, type Choice, type Figure, type Grid, type Question } from '../types';
 
@@ -62,6 +62,19 @@ function rotationsOf(g: Grid): string[] {
   return out;
 }
 
+// Görsel benzeşim: şekil ve renk sabit kalır veya A→B ile C→D aynı dönüşümü yapar; açı farkı korunur.
+function analogyStepFits(a: Figure, b: Figure, c: Figure, d: Figure): boolean {
+  const shapeOk = a.shape === b.shape ? d.shape === c.shape : c.shape === a.shape && d.shape === b.shape;
+  const colorOk = a.color === b.color ? d.color === c.color : c.color === a.color && d.color === b.color;
+  const delta = (b.rotation - a.rotation + 360) % 360;
+  const rotOk = (d.rotation - c.rotation + 360) % 360 === delta;
+  return shapeOk && colorOk && rotOk;
+}
+
+// Hem yatay (A→B :: C→D) hem dikey (A→C :: B→D) okumada kural tutarlılığı aranır.
+const analogyFits = (a: Figure, b: Figure, c: Figure, d: Figure) =>
+  analogyStepFits(a, b, c, d) || analogyStepFits(a, c, b, d);
+
 function fits(q: Question, choice: Choice): boolean {
   const s = q.stimulus;
   if (s.type === 'sequence' && choice.type === 'figure')
@@ -75,6 +88,7 @@ function fits(q: Question, choice: Choice): boolean {
     if (q.skill === 'mirror') return option === normalize(flip(cellsOf(s.grid), s.grid.size));
     return rotationsOf(s.grid).includes(option); // döndürme: herhangi bir açı doğru sayılır
   }
+  if (s.type === 'analogy' && choice.type === 'figure') return analogyFits(s.a, s.b, s.c, choice.figure);
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 
@@ -113,6 +127,32 @@ test('görsel bellek: ezber süresi tam saniye (geri sayım yanıltmasın)', () 
         expect(q.stimulus.memorizeMs).toBeGreaterThan(0);
         expect(q.stimulus.memorizeMs % 1000).toBe(0);
       }
+    }
+  }
+});
+
+test('görsel benzeşim: görsel ayrım, dönmeyen şekil koruması ve yatay/dikey tutarlılık', () => {
+  const visualKey = (f: Figure) => `${f.shape}:${f.color}:${ROTATABLE.includes(f.shape) ? f.rotation : 0}`;
+  for (let seed = 1; seed <= 200; seed++) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      const q = generateQuestion(mulberry32(seed), 'analogy', d);
+      expect(q.stimulus.type).toBe('analogy');
+      if (q.stimulus.type !== 'analogy') continue;
+
+      const { a, b, c } = q.stimulus;
+      const optionFigures = q.options.map((o) => {
+        if (o.type !== 'figure') throw new Error('Analogy seçeneği figure olmalı');
+        return o.figure;
+      });
+      const correct = optionFigures[q.answerIndex];
+
+      for (const f of [a, b, c, ...optionFigures]) {
+        if (!ROTATABLE.includes(f.shape)) expect(f.rotation).toBe(0);
+      }
+      expect(new Set(optionFigures.map(visualKey)).size).toBe(4);
+      expect(new Set([a, b, c, correct].map(visualKey)).size).toBe(4);
+      expect(analogyStepFits(a, b, c, correct)).toBe(true);
+      expect(analogyStepFits(a, c, b, correct)).toBe(true);
     }
   }
 });

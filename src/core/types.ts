@@ -1,6 +1,6 @@
-export type Skill = 'pattern' | 'matrix' | 'number' | 'memory' | 'mirror' | 'rotation' | 'verbal';
+export type Skill = 'pattern' | 'matrix' | 'number' | 'memory' | 'mirror' | 'rotation' | 'analogy' | 'verbal';
 
-export const SKILLS: Skill[] = ['pattern', 'matrix', 'number', 'memory', 'mirror', 'rotation', 'verbal'];
+export const SKILLS: Skill[] = ['pattern', 'matrix', 'number', 'memory', 'mirror', 'rotation', 'analogy', 'verbal'];
 
 /** Prosedürel üretilmeyen, onaylı soru bankasından gelen beceriler (bkz. bank.ts). */
 export const BANK_SKILLS = ['verbal'] as const satisfies readonly Skill[];
@@ -15,6 +15,7 @@ export const SKILL_LABELS: Record<Skill, string> = {
   memory: 'Görsel Bellek',
   mirror: 'Ayna Simetrisi',
   rotation: 'Zihinsel Döndürme',
+  analogy: 'Görsel Benzeşim',
   verbal: 'Sözel Akıl Yürütme',
 };
 
@@ -33,6 +34,7 @@ export type Stimulus =
   | { type: 'numbers'; items: (number | null)[] }
   | { type: 'memory'; grid: Grid; memorizeMs: number }
   | { type: 'shape'; grid: Grid; mirrorLine?: boolean } // ayna/döndürme: tek şekil
+  | { type: 'analogy'; a: Figure; b: Figure; c: Figure } // A → B :: C → ?
   | { type: 'text'; text: string }; // sözel: soru bankasından
 
 export type Choice =

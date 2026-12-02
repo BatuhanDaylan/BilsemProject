@@ -52,6 +52,148 @@ function assemble<T>(
 }
 
 const ASK_FIGURE = 'Soru işaretinin yerine hangi şekil gelmeli?';
+const ASK_ANALOGY = 'Birinci çiftteki değişikliği bul. Soru işaretine hangisi gelmeli?';
+
+const turnRot = (r: Rotation, delta: number): Rotation =>
+  ((((r + delta) % 360) + 360) % 360) as Rotation;
+
+function analogyDistractors(
+  rng: Rng,
+  correct: Figure,
+  preferred: Figure[],
+  shapes: ShapeKind[],
+  colors: ColorKey[],
+): Figure[] {
+  const out: Figure[] = [];
+  const add = (f: Figure) => {
+    if (out.length < 3 && !sameFigure(f, correct) && !out.some((p) => sameFigure(p, f))) out.push(f);
+  };
+  preferred.forEach(add);
+  if (out.length < 3) figureDistractors(rng, correct, shapes, colors).forEach(add);
+  return out;
+}
+
+// --- Görsel benzeşim (A → B :: C → ?) -------------------------------------
+export function generateAnalogy(rng: Rng, d: number): Question {
+  let a: Figure;
+  let b: Figure;
+  let c: Figure;
+  let correct: Figure;
+  let preferred: Figure[];
+  let shapes: ShapeKind[] = PLAIN_SHAPES;
+  let colors: ColorKey[] = COLORS;
+
+  if (d <= 1) {
+    const [s1, s2, s3] = sample(rng, PLAIN_SHAPES, 3);
+    const [c1, c2, c3] = sample(rng, COLORS, 3);
+    a = { shape: s1, color: c1, rotation: 0 };
+    b = { shape: s1, color: c2, rotation: 0 };
+    c = { shape: s2, color: c1, rotation: 0 };
+    correct = { shape: s2, color: c2, rotation: 0 };
+    preferred = [
+      b,
+      ...shuffle<Figure>(rng, [
+        { shape: s2, color: c3, rotation: 0 },
+        c,
+        { shape: s3, color: c2, rotation: 0 },
+      ]),
+    ];
+  } else if (d === 2) {
+    const [s1, s2, s3] = sample(rng, PLAIN_SHAPES, 3);
+    const [c1, c2, c3] = sample(rng, COLORS, 3);
+    a = { shape: s1, color: c1, rotation: 0 };
+    b = { shape: s2, color: c1, rotation: 0 };
+    c = { shape: s1, color: c2, rotation: 0 };
+    correct = { shape: s2, color: c2, rotation: 0 };
+    preferred = [
+      b,
+      ...shuffle<Figure>(rng, [
+        c,
+        { shape: s3, color: c2, rotation: 0 },
+        { shape: s2, color: c3, rotation: 0 },
+      ]),
+    ];
+  } else if (d === 3) {
+    shapes = ROTATABLE;
+    const [s1, s2] = shuffle(rng, ROTATABLE);
+    const [c1, c2] = sample(rng, COLORS, 2);
+    const delta = pick(rng, [90, 180] as const);
+    const rA = pick(rng, ROTATIONS);
+    const rC = pick(rng, ROTATIONS.filter((r) => r !== rA));
+    a = { shape: s1, color: c1, rotation: rA };
+    b = { shape: s1, color: c1, rotation: turnRot(rA, delta) };
+    c = { shape: s2, color: c2, rotation: rC };
+    correct = { shape: s2, color: c2, rotation: turnRot(rC, delta) };
+    const wrongDir = delta === 180 ? 90 : -delta;
+    const otherRot = delta === 180 ? 270 : 180;
+    preferred = [
+      { shape: s2, color: c2, rotation: turnRot(rC, wrongDir) },
+      ...shuffle(rng, [{ shape: s2, color: c2, rotation: turnRot(rC, otherRot) }, c, b]),
+    ];
+  } else if (d === 4) {
+    shapes = ROTATABLE;
+    const [s1, s2] = shuffle(rng, ROTATABLE);
+    const [c1, c2] = sample(rng, COLORS, 2);
+    const rA = pick(rng, ROTATIONS);
+    const rC = pick(rng, ROTATIONS.filter((r) => r !== rA));
+    a = { shape: s1, color: c1, rotation: rA };
+    b = { shape: s2, color: c2, rotation: rA };
+    c = { shape: s1, color: c1, rotation: rC };
+    correct = { shape: s2, color: c2, rotation: rC };
+    preferred = [
+      { shape: s1, color: c2, rotation: rC },
+      { shape: s2, color: c1, rotation: rC },
+      b,
+    ];
+  } else {
+    shapes = ROTATABLE;
+    const [s1, s2] = shuffle(rng, ROTATABLE);
+    const [c1, c2] = sample(rng, COLORS, 2);
+    const delta = pick(rng, [90, 180, 270] as const);
+    const wrongDir = delta === 180 ? 90 : -delta;
+    const rA = pick(rng, ROTATIONS);
+    const rC = pick(rng, ROTATIONS.filter((r) => r !== rA));
+    if (rng() < 0.5) {
+      a = { shape: s1, color: c1, rotation: rA };
+      b = { shape: s1, color: c2, rotation: turnRot(rA, delta) };
+      c = { shape: s2, color: c1, rotation: rC };
+      correct = { shape: s2, color: c2, rotation: turnRot(rC, delta) };
+      preferred = [
+        { shape: s2, color: c2, rotation: turnRot(rC, wrongDir) },
+        ...shuffle(rng, [
+          { shape: s2, color: c2, rotation: rC },
+          { shape: s2, color: c1, rotation: correct.rotation },
+          b,
+        ]),
+      ];
+    } else {
+      a = { shape: s1, color: c1, rotation: rA };
+      b = { shape: s2, color: c1, rotation: turnRot(rA, delta) };
+      c = { shape: s1, color: c2, rotation: rC };
+      correct = { shape: s2, color: c2, rotation: turnRot(rC, delta) };
+      preferred = [
+        { shape: s2, color: c2, rotation: turnRot(rC, wrongDir) },
+        ...shuffle(rng, [
+          { shape: s2, color: c2, rotation: rC },
+          { shape: s1, color: c2, rotation: correct.rotation },
+          b,
+        ]),
+      ];
+    }
+  }
+
+  const distractors = analogyDistractors(rng, correct, preferred, shapes, colors);
+  return assemble(
+    rng,
+    'analogy',
+    d,
+    ASK_ANALOGY,
+    { type: 'analogy', a, b, c },
+    correct,
+    distractors,
+    (figure) => ({ type: 'figure', figure }),
+  );
+}
 
 // --- Şekil örüntüsü -------------------------------------------------------
 export function generatePattern(rng: Rng, d: number): Question {
@@ -226,6 +368,7 @@ const GENERATORS: Record<ProceduralSkill, (rng: Rng, d: number) => Question> = {
   memory: generateMemory,
   mirror: generateMirror,
   rotation: generateRotation,
+  analogy: generateAnalogy,
 };
 
 export const generateQuestion = (rng: Rng, skill: ProceduralSkill, difficulty: number) =>

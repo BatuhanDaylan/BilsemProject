@@ -1,45 +1,15 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import type { Choice, ColorKey, Question, Rotation, ShapeKind } from '@/core/types';
+import type { Choice, Question } from '@/core/types';
 
-import { FigureView } from './FigureView';
+import { describeFigure, FigureView } from './FigureView';
 import { GridView, Rows, StimulusView } from './StimulusView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 import { Button } from './ui';
 
-const COLOR_NAMES: Record<ColorKey, string> = {
-  red: 'kırmızı',
-  blue: 'mavi',
-  green: 'yeşil',
-  orange: 'turuncu',
-  purple: 'mor',
-};
-
-const SHAPE_NAMES: Record<ShapeKind, string> = {
-  circle: 'daire',
-  square: 'kare',
-  triangle: 'üçgen',
-  star: 'yıldız',
-  diamond: 'elmas',
-  arrow: 'ok',
-};
-
-const ROTATION_NAMES: Record<Rotation, string> = {
-  0: 'yukarı bakan',
-  90: 'sağa bakan',
-  180: 'aşağı bakan',
-  270: 'sola bakan',
-};
-
 function describeChoice(choice: Choice): string {
-  if (choice.type === 'figure') {
-    const { shape, color, rotation } = choice.figure;
-    const hasDir = shape === 'arrow' || (shape === 'triangle' && rotation !== 0);
-    return hasDir
-      ? `${ROTATION_NAMES[rotation]} ${COLOR_NAMES[color]} ${SHAPE_NAMES[shape]}`
-      : `${COLOR_NAMES[color]} ${SHAPE_NAMES[shape]}`;
-  }
+  if (choice.type === 'figure') return describeFigure(choice.figure);
   if (choice.type === 'number') return String(choice.value);
   if (choice.type === 'text') return choice.value;
   return `${choice.grid.size}x${choice.grid.size} ızgara, ${choice.grid.lit.length} boyalı kutu`;
