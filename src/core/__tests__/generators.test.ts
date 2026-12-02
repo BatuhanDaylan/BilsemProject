@@ -34,6 +34,47 @@ function matrixFits(cells: Figure[]): boolean {
   });
 }
 
+// Izgara birleşim matrisi: her satırda 1. ⊕ 2. = 3. (OR / XOR / AND).
+type GridOp = 'or' | 'xor' | 'and';
+
+function gridEq(a: Grid, b: Grid): boolean {
+  if (a.size !== b.size || a.lit.length !== b.lit.length) return false;
+  const setB = new Set(b.lit);
+  return a.lit.every((i) => setB.has(i));
+}
+
+function combineGrid(a: Grid, b: Grid, op: GridOp): Grid {
+  const setA = new Set(a.lit);
+  const setB = new Set(b.lit);
+  const lit: number[] = [];
+  for (let i = 0; i < a.size * a.size; i++) {
+    const inA = setA.has(i);
+    const inB = setB.has(i);
+    if (op === 'or' ? inA || inB : op === 'xor' ? inA !== inB : inA && inB) lit.push(i);
+  }
+  return { size: a.size, lit };
+}
+
+function deduceGridMatrixOps(cells: (Grid | null)[]): GridOp[] {
+  const completeRows: [Grid, Grid, Grid][] = [];
+  for (let r = 0; r < 3; r++) {
+    const a = cells[r * 3];
+    const b = cells[r * 3 + 1];
+    const c = cells[r * 3 + 2];
+    if (a && b && c) completeRows.push([a, b, c]);
+  }
+  return (['or', 'xor', 'and'] as const).filter((op) =>
+    completeRows.every(([a, b, c]) => gridEq(combineGrid(a, b, op), c)),
+  );
+}
+
+function gridMatrixFits(cells: Grid[]): boolean {
+  const rows = [0, 1, 2].map((r) => cells.slice(r * 3, r * 3 + 3));
+  return (['or', 'xor', 'and'] as const).some((op) =>
+    rows.every(([a, b, c]) => gridEq(combineGrid(a, b, op), c)),
+  );
+}
+
 // Sayı: aritmetik / periyot-2 farklar / sabit ikinci fark / tam sayı oranlı / Fibonacci.
 function numbersFit(n: number[]): boolean {
   const diffs = n.slice(1).map((x, i) => x - n[i]);
@@ -113,6 +154,8 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'sequence' && choice.type === 'figure')
     return sequenceFits(s.items.map((f) => f ?? choice.figure));
   if (s.type === 'matrix' && choice.type === 'figure') return matrixFits(s.cells.map((f) => f ?? choice.figure));
+  if (s.type === 'gridMatrix' && choice.type === 'grid')
+    return gridMatrixFits(s.cells.map((g) => g ?? choice.grid));
   if (s.type === 'numbers' && choice.type === 'number') return numbersFit(s.items.map((x) => x ?? choice.value));
   if (s.type === 'memory' && choice.type === 'grid')
     return choice.grid.size === s.grid.size && choice.grid.lit.join() === s.grid.lit.join();
@@ -265,4 +308,91 @@ test('şifreleme: anahtar 1-9 tekrarsız, zorluk kuralları ve görsel ayrım', 
 
   expect(sawMatchColorTrue).toBe(true);
   expect(sawMatchColorFalse).toBe(true);
+});
+
+test('matris ızgara birleşim (OR/XOR): kural çıkarımı, zorluk dağılımı ve belirsizlik koruması', () => {
+  const counts: Record<number, { matrix: number; gridMatrix: number }> = {
+    3: { matrix: 0, gridMatrix: 0 },
+    4: { matrix: 0, gridMatrix: 0 },
+    5: { matrix: 0, gridMatrix: 0 },
+  };
+
+  for (let seed = 1; seed <= 200; seed++) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      const q = generateQuestion(mulberry32(seed), 'matrix', d);
+      if (d <= 2) {
+        expect(q.stimulus.type).toBe('matrix');
+        continue;
+      }
+
+      if (q.stimulus.type === 'matrix') {
+        counts[d].matrix++;
+        continue;
+      }
+
+      expect(q.stimulus.type).toBe('gridMatrix');
+      if (q.stimulus.type !== 'gridMatrix') continue;
+      counts[d].gridMatrix++;
+
+      const { cells } = q.stimulus;
+      expect(cells).toHaveLength(9);
+      expect(cells[8]).toBeNull();
+      for (let i = 0; i < 8; i++) {
+        expect(cells[i]).not.toBeNull();
+        expect(cells[i]!.size).toBe(3);
+      }
+
+      // Yalnızca tam satırlardan (0 ve 1. satır) tek kural çıkarılabilmeli (belirsiz olmamalı).
+      const deduced = deduceGridMatrixOps(cells);
+      expect(deduced).toEqual([d === 5 ? 'xor' : 'or']);
+      const op = deduced[0];
+
+      // En az bir tam satırda ve ayrıca 3. satırda ortak boyalı kutu olmalı (OR ve XOR ayrışsın).
+      const hasOverlap = (a: Grid, b: Grid) => {
+        const setB = new Set(b.lit);
+        return a.lit.some((idx) => setB.has(idx));
+      };
+      const completeRowHasOverlap = [0, 1].some((r) => hasOverlap(cells[r * 3]!, cells[r * 3 + 1]!));
+      expect(completeRowHasOverlap).toBe(true);
+      expect(hasOverlap(cells[6]!, cells[7]!)).toBe(true);
+
+      const expected = combineGrid(cells[6]!, cells[7]!, op);
+      const optionGrids = q.options.map((o) => {
+        if (o.type !== 'grid') throw new Error('gridMatrix seçeneği grid olmalı');
+        expect(o.grid.size).toBe(3);
+        expect(o.grid.lit.length).toBeGreaterThan(0);
+        const sorted = [...o.grid.lit].sort((x, y) => x - y);
+        expect(o.grid.lit).toEqual(sorted);
+        expect(new Set(o.grid.lit).size).toBe(o.grid.lit.length);
+        o.grid.lit.forEach((idx) => {
+          expect(idx).toBeGreaterThanOrEqual(0);
+          expect(idx).toBeLessThan(9);
+        });
+        return o.grid;
+      });
+
+      // 4 seçenek birbirinden farklı olmalı ve yalnızca answerIndex doğruyu göstermeli.
+      for (let i = 0; i < optionGrids.length; i++) {
+        for (let j = i + 1; j < optionGrids.length; j++) {
+          expect(gridEq(optionGrids[i], optionGrids[j])).toBe(false);
+        }
+      }
+      const matchingIndices = optionGrids.map((g, i) => (gridEq(g, expected) ? i : -1)).filter((i) => i >= 0);
+      expect(matchingIndices).toEqual([q.answerIndex]);
+
+      // Karşıt kural sonucu (OR vs XOR) doğru cevaptan farklı olmalı ve çeldiriciler arasında yer almalı.
+      const opposite = combineGrid(cells[6]!, cells[7]!, op === 'or' ? 'xor' : 'or');
+      expect(gridEq(opposite, expected)).toBe(false);
+      expect(optionGrids.some((g) => gridEq(g, opposite))).toBe(true);
+
+      if (d === 5) {
+        expect(q.prompt).not.toMatch(/silin/i);
+      }
+    }
+  }
+
+  for (const d of [3, 4, 5]) {
+    expect(counts[d].matrix).toBeGreaterThan(0);
+    expect(counts[d].gridMatrix).toBeGreaterThan(0);
+  }
 });

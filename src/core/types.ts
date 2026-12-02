@@ -35,6 +35,7 @@ export type CipherEntry = { figure: Figure; digit: number };
 export type Stimulus =
   | { type: 'sequence'; items: (Figure | null)[] }
   | { type: 'matrix'; cells: (Figure | null)[] } // 9 hücre, satır satır
+  | { type: 'gridMatrix'; cells: (Grid | null)[] } // 9 hücre (3×3), her hücre küçük ızgara
   | { type: 'numbers'; items: (number | null)[] }
   | { type: 'memory'; grid: Grid; memorizeMs: number }
   | { type: 'shape'; grid: Grid; mirrorLine?: boolean } // ayna/döndürme: tek şekil

@@ -22,6 +22,7 @@ export const ROTATABLE: ShapeKind[] = ['arrow', 'triangle'];
 
 const sameFigure = (a: Figure, b: Figure) =>
   a.shape === b.shape && a.color === b.color && a.rotation === b.rotation;
+const sameGrid = (a: Grid, b: Grid) => a.size === b.size && a.lit.join() === b.lit.join();
 
 /** Doğru şeklin tek bir özelliğini değiştirerek 3 farklı çeldirici üretir. */
 function figureDistractors(rng: Rng, correct: Figure, shapes: ShapeKind[], colors: ColorKey[]): Figure[] {
@@ -237,7 +238,87 @@ export function generatePattern(rng: Rng, d: number): Question {
 }
 
 // --- Matris tamamlama (3×3) ------------------------------------------------
+const GRID_MATRIX_SIZE = 3;
+const GRID_MATRIX_CELLS = Array.from({ length: GRID_MATRIX_SIZE * GRID_MATRIX_SIZE }, (_, i) => i);
+const ASK_GRID_MATRIX = 'Her satırda ilk iki kutu birleşince üçüncüsü oluşuyor. Soru işaretine hangisi gelmeli?';
+
+function makeGridMatrixRow(rng: Rng, d: number, op: 'or' | 'xor'): [Grid, Grid, Grid] {
+  const nBoth = op === 'or' && d <= 3 ? 1 : randInt(rng, 1, 2);
+  const nA = op === 'or' && d >= 4 ? randInt(rng, 2, 3) : randInt(rng, 1, 2);
+  const rawNB = op === 'or' && d >= 4 ? randInt(rng, 2, 3) : randInt(rng, 1, 2);
+  const nB = Math.min(rawNB, 7 - nA - nBoth);
+  const picked = sample(rng, GRID_MATRIX_CELLS, nA + nB + nBoth);
+  const onlyA = picked.slice(0, nA);
+  const onlyB = picked.slice(nA, nA + nB);
+  const both = picked.slice(nA + nB);
+  const mk = (lit: number[]): Grid => ({ size: GRID_MATRIX_SIZE, lit: [...lit].sort((x, y) => x - y) });
+  const a = mk([...onlyA, ...both]);
+  const b = mk([...onlyB, ...both]);
+  const c = op === 'or' ? mk([...onlyA, ...onlyB, ...both]) : mk([...onlyA, ...onlyB]);
+  return [a, b, c];
+}
+
+function gridMatrixDistractors(rng: Rng, a: Grid, b: Grid, correct: Grid, opposite: Grid): Grid[] {
+  const out: Grid[] = [];
+  const tryAdd = (g: Grid) => {
+    if (out.length < 3 && !sameGrid(g, correct) && !out.some((x) => sameGrid(x, g))) out.push(g);
+  };
+  tryAdd(opposite);
+  tryAdd(pick(rng, [a, b]));
+  const oneOff: Grid[] = [];
+  if (correct.lit.length > 1) {
+    for (const i of correct.lit) {
+      oneOff.push({ size: correct.size, lit: correct.lit.filter((x) => x !== i) });
+    }
+  }
+  if (correct.lit.length < GRID_MATRIX_SIZE * GRID_MATRIX_SIZE - 1) {
+    for (const i of GRID_MATRIX_CELLS) {
+      if (!correct.lit.includes(i)) {
+        oneOff.push({ size: correct.size, lit: [...correct.lit, i].sort((x, y) => x - y) });
+      }
+    }
+  }
+  shuffle(rng, oneOff).forEach(tryAdd);
+  if (out.length < 3) throw new Error('Yeterli ızgara matrisi çeldiricisi üretilemedi');
+  return out;
+}
+
+function generateGridMatrix(rng: Rng, d: number, op: 'or' | 'xor'): Question {
+  const rows: [Grid, Grid, Grid][] = [];
+  while (rows.length < 3) {
+    const row = makeGridMatrixRow(rng, d, op);
+    const dupThird = rows.some((r) => sameGrid(r[2], row[2]));
+    const dupPair = rows.some((r) => sameGrid(r[0], row[0]) && sameGrid(r[1], row[1]));
+    if (!dupThird && !dupPair) rows.push(row);
+  }
+  const [a2, b2, correct] = rows[2];
+  const setA = new Set(a2.lit);
+  const setB = new Set(b2.lit);
+  const oppositeLit = GRID_MATRIX_CELLS.filter((i) =>
+    op === 'or' ? setA.has(i) !== setB.has(i) : setA.has(i) || setB.has(i),
+  );
+  const opposite: Grid = { size: GRID_MATRIX_SIZE, lit: oppositeLit };
+  const cells: (Grid | null)[] = [
+    rows[0][0], rows[0][1], rows[0][2],
+    rows[1][0], rows[1][1], rows[1][2],
+    a2, b2, null,
+  ];
+  return assemble(
+    rng,
+    'matrix',
+    d,
+    ASK_GRID_MATRIX,
+    { type: 'gridMatrix', cells },
+    correct,
+    gridMatrixDistractors(rng, a2, b2, correct, opposite),
+    (grid) => ({ type: 'grid', grid }),
+  );
+}
+
 export function generateMatrix(rng: Rng, d: number): Question {
+  if (d >= 3 && rng() < 0.5) {
+    return generateGridMatrix(rng, d, d >= 5 ? 'xor' : 'or');
+  }
   const S = sample(rng, PLAIN_SHAPES, 3);
   const C = sample(rng, COLORS, 3);
   const rules: ((r: number, c: number) => Figure)[] = [
@@ -294,8 +375,6 @@ export function generateNumber(rng: Rng, d: number): Question {
 }
 
 // --- Görsel bellek ----------------------------------------------------------
-const sameGrid = (a: Grid, b: Grid) => a.size === b.size && a.lit.join() === b.lit.join();
-
 export function generateMemory(rng: Rng, d: number): Question {
   const size = d <= 3 ? 3 : 4;
   const count = [3, 4, 5, 5, 6][d - 1];

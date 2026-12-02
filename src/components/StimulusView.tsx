@@ -56,6 +56,17 @@ function describeAnalogy(a: Figure, b: Figure, c: Figure): string {
   return `Birinci çift: ${describeFigure(a, 'abl', showDir)} ${describeFigure(b, 'dat', showDir)}. İkinci çift: ${describeFigure(c, 'abl', showDir)} soru işaretine.`;
 }
 
+function describeGridMatrix(cells: (Grid | null)[]): string {
+  const rows = [0, 1, 2].map((r) => {
+    const items = cells
+      .slice(r * 3, r * 3 + 3)
+      .map((g) => (g ? `${g.lit.length} boyalı kutu` : 'soru işareti'))
+      .join(', ');
+    return `${r + 1}. satır: ${items}`;
+  });
+  return `3x3 ızgara birleşim matrisi. ${rows.join('. ')}.`;
+}
+
 /**
  * Satır satır çizilir (flexWrap değil): hücre = boyut/n ondalık çıkınca yuvarlama son hücreyi alt satıra
  * kaydırıyordu (telefonda 3×3 ızgara 2 sütuna dönüp seçeneklerin üstüne biniyordu).
@@ -119,6 +130,25 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
   if (stimulus.type === 'matrix') {
     const size = Math.min(unit, (stimW - 16) / 3, (landscape ? height - 220 : height * 0.4) / 3);
     return <Rows items={stimulus.cells} perRow={3} gap={8} render={(f, i) => figureCell(f, i, size)} />;
+  }
+  if (stimulus.type === 'gridMatrix') {
+    const size = Math.min(unit * 1.15, (stimW - 16) / 3, (landscape ? height - 220 : height * 0.42) / 3);
+    const subN = stimulus.cells.find((g) => g !== null)?.size ?? 3;
+    const gridSize = Math.max(48, Math.floor((size * 0.82) / subN) * subN);
+    return (
+      <View accessible accessibilityLabel={describeGridMatrix(stimulus.cells)}>
+        <Rows
+          items={stimulus.cells}
+          perRow={3}
+          gap={8}
+          render={(g, i) => (
+            <Cell key={i} size={size}>
+              {g ? <GridView grid={g} size={gridSize} /> : undefined}
+            </Cell>
+          )}
+        />
+      </View>
+    );
   }
   if (stimulus.type === 'analogy') {
     const arrowW = 40;
