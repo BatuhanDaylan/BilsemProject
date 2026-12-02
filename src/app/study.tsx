@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { QuestionCard } from '@/components/QuestionCard';
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
-import { Badge, Button, Difficulty } from '@/components/ui';
+import { Badge, Button, Difficulty, LoadingState } from '@/components/ui';
 import type { Profile } from '@/core/adaptive';
 import { nextQuestion } from '@/core/next';
 import { mulberry32 } from '@/core/random';
@@ -21,8 +21,23 @@ function streakBadgeLabel(streak: number): string | null {
   return `${streak} doğru üst üste!`;
 }
 
-/** Uyarlanan çalışma: her cevaptan sonra yetenek güncellenir, sıradaki soru ona göre seçilir. */
+/**
+ * İlk soru profilden üretilir; çocuk yeni seçildiyse profil yüklenene kadar bekle. Yoksa önceki çocuğun profiliyle
+ * soru seçilir ve ilk cevap o profili yeni çocuğa yazar.
+ */
 export default function Study() {
+  const { ready } = useProgress();
+  return ready ? (
+    <StudySession />
+  ) : (
+    <SafeAreaView style={styles.page}>
+      <LoadingState message="Sorular hazırlanıyor..." />
+    </SafeAreaView>
+  );
+}
+
+/** Uyarlanan çalışma: her cevaptan sonra yetenek güncellenir, sıradaki soru ona göre seçilir. */
+function StudySession() {
   const { focus: focusParam } = useLocalSearchParams<{ focus?: string }>();
   const focus = SKILLS.find((s) => s === focusParam) as Skill | undefined;
   const { profile, record, setLastSession } = useProgress();

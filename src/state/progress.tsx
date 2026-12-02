@@ -1,7 +1,8 @@
 import * as Crypto from 'expo-crypto';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
-import { mergeProfiles, newProfile, update, type Profile } from '@/core/adaptive';
+import { newProfile, update, type Profile } from '@/core/adaptive';
+import { syncProfile } from '@/core/profileSync';
 import { loadProfile, saveProfile } from '@/core/storage';
 import type { Skill } from '@/core/types';
 import { outboxFor } from '@/data/outbox';
@@ -48,18 +49,12 @@ export function ProgressProvider({
       ref.current = p;
       setProfile(p);
     };
-    (async () => {
-      apply(await loadProfile(childId));
-      if (!cancelled) setLoadedFor(childId);
-      await outbox.flush(); // bekleyen çevrimdışı cevaplar önce gitsin
-      try {
-        const merged = mergeProfiles(ref.current, await fetchProfile(childId));
-        apply(merged);
-        saveProfile(childId, merged);
-      } catch {
-        // Çevrimdışı: önbellekle devam.
-      }
-    })();
+    // Sıra ve iptal kuralları: src/core/profileSync.ts (birim testli).
+    syncProfile(
+      childId,
+      { loadLocal: loadProfile, saveLocal: saveProfile, flush: () => outbox.flush(), fetchRemote: fetchProfile },
+      { current: () => ref.current, apply, onLocalLoaded: () => setLoadedFor(childId), cancelled: () => cancelled },
+    ).catch(() => {}); // önbellek okuma/yazma hatası: eldeki profille devam
     return () => {
       cancelled = true;
     };
