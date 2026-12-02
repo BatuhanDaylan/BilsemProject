@@ -75,9 +75,10 @@ const MIN_ATTEMPTS_FOR_WEAKEST = 3;
 /**
  * En zayıf beceri: yeterli verisi (≥3 cevap) olan beceriler arasında en düşük yetenek. En az 2 beceri
  * karşılaştırılabilir değilse null — tek bir cevapla "en zayıf alan" demek veliyi yanıltır.
+ * `exclude`: şu an çalışılamayan beceriler (ör. banka boşken sözel) aday olmaz.
  */
-export function weakestSkill(profile: Profile): Skill | null {
-  const tried = SKILLS.filter((s) => profile[s].attempts >= MIN_ATTEMPTS_FOR_WEAKEST);
+export function weakestSkill(profile: Profile, exclude: readonly Skill[] = []): Skill | null {
+  const tried = SKILLS.filter((s) => !exclude.includes(s) && profile[s].attempts >= MIN_ATTEMPTS_FOR_WEAKEST);
   if (tried.length < 2) return null;
   return tried.reduce((a, b) => (profile[b].ability < profile[a].ability ? b : a));
 }

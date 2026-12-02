@@ -122,4 +122,18 @@ describe('weakestSkill: yeterli veri olmadan "en zayıf" denmez', () => {
     p = answer(p, 'matrix', 1, false); // 1 cevap: en düşük olsa da aday değil
     expect(weakestSkill(p)).toBe('memory');
   });
+  test('exclude edilen beceri en zayıf olsa da atlanır', () => {
+    let p = answer(newProfile(), 'number', 4, true);
+    p = answer(p, 'matrix', 4, true);
+    p = answer(p, 'verbal', 4, false); // en zayıf ama çalışılamıyor (banka boş)
+    expect(weakestSkill(p)).toBe('verbal');
+    expect(weakestSkill(p, ['verbal'])).not.toBe('verbal');
+    expect(weakestSkill(p, ['verbal'])).not.toBeNull();
+  });
+  test('exclude sonrası tek aday kalınca null', () => {
+    let p = answer(newProfile(), 'number', 4, true);
+    p = answer(p, 'verbal', 4, false);
+    expect(weakestSkill(p)).toBe('verbal');
+    expect(weakestSkill(p, ['verbal'])).toBeNull();
+  });
 });
