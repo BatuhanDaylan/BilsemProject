@@ -9,10 +9,12 @@ import { Badge, Button, Difficulty, LoadingState } from '@/components/ui';
 import type { Profile } from '@/core/adaptive';
 import { nextQuestion } from '@/core/next';
 import { mulberry32 } from '@/core/random';
+import { shouldAutoSpeak } from '@/core/speech';
 import { currentStreak } from '@/core/streak';
 import { SKILL_LABELS, SKILLS, type Skill } from '@/core/types';
 import { useBank } from '@/state/bank';
 import { useProgress, type Answer } from '@/state/progress';
+import { useSession } from '@/state/session';
 
 function streakBadgeLabel(streak: number): string | null {
   if (streak < 3) return null;
@@ -40,6 +42,8 @@ export default function Study() {
 function StudySession() {
   const { focus: focusParam } = useLocalSearchParams<{ focus?: string }>();
   const focus = SKILLS.find((s) => s === focusParam) as Skill | undefined;
+  const { child } = useSession();
+  const autoSpeak = shouldAutoSpeak(child?.grade);
   const { profile, record, setLastSession } = useProgress();
   const [rng] = useState(() => mulberry32(Date.now() >>> 0));
 
@@ -107,7 +111,7 @@ function StudySession() {
       )}
 
       {/* Sayaç: aynı banka sorusu üst üste gelse de kart sıfırlansın (yoksa önceki cevapta takılır). */}
-      <QuestionCard key={`${answers.length}-${question.id}`} question={question} feedback onDone={onDone} />
+      <QuestionCard key={`${answers.length}-${question.id}`} question={question} feedback autoSpeak={autoSpeak} onDone={onDone} />
     </SafeAreaView>
   );
 }
