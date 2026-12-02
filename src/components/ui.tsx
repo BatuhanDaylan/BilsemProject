@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { masteryPercent, type Profile } from '@/core/adaptive';
 import { isSkillVisible } from '@/core/bank';
@@ -12,25 +12,38 @@ export function Button({
   title,
   onPress,
   variant = 'primary',
+  disabled = false,
 }: {
   title: string;
   onPress: () => void;
   variant?: 'primary' | 'secondary' | 'ghost';
+  disabled?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.btn,
         styles[variant],
-        pressed && styles.btnPressed,
-        pressed && variant === 'primary' && styles.primaryPressed,
-        pressed && variant === 'secondary' && styles.secondaryPressed,
-        pressed && variant === 'ghost' && styles.ghostPressed,
+        disabled && styles.btnDisabled,
+        pressed && !disabled && styles.btnPressed,
+        pressed && !disabled && variant === 'primary' && styles.primaryPressed,
+        pressed && !disabled && variant === 'secondary' && styles.secondaryPressed,
+        pressed && !disabled && variant === 'ghost' && styles.ghostPressed,
       ]}
     >
-      <Text style={[styles.btnText, variant !== 'primary' && styles.btnTextAlt]}>{title}</Text>
+      <Text
+        style={[
+          styles.btnText,
+          variant !== 'primary' && styles.btnTextAlt,
+          variant === 'ghost' && styles.ghostText,
+        ]}
+      >
+        {title}
+      </Text>
     </Pressable>
   );
 }
@@ -43,15 +56,25 @@ export function ScreenTitle({
   title,
   subtitle,
   align = 'left',
+  subtitleNumberOfLines,
 }: {
   title: string;
   subtitle?: string;
   align?: 'left' | 'center';
+  subtitleNumberOfLines?: number;
 }) {
   return (
     <View style={[styles.titleWrap, align === 'center' && styles.titleCenter]}>
       <Text style={[styles.screenTitle, align === 'center' && styles.textCenter]}>{title}</Text>
-      {subtitle ? <Text style={[styles.screenSub, align === 'center' && styles.textCenter]}>{subtitle}</Text> : null}
+      {subtitle ? (
+        <Text
+          style={[styles.screenSub, align === 'center' && styles.textCenter]}
+          numberOfLines={subtitleNumberOfLines}
+          ellipsizeMode="tail"
+        >
+          {subtitle}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -65,7 +88,24 @@ export function Badge({
 }) {
   return (
     <View style={[styles.badge, styles[`badge_${tone}`]]}>
-      <Text style={[styles.badgeText, styles[`badgeText_${tone}`]]}>{label}</Text>
+      <Text style={[styles.badgeText, styles[`badgeText_${tone}`]]} numberOfLines={1} ellipsizeMode="tail">
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+export function LoadingState({ message }: { message: string }) {
+  return (
+    <View
+      style={styles.loadingWrap}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLiveRegion="polite"
+      accessibilityLabel={message}
+    >
+      <ActivityIndicator size="large" color={C.primary} />
+      <Text style={styles.loadingText}>{message}</Text>
     </View>
   );
 }
@@ -79,6 +119,7 @@ export function SkillBars({ profile, highlight }: { profile: Profile; highlight?
         const pct = masteryPercent(st.ability);
         const weak = s === highlight;
         const fillPct = st.attempts ? Math.max(pct, 6) : 0;
+        const valueText = st.attempts ? `yüzde ${pct}, ${st.attempts} soruda ${st.correct} doğru` : 'henüz çözülmedi';
         return (
           <View key={s} style={styles.barRow}>
             <View style={styles.barLabel}>
@@ -86,9 +127,15 @@ export function SkillBars({ profile, highlight }: { profile: Profile; highlight?
                 <Text style={[styles.label, weak && { color: C.danger }]}>{SKILL_LABELS[s]}</Text>
                 {weak ? <Badge label="en zayıf alan" tone="danger" /> : null}
               </View>
-              <Text style={styles.stat}>{st.attempts ? `%${pct} · ${st.correct}/${st.attempts}` : 'henüz yok'}</Text>
+              <Text style={styles.stat}>{st.attempts ? `%${pct} · ${st.correct}/${st.attempts}` : 'Henüz çözülmedi'}</Text>
             </View>
-            <View style={[styles.track, weak && styles.trackWeak]}>
+            <View
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel={`${SKILL_LABELS[s]}${weak ? ', en zayıf alan' : ''}`}
+              accessibilityValue={{ min: 0, max: 100, now: st.attempts ? pct : 0, text: valueText }}
+              style={[styles.track, weak && styles.trackWeak]}
+            >
               {fillPct > 0 ? (
                 <View style={[styles.fill, { width: `${fillPct}%` }, weak && styles.fillWeak]} />
               ) : null}
@@ -123,6 +170,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minWidth: 220,
     minHeight: 58,
+    maxWidth: '100%',
   },
   primary: {
     backgroundColor: C.primary,
@@ -142,9 +190,12 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     paddingVertical: S.sm,
     paddingHorizontal: S.md,
-    minWidth: 0,
-    minHeight: 44,
+    minWidth: 48,
+    minHeight: 48,
     borderRadius: R.md,
+  },
+  btnDisabled: {
+    opacity: 0.6,
   },
   btnPressed: {
     transform: [{ scale: 0.98 }, { translateY: 1 }],
@@ -165,9 +216,14 @@ const styles = StyleSheet.create({
     fontSize: 19,
     fontWeight: '800',
     letterSpacing: 0.2,
+    textAlign: 'center',
   },
   btnTextAlt: {
     color: C.primary,
+  },
+  ghostText: {
+    fontSize: 16,
+    fontWeight: '700',
   },
   card: {
     backgroundColor: C.card,
@@ -180,6 +236,7 @@ const styles = StyleSheet.create({
   },
   titleWrap: {
     gap: S.xs,
+    minWidth: 0,
   },
   titleCenter: {
     alignItems: 'center',
@@ -196,18 +253,31 @@ const styles = StyleSheet.create({
   },
   badge: {
     paddingHorizontal: S.sm,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: R.pill,
+    maxWidth: '100%',
   },
   badge_primary: { backgroundColor: C.primarySoft },
   badge_accent: { backgroundColor: C.accentSoft },
   badge_success: { backgroundColor: C.successBg },
   badge_danger: { backgroundColor: C.dangerBg },
-  badgeText: { fontSize: 13, fontWeight: '700' },
+  badgeText: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
   badgeText_primary: { color: C.primary },
   badgeText_accent: { color: C.accent },
   badgeText_success: { color: C.success },
   badgeText_danger: { color: C.danger },
+  loadingWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: S.xl,
+    gap: S.md,
+  },
+  loadingText: {
+    ...T.body,
+    color: C.muted,
+    textAlign: 'center',
+  },
   barsWrap: {
     gap: S.md,
     alignSelf: 'stretch',
@@ -227,13 +297,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: S.xs,
+    flexShrink: 1,
+    minWidth: 0,
   },
   label: {
     ...T.label,
+    flexShrink: 1,
   },
   stat: {
     ...T.caption,
     fontVariant: ['tabular-nums'],
+    flexShrink: 0,
   },
   track: {
     height: 18,

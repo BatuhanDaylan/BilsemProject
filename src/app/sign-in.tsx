@@ -18,7 +18,9 @@ const MESSAGES: Record<string, string> = {
 
 /** Veli girişi/kaydı. Başarılı oturumda kök düzen kendiliğinden yönlendirir. */
 export default function SignIn() {
-  const { landscape } = useLayout();
+  const { landscape, width } = useLayout();
+  const narrow = width < 420;
+  const tiny = width < 380;
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -41,16 +43,30 @@ export default function SignIn() {
     }
   };
 
+  const isSuccess = !!message && message.startsWith('Hesabınız açıldı');
+
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={[styles.page, landscape && styles.pageLandscape]} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={[
+            styles.page,
+            narrow && styles.pageNarrow,
+            landscape && styles.pageLandscape,
+          ]}
+          keyboardShouldPersistTaps="handled"
+        >
           <View style={[styles.hero, landscape && styles.heroLandscape]}>
             <Image
               source={require('@/assets/images/maskot.jpg')}
               contentFit="contain"
+              accessible
               accessibilityLabel="Bilsem maskotu"
-              style={[styles.mascot, landscape && styles.mascotLandscape]}
+              style={[
+                styles.mascot,
+                tiny && styles.mascotSmall,
+                landscape && styles.mascotLandscape,
+              ]}
             />
             <ScreenTitle
               title="Bilsem Hazırlık"
@@ -76,6 +92,7 @@ export default function SignIn() {
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
+              returnKeyType="next"
               placeholder="ornek@eposta.com"
             />
             <TextField
@@ -84,24 +101,39 @@ export default function SignIn() {
               onChangeText={setPassword}
               secureTextEntry
               autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
+              returnKeyType="done"
               placeholder="En az 6 karakter"
               onSubmitEditing={submit}
             />
 
             {message ? (
-              <View style={styles.messageBox}>
-                <Text style={styles.message}>{message}</Text>
+              <View
+                style={[styles.messageBox, isSuccess && styles.messageBoxSuccess]}
+                accessibilityRole={isSuccess ? 'text' : 'alert'}
+                accessibilityLiveRegion="polite"
+              >
+                <Text style={[styles.message, isSuccess && styles.messageSuccess]}>{message}</Text>
               </View>
             ) : null}
 
             <View style={styles.actions}>
               <Button
-                title={busy ? 'Bekle...' : mode === 'in' ? 'Giriş yap' : 'Hesap oluştur'}
+                title={
+                  busy
+                    ? mode === 'in'
+                      ? 'Giriş yapılıyor...'
+                      : 'Hesap oluşturuluyor...'
+                    : mode === 'in'
+                      ? 'Giriş yap'
+                      : 'Hesap oluştur'
+                }
+                disabled={busy}
                 onPress={busy ? () => {} : submit}
               />
               <Button
                 title={mode === 'in' ? 'Hesabınız yok mu? Kayıt olun' : 'Hesabınız var mı? Giriş yapın'}
                 variant="ghost"
+                disabled={busy}
                 onPress={() => {
                   setMode(mode === 'in' ? 'up' : 'in');
                   setMessage(supabaseConfigError);
@@ -126,7 +158,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: S.lg,
+    paddingBottom: S.xl,
     gap: S.lg,
+    maxWidth: 1000,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  pageNarrow: {
+    padding: S.md,
+    paddingBottom: S.xl,
   },
   pageLandscape: {
     flexDirection: 'row',
@@ -147,6 +187,10 @@ const styles = StyleSheet.create({
   mascot: {
     width: 112,
     height: 112,
+  },
+  mascotSmall: {
+    width: 92,
+    height: 92,
   },
   mascotLandscape: {
     width: 140,
@@ -171,11 +215,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: S.md,
     paddingVertical: S.sm,
   },
+  messageBoxSuccess: {
+    backgroundColor: C.successBg,
+    borderColor: C.success,
+  },
   message: {
     ...T.caption,
     color: C.danger,
     fontWeight: '600',
     textAlign: 'center',
+  },
+  messageSuccess: {
+    color: C.success,
   },
   actions: {
     gap: S.xs,

@@ -14,7 +14,14 @@ function encouragement(correct: number, total: number): {
   tone: 'success' | 'primary' | 'accent';
   text: string;
 } {
-  const ratio = total > 0 ? correct / total : 0;
+  if (total === 0) {
+    return {
+      badge: 'Tekrar dene',
+      tone: 'accent',
+      text: 'Henüz cevap verilmedi. Hazır olduğunda yeniden başlayabilirsin!',
+    };
+  }
+  const ratio = correct / total;
   if (ratio >= 0.8) {
     return {
       badge: 'Çok iyi iş',
@@ -38,7 +45,9 @@ function encouragement(correct: number, total: number): {
 
 export default function Results() {
   const { profile, lastSession } = useProgress();
-  const { landscape } = useLayout();
+  const { landscape, width } = useLayout();
+  const narrow = width < 420;
+  const tiny = width < 380;
   if (!lastSession) return <Redirect href="/" />;
 
   const { answers, mode, timedOut } = lastSession;
@@ -48,51 +57,83 @@ export default function Results() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={[styles.page, landscape && styles.row]}>
-        <View style={styles.col}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.page,
+          narrow && styles.pageNarrow,
+          landscape && styles.row,
+        ]}
+      >
+        <View style={[styles.col, landscape && styles.colLandscape]}>
           <View style={styles.hero}>
             <Image
               source={require('@/assets/images/maskot.jpg')}
               contentFit="contain"
+              accessible
               accessibilityLabel="Bilsem maskotu"
-              style={styles.mascot}
+              style={[styles.mascot, tiny && styles.mascotSmall]}
             />
             <View style={styles.bubble}>
               <View style={styles.bubbleHead}>
-                <Text style={styles.title}>{mode === 'exam' ? 'Deneme bitti' : 'Çalışma bitti'}</Text>
+                <Text style={styles.title}>{mode === 'exam' ? 'Deneme bitti!' : 'Çalışma bitti!'}</Text>
                 <Badge label={mood.badge} tone={mood.tone} />
               </View>
               <Text style={styles.bubbleText}>{mood.text}</Text>
-              {timedOut ? <Text style={styles.timedOut}>Süre dolduğu için deneme tamamlandı.</Text> : null}
+              {timedOut ? (
+                <View style={styles.timedOutBox}>
+                  <Text style={styles.timedOut}>Süre dolduğu için deneme tamamlandı.</Text>
+                </View>
+              ) : null}
             </View>
           </View>
 
           <Card style={styles.scoreCard}>
-            <View style={styles.scoreWrap}>
-              <Text style={styles.score}>
-                {correct} / {answers.length}
-              </Text>
-              <Text style={styles.scoreLabel}>doğru cevap</Text>
-            </View>
+            {answers.length === 0 ? (
+              <View style={styles.emptyScore}>
+                <Text style={styles.emptyTitle}>Bu oturumda henüz soru çözülmedi.</Text>
+                <Text style={styles.emptySub}>
+                  Hazır olduğunda yeni bir çalışma veya deneme başlatabilirsin.
+                </Text>
+              </View>
+            ) : (
+              <>
+                <View
+                  style={styles.scoreWrap}
+                  accessible
+                  accessibilityLabel={`${answers.length} soruda ${correct} doğru cevap`}
+                >
+                  <Text style={styles.score}>
+                    {correct} / {answers.length}
+                  </Text>
+                  <Text style={styles.scoreLabel}>doğru cevap</Text>
+                </View>
 
-            <View style={styles.breakdown}>
-              {SKILLS.map((s) => {
-                const mine = answers.filter((a) => a.skill === s);
-                if (!mine.length) return null;
-                return (
-                  <View key={s} style={styles.line}>
-                    <Text style={styles.label}>{SKILL_LABELS[s]}</Text>
-                    <Text style={styles.lineStat}>
-                      {mine.filter((a) => a.correct).length} / {mine.length}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
+                <View style={styles.breakdown}>
+                  {SKILLS.map((s) => {
+                    const mine = answers.filter((a) => a.skill === s);
+                    if (!mine.length) return null;
+                    const mineCorrect = mine.filter((a) => a.correct).length;
+                    return (
+                      <View
+                        key={s}
+                        style={styles.line}
+                        accessible
+                        accessibilityLabel={`${SKILL_LABELS[s]}: ${mine.length} soruda ${mineCorrect} doğru`}
+                      >
+                        <Text style={styles.label}>{SKILL_LABELS[s]}</Text>
+                        <Text style={styles.lineStat}>
+                          {mineCorrect} / {mine.length}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              </>
+            )}
           </Card>
         </View>
 
-        <Card style={styles.col}>
+        <Card style={[styles.col, landscape && styles.colLandscape]}>
           <ScreenTitle title="Beceri haritan" subtitle="Gelişimini buradan takip edebilirsin." />
           <SkillBars profile={profile} highlight={weak} />
           <View style={styles.actions}>
@@ -102,7 +143,11 @@ export default function Results() {
                 onPress={() => router.replace({ pathname: '/study', params: { focus: weak } })}
               />
             ) : null}
-            <Button title="Ana sayfa" variant="secondary" onPress={() => router.replace('/')} />
+            <Button
+              title="Ana sayfa"
+              variant={weak ? 'secondary' : 'primary'}
+              onPress={() => router.replace('/')}
+            />
           </View>
         </Card>
       </ScrollView>
@@ -114,12 +159,17 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   page: {
     padding: S.lg,
+    paddingBottom: S.xl,
     gap: S.lg,
     flexGrow: 1,
     justifyContent: 'center',
-    maxWidth: 1080,
+    maxWidth: 1040,
     width: '100%',
     alignSelf: 'center',
+  },
+  pageNarrow: {
+    padding: S.md,
+    paddingBottom: S.xl,
   },
   row: {
     flexDirection: 'row',
@@ -132,6 +182,10 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: '100%',
   },
+  colLandscape: {
+    flexBasis: 0,
+    minWidth: 0,
+  },
   hero: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -140,9 +194,15 @@ const styles = StyleSheet.create({
   mascot: {
     width: 104,
     height: 104,
+    flexShrink: 0,
+  },
+  mascotSmall: {
+    width: 88,
+    height: 88,
   },
   bubble: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: C.card,
     borderRadius: R.xl,
     borderWidth: 2,
@@ -159,19 +219,43 @@ const styles = StyleSheet.create({
     gap: S.xs,
   },
   title: {
-    ...T.heading,
+    ...T.title,
+    flexShrink: 1,
   },
   bubbleText: {
     ...T.body,
     color: C.muted,
   },
+  timedOutBox: {
+    backgroundColor: C.warmSoft,
+    borderWidth: 1.5,
+    borderColor: C.warm,
+    borderRadius: R.md,
+    paddingHorizontal: S.sm,
+    paddingVertical: S.xs,
+    marginTop: 2,
+  },
   timedOut: {
     ...T.caption,
-    color: C.warm,
+    color: C.text,
     fontWeight: '600',
   },
   scoreCard: {
     gap: S.md,
+  },
+  emptyScore: {
+    alignItems: 'center',
+    paddingVertical: S.md,
+    gap: S.xs,
+  },
+  emptyTitle: {
+    ...T.heading,
+    textAlign: 'center',
+  },
+  emptySub: {
+    ...T.body,
+    color: C.muted,
+    textAlign: 'center',
   },
   scoreWrap: {
     alignItems: 'center',
@@ -199,14 +283,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 4,
+    gap: S.sm,
   },
   label: {
     ...T.label,
+    flex: 1,
+    minWidth: 0,
   },
   lineStat: {
     ...T.label,
     color: C.muted,
     fontVariant: ['tabular-nums'],
+    flexShrink: 0,
   },
   actions: {
     gap: S.sm,
