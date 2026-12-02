@@ -25,6 +25,23 @@ export async function addChild(name: string, grade: number): Promise<Child> {
   return data;
 }
 
+/** Çocuk profilini kalıcı siler; beceri özeti ve cevap günlüğü de DB'de zincirleme silinir (on delete cascade). */
+export async function deleteChild(childId: string): Promise<void> {
+  const { error } = await supabase.from('children').delete().eq('id', childId);
+  if (error) throw error;
+}
+
+/** Velinin hesabını ve tüm çocuk verisini kalıcı siler (delete_my_account(): yalnızca oturumdaki veli). */
+export async function deleteMyAccount(): Promise<void> {
+  const { error } = await supabase.rpc('delete_my_account');
+  if (error) throw error;
+}
+
+/** Hesap silindikten sonra: sunucuda kullanıcı yok, yalnızca cihazdaki oturumu kapat. */
+export async function endLocalSession(): Promise<void> {
+  await supabase.auth.signOut({ scope: 'local' });
+}
+
 export async function fetchProfile(childId: string): Promise<Profile> {
   const { data, error } = await supabase
     .from('skill_stats')

@@ -14,6 +14,15 @@ export async function loadProfile(childId: string): Promise<Profile> {
   }
 }
 
+/** Silinen çocuğun cihazdaki önbelleği de kalmasın. */
+export async function clearProfile(childId: string): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(key(childId));
+  } catch {
+    // Silinemezse zararsız: çocuk kimliği bir daha kullanılmaz.
+  }
+}
+
 export async function saveProfile(childId: string, profile: Profile): Promise<void> {
   try {
     await AsyncStorage.setItem(key(childId), JSON.stringify(profile));

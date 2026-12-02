@@ -4,12 +4,16 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DailyBars } from '@/components/DailyBars';
+import { confirmDestructive, notify } from '@/components/dialogs';
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
 import { Badge, Button, Card, LoadingState, ScreenTitle } from '@/components/ui';
 import { isSkillVisible } from '@/core/bank';
 import { buildReport, type Report, type Trend } from '@/core/report';
+import { afterChildDeleted } from '@/core/deletion';
+import { clearProfile } from '@/core/storage';
 import { SKILL_LABELS } from '@/core/types';
-import { fetchReport, listChildren, type Child } from '@/data/remote';
+import { forgetOutbox } from '@/data/outbox';
+import { deleteChild, deleteMyAccount, endLocalSession, fetchReport, listChildren, type Child } from '@/data/remote';
 import { useBank } from '@/state/bank';
 import { useSession } from '@/state/session';
 
@@ -27,7 +31,8 @@ const TREND_COLOR: Record<Exclude<Trend, null>, string> = {
 
 /** Veli paneli: sayılar sunucuda cevap günlüğünden hesaplanır (tüm cihazlar dahil). */
 export default function Parent() {
-  const { child: active, selectChild } = useSession();
+  const { child: active, selectChild, session } = useSession();
+  const [deleting, setDeleting] = useState(false);
   const { landscape, width } = useLayout();
   const narrow = width < 420;
   const bank = useBank();
@@ -69,6 +74,52 @@ export default function Parent() {
     selectChild(child);
     router.replace({ pathname: '/study', params: { focus: data.focus } });
   };
+
+  const removeChild = (c: Child) =>
+    confirmDestructive(
+      `${c.name} profili silinsin mi?`,
+      `${c.name} adına kaydedilen tüm çalışma verisi kalıcı olarak silinir. Bu işlem geri alınamaz.`,
+      'Profili sil',
+      async () => {
+        setDeleting(true);
+        try {
+          await deleteChild(c.id);
+          await clearProfile(c.id);
+          const next = afterChildDeleted(children ?? [], c.id, active?.id ?? null);
+          if (next.clearActive) selectChild(null);
+          if (next.noneLeft) return router.replace('/children');
+          setChildren(next.remaining);
+          setChildId(next.showId);
+        } catch {
+          setError('Profil silinemedi. İnternet bağlantınızı kontrol edin.');
+        } finally {
+          setDeleting(false);
+        }
+      },
+    );
+
+  const removeAccount = () =>
+    confirmDestructive(
+      'Hesabınız silinsin mi?',
+      'Veli hesabınız, tüm çocuk profilleri ve çalışma verileri kalıcı olarak silinir. Bu işlem geri alınamaz.',
+      'Hesabı sil',
+      async () => {
+        const userId = session?.user.id;
+        setDeleting(true);
+        try {
+          await deleteMyAccount();
+        } catch {
+          setDeleting(false);
+          return setError('Hesap silinemedi. İnternet bağlantınızı kontrol edin.');
+        }
+        // Sunucuda her şey silindi; cihazda kalan önbellek ve bekleyen kuyruk da gitsin.
+        await Promise.all((children ?? []).map((c) => clearProfile(c.id)));
+        if (userId) await forgetOutbox(userId);
+        selectChild(null);
+        await endLocalSession(); // oturum kapanınca kök düzen giriş ekranına götürür
+        notify('Hesabınız silindi', 'Tüm verileriniz kalıcı olarak silindi.');
+      },
+    );
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -263,6 +314,24 @@ export default function Parent() {
               </Text>
             </Card>
           </>
+        ) : null}
+
+        {children ? (
+          <Card>
+            <Text style={styles.cardTitle}>Hesap ve veriler</Text>
+            <Text style={styles.body}>
+              Silinen veriler geri getirilemez. Hesabı silmek tüm çocuk profillerini de siler.
+            </Text>
+            {child ? (
+              <Button
+                title={`${child.name} profilini sil`}
+                variant="secondary"
+                disabled={deleting}
+                onPress={() => removeChild(child)}
+              />
+            ) : null}
+            <Button title="Hesabımı sil" variant="ghost" disabled={deleting} onPress={removeAccount} />
+          </Card>
         ) : null}
       </ScrollView>
     </SafeAreaView>

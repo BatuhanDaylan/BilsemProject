@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,6 +9,21 @@ import { Badge, Button, Card, LoadingState, ScreenTitle } from '@/components/ui'
 import { addChild, listChildren, type Child } from '@/data/remote';
 import { useSession } from '@/state/session';
 
+/** Çocuk listesini sunucudan çek; ekran kapandıysa (isCancelled) sonucu yazma. */
+function loadChildren(
+  setList: (rows: Child[]) => void,
+  setLoadError: (message: string) => void,
+  isCancelled: () => boolean = () => false,
+) {
+  listChildren()
+    .then((rows) => {
+      if (!isCancelled()) setList(rows);
+    })
+    .catch(() => {
+      if (!isCancelled()) setLoadError('Çocuk profilleri yüklenemedi. İnternet bağlantınızı kontrol edin.');
+    });
+}
+
 /** "Kim çalışıyor?" — velinin çocukları; yeni çocuk ekleme (yalnızca takma ad + sınıf). */
 export default function Children() {
   const { child: active, selectChild, signOut, session } = useSession();
@@ -16,25 +31,22 @@ export default function Children() {
   const narrow = width < 420;
   const [list, setList] = useState<Child[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [reload, setReload] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [grade, setGrade] = useState(1);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    listChildren()
-      .then((rows) => {
-        if (!cancelled) setList(rows);
-      })
-      .catch(() => {
-        if (!cancelled) setLoadError('Çocuk profilleri yüklenemedi. İnternet bağlantınızı kontrol edin.');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [reload]);
+  // Ekran her öne geldiğinde yeniden çek: veli panelinde silinen profil geri dönülünce listede kalmasın
+  // (kalırsa çocuk onu seçip çalışır, cevaplar sunucuda reddedilip kaybolur).
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      loadChildren(setList, setLoadError, () => cancelled);
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
 
   const choose = (c: Child) => {
     selectChild(c);
@@ -87,7 +99,7 @@ export default function Children() {
                 variant="secondary"
                 onPress={() => {
                   setLoadError(null);
-                  setReload((n) => n + 1);
+                  loadChildren(setList, setLoadError);
                 }}
               />
             </Card>

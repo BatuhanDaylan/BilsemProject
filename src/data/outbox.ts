@@ -23,6 +23,12 @@ const asUser =
     return fn(...args);
   };
 
+/** Hesap silinince bekleyen kuyruk da silinsin (artık gönderilecek veli yok). */
+export async function forgetOutbox(userId: string): Promise<void> {
+  boxes.delete(userId);
+  await AsyncStorage.removeItem(`bilsem.outbox.v1.${userId}`).catch(() => {});
+}
+
 export function outboxFor(userId: string) {
   let box = boxes.get(userId);
   if (!box) {
