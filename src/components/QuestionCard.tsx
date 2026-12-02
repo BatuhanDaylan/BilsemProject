@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { MEMORIZE_PROMPT, questionSpeechText } from '@/core/speech';
 import type { Choice, ColorKey, Question, Rotation, ShapeKind } from '@/core/types';
 
 import { FigureView } from './FigureView';
+import { SpeakButton } from './SpeakButton';
 import { GridView, Rows, StimulusView } from './StimulusView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 import { Button } from './ui';
@@ -74,13 +76,16 @@ function ChoiceContent({ choice, size, numScale }: { choice: Choice; size: numbe
 export function QuestionCard({
   question,
   feedback,
+  autoSpeak = false,
   onDone,
 }: {
   question: Question;
   feedback: boolean;
+  autoSpeak?: boolean;
   onDone: (correct: boolean) => void;
 }) {
   const { width, landscape, unit } = useLayout();
+  const speechText = questionSpeechText(question);
   const s = question.stimulus;
   const memorizeMs = s.type === 'memory' ? s.memorizeMs : 0;
   const [memorizing, setMemorizing] = useState(memorizeMs > 0);
@@ -116,7 +121,10 @@ export function QuestionCard({
     const hurry = remainingMs <= 1200;
     return (
       <ScrollView contentContainerStyle={styles.memorizeBody}>
-        <Text style={styles.prompt}>Kutuları aklında tut!</Text>
+        <View style={styles.promptRow}>
+          <Text style={styles.prompt}>{MEMORIZE_PROMPT}</Text>
+          <SpeakButton text={MEMORIZE_PROMPT} speechKey={`${question.id}:memorize`} autoSpeak={autoSpeak} />
+        </View>
         <StimulusView stimulus={s} />
         <View style={styles.memoryTimerWrap}>
           <View
@@ -152,8 +160,11 @@ export function QuestionCard({
       contentContainerStyle={[styles.body, twoCol && { flexDirection: 'row', alignItems: 'center' }]}
     >
       <View style={[styles.center, twoCol && { flex: 1.2 }]}>
-        <Text style={styles.prompt}>{question.prompt}</Text>
-        {hasStimulus && <StimulusView stimulus={s} />}
+        <View style={styles.promptRow}>
+          <Text style={styles.prompt}>{question.prompt}</Text>
+          <SpeakButton text={speechText} speechKey={`${question.id}:ask`} autoSpeak={autoSpeak} />
+        </View>
+        {hasStimulus ? <StimulusView stimulus={s} /> : null}
       </View>
 
       <View style={[styles.center, twoCol && { flex: 1 }]}>
@@ -236,7 +247,15 @@ const styles = StyleSheet.create({
   body: { flexGrow: 1, gap: S.lg, paddingBottom: S.lg },
   memorizeBody: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: S.lg, paddingVertical: S.md },
   center: { alignItems: 'center', justifyContent: 'center', gap: 20 },
-  prompt: { ...T.heading, fontSize: 22, lineHeight: 30, textAlign: 'center', paddingHorizontal: S.sm },
+  promptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: S.sm,
+    maxWidth: '100%',
+    paddingHorizontal: S.sm,
+  },
+  prompt: { ...T.heading, fontSize: 22, lineHeight: 30, textAlign: 'center', flexShrink: 1 },
   memoryTimerWrap: { alignItems: 'center', gap: S.xs },
   hintPill: {
     backgroundColor: C.accentSoft,
