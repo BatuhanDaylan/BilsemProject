@@ -13,7 +13,7 @@ import type { Profile } from '@/core/adaptive';
 import { afterChildDeleted } from '@/core/deletion';
 import { isParentVerified } from '@/core/parentGate';
 import { buildReport, type RawReport, type Trend } from '@/core/report';
-import { clearProfile } from '@/core/storage';
+import { clearAllProfiles, clearProfile } from '@/core/storage';
 import { SKILL_LABELS } from '@/core/types';
 import { forgetOutbox, purgeChildFromOutbox } from '@/data/outbox';
 import { deleteChild, deleteMyAccount, endLocalSession, fetchProfile, fetchReport, listChildren, type Child } from '@/data/remote';
@@ -162,7 +162,7 @@ export default function Parent() {
         // Sunucuda her şey silindi; cihazda kalan önbellek ve bekleyen kuyruk da gitsin.
         // Önce seçimi bırak ki ilerleme senkronu silinen profili önbelleğe geri yazmasın.
         selectChild(null);
-        await Promise.all((children ?? []).map((c) => clearProfile(c.id)));
+        await clearAllProfiles();
         if (userId) await forgetOutbox(userId);
         await endLocalSession(); // oturum kapanınca kök düzen giriş ekranına götürür
         notify('Hesabınız silindi', 'Tüm verileriniz kalıcı olarak silindi.');

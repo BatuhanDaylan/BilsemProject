@@ -10,6 +10,7 @@ import { supabase } from './supabase';
  * A'nın kuyruğu A tekrar giriş yapınca gönderilir. Mantık: outboxCore.ts
  */
 const boxes = new Map<string, ReturnType<typeof createOutbox>>();
+const forgotten = new Set<string>(); // silinen hesaplar: yeniden açılan kutu bile diske yazmasın
 
 /**
  * Gönderim sürerken veli çıkış yaparsa kalan istekler anon oturumla gider, 42501 alır ve "kalıcı" sayılıp
@@ -25,6 +26,7 @@ const asUser =
 
 /** Hesap silinince bekleyen kuyruk da silinsin (artık gönderilecek veli yok). */
 export async function forgetOutbox(userId: string): Promise<void> {
+  forgotten.add(userId);
   const box = boxes.get(userId);
   boxes.delete(userId);
   await box?.clear(); // süren gönderim bitsin ve kuyruğu geri yazmasın; sonra diskten sil
@@ -41,7 +43,7 @@ export function outboxFor(userId: string) {
   if (!box) {
     const key = `bilsem.outbox.v1.${userId}`;
     box = createOutbox(
-      { get: () => AsyncStorage.getItem(key), set: (v) => AsyncStorage.setItem(key, v) },
+      { get: () => AsyncStorage.getItem(key), set: (v) => (forgotten.has(userId) ? Promise.resolve() : AsyncStorage.setItem(key, v)) },
       { answers: asUser(userId, pushAnswers), profile: asUser(userId, pushProfile) },
       (kind, item, error) => console.warn(`[outbox] kalıcı hata, ${kind} atıldı`, error, item),
     );

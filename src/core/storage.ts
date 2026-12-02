@@ -23,6 +23,16 @@ export async function clearProfile(childId: string): Promise<void> {
   }
 }
 
+/** Hesap silinince bu cihazdaki bütün profil önbellekleri (o an listede olmayan çocuklar dahil). Önbellek: sunucudan yeniden gelir. */
+export async function clearAllProfiles(): Promise<void> {
+  try {
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(key('')));
+    await AsyncStorage.multiRemove(keys);
+  } catch {
+    // Silinemezse zararsız.
+  }
+}
+
 export async function saveProfile(childId: string, profile: Profile): Promise<void> {
   try {
     await AsyncStorage.setItem(key(childId), JSON.stringify(profile));
