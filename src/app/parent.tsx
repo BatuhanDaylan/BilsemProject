@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DailyBars } from '@/components/DailyBars';
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
-import { Badge, Button, Card, LoadingState, ScreenTitle } from '@/components/ui';
+import { Badge, Button, Card, LoadingState, ScreenTitle, SkillBars } from '@/components/ui';
 import { isSkillVisible } from '@/core/bank';
 import type { Profile } from '@/core/adaptive';
 import { buildReport, type RawReport, type Trend } from '@/core/report';
@@ -62,11 +62,20 @@ export default function Parent() {
 
   const child = children?.find((c) => c.id === childId) ?? null;
   // eski çocuğun raporu bir an görünmesin
-  const data = report?.id === childId ? buildReport(report.raw, report.profile, bank.length) : null;
-  const visibleSkills = data
-    ? data.skills.filter((s) => isSkillVisible(s.skill, bank.length, s.attempts))
-    : [];
-  const hasAnyProgress = !!data && (data.week.attempts > 0 || visibleSkills.some((s) => s.attempts > 0));
+  const activeReport = report?.id === childId ? report : null;
+  const data = activeReport ? buildReport(activeReport.raw, activeReport.profile, bank.length) : null;
+  const visibleSkills =
+    data && activeReport
+      ? data.skills.filter((s) =>
+          isSkillVisible(s.skill, bank.length, Math.max(s.attempts, activeReport.profile[s.skill].attempts)),
+        )
+      : [];
+  const hasAnyProgress =
+    !!data &&
+    !!activeReport &&
+    (data.week.attempts > 0 ||
+      visibleSkills.some((s) => s.attempts > 0 || activeReport.profile[s.skill].attempts > 0));
+  const trendBySkill = data ? Object.fromEntries(data.skills.map((s) => [s.skill, s.trend])) : null;
 
   const studyFocus = () => {
     if (!child || !data?.focus) return;
@@ -146,7 +155,7 @@ export default function Parent() {
           <LoadingState message="İlerleme raporu yükleniyor..." />
         ) : null}
 
-        {data && child ? (
+        {data && activeReport && child ? (
           <>
             <View style={styles.tiles}>
               <Tile value={String(data.week.attempts)} label="Soru (son 7 gün)" />
@@ -187,7 +196,7 @@ export default function Parent() {
                   </View>
                 ) : (
                   <Text style={styles.body}>
-                    Öneri oluşturabilmemiz için en az iki beceride 3&apos;er cevap gerekiyor. {child.name} çalıştıkça
+                    Öneri oluşturabilmemiz için çalışılabilir en az iki beceride 3&apos;er cevap gerekiyor. {child.name} çalıştıkça
                     odaklanılacak alanı burada göstereceğiz.
                   </Text>
                 )}
@@ -197,14 +206,14 @@ export default function Parent() {
             <Card>
               <View style={styles.cardHead}>
                 <Text style={styles.cardTitle}>Beceriler (tüm zamanlar)</Text>
-                <Text style={styles.muted}>Doğru oranı ve son 7 günlük gidiş yönü</Text>
+                <Text style={styles.muted}>Beceri düzeyi ve son 7 günlük gidiş yönü</Text>
               </View>
 
               {!hasAnyProgress ? (
                 <View style={styles.emptySkills}>
                   <Text style={styles.body}>
-                    {child.name} henüz soru çözmedi. İlk çalışma veya deneme tamamlandığında beceri bazlı doğru
-                    oranları ve gidiş yönü burada görünecek.
+                    {child.name} henüz soru çözmedi. İlk çalışma veya deneme tamamlandığında beceri düzeyleri ve gidiş yönü
+                    burada görünecek.
                   </Text>
                   <View style={styles.emptySkillTags}>
                     {visibleSkills.map((s) => (
@@ -213,57 +222,23 @@ export default function Parent() {
                   </View>
                 </View>
               ) : (
-                <View style={styles.skillList}>
-                  {visibleSkills.map((s) => {
-                    const isFocus = s.skill === data.focus;
-                    const fillPct = s.accuracy ? Math.max(s.accuracy, 6) : 0;
-                    const valueText =
-                      s.accuracy === null
-                        ? 'henüz çözülmedi'
-                        : `yüzde ${s.accuracy}, ${s.attempts} soru`;
-                    return (
-                      <View key={s.skill} style={styles.skillRow}>
-                        <View style={styles.skillHead}>
-                          <View style={styles.skillNameWrap}>
-                            <Text style={[styles.label, isFocus && styles.labelFocus]}>{s.label}</Text>
-                            {isFocus ? <Badge label="odak alanı" tone="danger" /> : null}
-                          </View>
-                          <View style={styles.statWrap}>
-                            <Text style={styles.stat}>
-                              {s.accuracy === null ? 'Henüz çözülmedi' : `%${s.accuracy} · ${s.attempts} soru`}
-                            </Text>
-                            {s.trend ? (
-                              <Text style={[styles.trend, { color: TREND_COLOR[s.trend] }]}>
-                                {TREND_TEXT[s.trend]}
-                              </Text>
-                            ) : null}
-                          </View>
-                        </View>
-                        <View
-                          accessible
-                          accessibilityRole="progressbar"
-                          accessibilityLabel={`${s.label}${isFocus ? ', odak alanı' : ''}`}
-                          accessibilityValue={{
-                            min: 0,
-                            max: 100,
-                            now: s.accuracy ?? 0,
-                            text: valueText,
-                          }}
-                          style={[styles.track, isFocus && styles.trackFocus]}
-                        >
-                          {fillPct > 0 ? (
-                            <View style={[styles.fill, { width: `${fillPct}%` }, isFocus && styles.fillFocus]} />
-                          ) : null}
-                        </View>
-                      </View>
-                    );
-                  })}
-                </View>
+                <SkillBars
+                  profile={activeReport.profile}
+                  highlight={data.focus}
+                  highlightLabel="odak alanı"
+                  renderStatExtra={(skill) => {
+                    const trend = trendBySkill?.[skill];
+                    return trend ? (
+                      <Text style={[styles.trend, { color: TREND_COLOR[trend] }]}>{TREND_TEXT[trend]}</Text>
+                    ) : null;
+                  }}
+                />
               )}
 
               <Text style={styles.note}>
-                Veriler {child.name} adına tüm cihazlarda verilen cevaplardan hesaplanır. Gidiş yönü son 7 günü önceki
-                dönemle karşılaştırır. Yalnızca takma ad ve çalışma istatistikleri saklanır.
+                Veriler {child.name} adına tüm cihazlarda verilen cevaplardan hesaplanır. Çubuklar zorluk ağırlıklı
+                beceri düzeyini gösterir; gidiş yönü son 7 günü önceki dönemle karşılaştırır. Yalnızca takma ad ve
+                çalışma istatistikleri saklanır.
               </Text>
             </Card>
           </>
@@ -423,68 +398,9 @@ const styles = StyleSheet.create({
   bold: {
     fontWeight: '700',
   },
-  skillList: {
-    gap: S.md,
-  },
-  skillRow: {
-    gap: S.xs,
-  },
-  skillHead: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: S.xs,
-  },
-  skillNameWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: S.xs,
-    flexShrink: 1,
-    minWidth: 0,
-  },
-  label: {
-    ...T.label,
-    flexShrink: 1,
-  },
-  labelFocus: {
-    color: C.danger,
-  },
-  statWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: S.sm,
-  },
-  stat: {
-    ...T.caption,
-    fontVariant: ['tabular-nums'],
-    flexShrink: 0,
-  },
   trend: {
     ...T.caption,
     fontWeight: '700',
-  },
-  track: {
-    height: 14,
-    borderRadius: R.pill,
-    backgroundColor: C.surface,
-    borderWidth: 1.5,
-    borderColor: C.border,
-    overflow: 'hidden',
-  },
-  trackFocus: {
-    backgroundColor: C.dangerBg,
-    borderColor: C.danger,
-  },
-  fill: {
-    height: '100%',
-    borderRadius: R.pill,
-    backgroundColor: C.success,
-  },
-  fillFocus: {
-    backgroundColor: C.danger,
   },
   muted: {
     ...T.caption,

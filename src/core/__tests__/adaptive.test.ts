@@ -130,4 +130,10 @@ describe('weakestSkill: yeterli veri olmadan "en zayıf" denmez', () => {
     expect(weakestSkill(p, ['verbal'])).not.toBe('verbal');
     expect(weakestSkill(p, ['verbal'])).not.toBeNull();
   });
+  test('exclude sonrası tek aday kalınca null', () => {
+    let p = answer(newProfile(), 'number', 4, true);
+    p = answer(p, 'verbal', 4, false);
+    expect(weakestSkill(p)).toBe('verbal');
+    expect(weakestSkill(p, ['verbal'])).toBeNull();
+  });
 });
