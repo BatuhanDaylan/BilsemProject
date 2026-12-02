@@ -1,6 +1,6 @@
 # Bilsem — Yol Haritası
 
-Güncelleme: 2026-12-01. Ekip: 2 kişi, tam zamanlı.
+Güncelleme: 2026-12-02. Ekip: 2 kişi, tam zamanlı.
 
 ## Pazar özeti (2026-12-01 araştırması)
 - **Sınav:** 1-3. sınıf; genel zihinsel + resim + müzik. Aday gösterme (Kasım) → tablet ön değerlendirme
@@ -22,7 +22,7 @@ Güncelleme: 2026-12-01. Ekip: 2 kişi, tam zamanlı.
 ## Faz 0 — Prototip (bu gece, yarın sabah demo) — ✅ ilk sürüm 2026-12-01
 Durum: 4 soru türü × 5 zorluk, uyarlanan çalışma, 20 soruluk süreli deneme, sonuç + beceri haritası,
 cihazda kayıt. 30 birim testi geçiyor; web'de tablet (1280×800) ve telefon (390×844) düzeninde elle
-doğrulandı. **Android/iOS cihazda henüz denenmedi.**
+doğrulandı. **Android/iOS cihazda henüz denenmedi.** (ilk sürüm; güncel durum Faz 1'de)
 Hedef: tablette açılan, uyarlanan çalışmayı gösteren uçtan uca akış. **Backend yok, giriş yok, veri cihazda.**
 
 | Kişi A — çekirdek (saf TS + test) | Kişi B — arayüz |
@@ -36,8 +36,11 @@ Hedef: tablette açılan, uyarlanan çalışmayı gösteren uçtan uca akış. *
 "Çalış" modu o beceriden daha çok soru getirir. Saat ~03:00'te kapsam kesimi: bellek sorusu yetişmezse çıkar.
 
 ## Faz 1 — MVP (Aralık, ~2 hafta) → sezon içinde mağazada olmak
-Durum (2026-12-01): ✅ Supabase (veli/çocuk/RLS/çevrimdışı kuyruk) · ✅ 7 beceri (ayna, döndürme, sözel eklendi) ·
-✅ AI soru üretimi + onay script'leri (Antigravity CLI kurulumu bekleniyor) · ✅ veli paneli (2026-12-02) · ⏳ kapalı test
+Durum (2026-12-02): ✅ Supabase (veli/çocuk/RLS/çevrimdışı kuyruk) · ✅ 7 beceri (ayna, döndürme, sözel eklendi) ·
+✅ AI soru üretimi (Antigravity CLI / `agy` ile çalışıyor; 10 sözel soru onay bekliyor) + onay script'leri ·
+✅ veli paneli · ✅ deneme: 30 soru (6 prosedürel beceri × 5 zorluk; bankada en az 5 onaylı sözel soru varsa 35) ·
+✅ 88 birim testi (master) · ⏳ kapalı test
+Açık işler: hesap/çocuk silme, şifremi unuttum, veli kapısı, mağaza ayarları (`app.json`), e-posta onayı.
 - Supabase: veli hesabı + çocuk profilleri (KVKK: veri veliye ait, çocukta e-posta yok), ilerleme senkronu.
 - Soru türlerini ~10'a çıkar: prosedürel (örüntü/matris/sayı/simetri/döndürme) + AI üretimi (Gemini) +
   elle onay kuyruğu (sözel/mantık/dikkat). Onaylanmayan soru yayına çıkmaz.

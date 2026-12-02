@@ -103,3 +103,16 @@ test('sayı sorularında seçenekler pozitif', () => {
       q.options.forEach((o) => o.type === 'number' && expect(o.value).toBeGreaterThan(0));
     }
 });
+
+test('görsel bellek: ezber süresi tam saniye (geri sayım yanıltmasın)', () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      const q = generateQuestion(mulberry32(seed), 'memory', d);
+      expect(q.stimulus.type).toBe('memory');
+      if (q.stimulus.type === 'memory') {
+        expect(q.stimulus.memorizeMs).toBeGreaterThan(0);
+        expect(q.stimulus.memorizeMs % 1000).toBe(0);
+      }
+    }
+  }
+});
