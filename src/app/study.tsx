@@ -7,7 +7,7 @@ import { QuestionCard } from '@/components/QuestionCard';
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
 import { Badge, Button, Difficulty, LoadingState } from '@/components/ui';
 import type { Profile } from '@/core/adaptive';
-import { nextQuestion } from '@/core/next';
+import { nextQuestion, parseLevel } from '@/core/next';
 import { mulberry32 } from '@/core/random';
 import { shouldAutoSpeak } from '@/core/speech';
 import { currentStreak } from '@/core/streak';
@@ -40,8 +40,9 @@ export default function Study() {
 
 /** Uyarlanan çalışma: her cevaptan sonra yetenek güncellenir, sıradaki soru ona göre seçilir. */
 function StudySession() {
-  const { focus: focusParam } = useLocalSearchParams<{ focus?: string }>();
+  const { focus: focusParam, level: levelParam } = useLocalSearchParams<{ focus?: string; level?: string }>();
   const focus = SKILLS.find((s) => s === focusParam) as Skill | undefined;
+  const level = parseLevel(levelParam);
   const { child } = useSession();
   const autoSpeak = shouldAutoSpeak(child?.grade);
   const { profile, record, setLastSession } = useProgress();
@@ -49,7 +50,7 @@ function StudySession() {
 
   const bank = useBank();
   const [recent] = useState<string[]>(() => []); // yakın zamanda gösterilen banka soruları
-  const next = (p: Profile) => nextQuestion(rng, p, bank, recent, focus);
+  const next = (p: Profile) => nextQuestion(rng, p, bank, recent, focus, level);
   const [question, setQuestion] = useState(() => next(profile));
   const [answers, setAnswers] = useState<Answer[]>([]);
 
@@ -79,6 +80,7 @@ function StudySession() {
             <View style={[styles.skillRow, styles.skillRowCompact]}>
               <Text style={styles.skill}>{SKILL_LABELS[question.skill]}</Text>
               {focus ? <Badge label="Odak" tone="accent" /> : null}
+              {level ? <Badge label="Sabit seviye" tone="accent" /> : null}
             </View>
             <View style={styles.finishWrap}>
               <Button title="Bitir" variant="ghost" onPress={finish} />
@@ -98,6 +100,7 @@ function StudySession() {
             <View style={styles.skillRow}>
               <Text style={styles.skill}>{SKILL_LABELS[question.skill]}</Text>
               {focus ? <Badge label="Odak" tone="accent" /> : null}
+              {level ? <Badge label="Sabit seviye" tone="accent" /> : null}
             </View>
             <Difficulty level={question.difficulty} />
           </View>
