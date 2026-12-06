@@ -1,11 +1,16 @@
 import { allTransformKeys, mirror, nearMiss, randomPolyomino, rotate, shapeKey } from './gridShapes';
 import { pick, randInt, sample, shuffle } from './random';
 import type {
+  AsymmetricPiece,
   Choice,
   CipherEntry,
   ColorKey,
+  CompoundShape,
+  Corner,
+  DotCluster,
   Figure,
   Grid,
+  PartStrip,
   ProceduralSkill,
   Question,
   Rng,
@@ -15,13 +20,20 @@ import type {
 } from './types';
 
 const PLAIN_SHAPES: ShapeKind[] = ['circle', 'square', 'triangle', 'star', 'diamond'];
+const POLYGONS: readonly ShapeKind[] = ['triangle', 'square', 'pentagon', 'hexagon'];
+const SWAP_SHAPES: readonly ShapeKind[] = ['circle', 'square', 'triangle', 'star', 'diamond', 'pentagon', 'hexagon'];
+const ASYMMETRIC_PIECES: readonly AsymmetricPiece[] = ['rightTri', 'step', 'flag', 'bevel'];
 const COLORS: ColorKey[] = ['red', 'blue', 'green', 'orange', 'purple'];
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 /** Yalnızca bu şekillerde döndürme gözle ayırt edilir (kare 90° dönünce aynı görünür). */
-export const ROTATABLE: ShapeKind[] = ['arrow', 'triangle'];
+export const ROTATABLE: ShapeKind[] = ['arrow', 'triangle', 'stepArrow'];
 
+const normRot = (f: Figure): Rotation => (ROTATABLE.includes(f.shape) ? f.rotation : 0);
 const sameFigure = (a: Figure, b: Figure) =>
-  a.shape === b.shape && a.color === b.color && a.rotation === b.rotation;
+  a.shape === b.shape &&
+  a.color === b.color &&
+  a.strokeColor === b.strokeColor &&
+  normRot(a) === normRot(b);
 const sameGrid = (a: Grid, b: Grid) => a.size === b.size && a.lit.join() === b.lit.join();
 
 /** Doğru şeklin tek bir özelliğini değiştirerek 3 farklı çeldirici üretir. */
@@ -87,6 +99,57 @@ function analogyDistractors(
 }
 
 // --- Görsel benzeşim (A → B :: C → ?) -------------------------------------
+type AnalogySpec = {
+  a: Figure;
+  b: Figure;
+  c: Figure;
+  correct: Figure;
+  preferred: Figure[];
+  shapes: ShapeKind[];
+  colors: ColorKey[];
+};
+
+function makeCompoundSidesColor(rng: Rng, d: number): AnalogySpec {
+  const [iA, iC] = sample(rng, [0, 1, 2] as const, 2);
+  const [c1, c2] = sample(rng, COLORS, 2);
+  const a: Figure = { shape: POLYGONS[iA], color: c1, rotation: 0 };
+  const b: Figure = { shape: POLYGONS[iA + 1], color: c2, rotation: 0 };
+  const c: Figure = { shape: POLYGONS[iC], color: c1, rotation: 0 };
+  const correct: Figure = { shape: POLYGONS[iC + 1], color: c2, rotation: 0 };
+  const none = c;
+  const onlySides: Figure = { shape: POLYGONS[iC + 1], color: c1, rotation: 0 };
+  const onlyColor: Figure = { shape: POLYGONS[iC], color: c2, rotation: 0 };
+  const wrongPoly = pick(
+    rng,
+    POLYGONS.filter((_, idx) => idx !== iC && idx !== iC + 1),
+  );
+  const wrongParam: Figure = { shape: wrongPoly, color: c2, rotation: 0 };
+  const preferred = d === 3 ? [none, onlySides, onlyColor] : [onlySides, onlyColor, rng() < 0.5 ? none : wrongParam];
+  return { a, b, c, correct, preferred, shapes: [...POLYGONS], colors: COLORS };
+}
+
+function makeCompoundRotColor(rng: Rng, d: number): AnalogySpec {
+  const [s1, s2] = sample(rng, ROTATABLE, 2);
+  const [c1, c2] = sample(rng, COLORS, 2);
+  const delta = d === 3 ? pick(rng, [90, 180] as const) : pick(rng, [90, 180, 270] as const);
+  const wrongDir = delta === 180 ? 90 : -delta;
+  const rA = pick(rng, ROTATIONS);
+  const rC = pick(
+    rng,
+    ROTATIONS.filter((r) => r !== rA),
+  );
+  const a: Figure = { shape: s1, color: c1, rotation: rA };
+  const b: Figure = { shape: s1, color: c2, rotation: turnRot(rA, delta) };
+  const c: Figure = { shape: s2, color: c1, rotation: rC };
+  const correct: Figure = { shape: s2, color: c2, rotation: turnRot(rC, delta) };
+  const none = c;
+  const onlyRot: Figure = { shape: s2, color: c1, rotation: correct.rotation };
+  const onlyColor: Figure = { shape: s2, color: c2, rotation: rC };
+  const wrongParam: Figure = { shape: s2, color: c2, rotation: turnRot(rC, wrongDir) };
+  const preferred = d === 3 ? [none, onlyRot, onlyColor] : [onlyRot, onlyColor, rng() < 0.5 ? none : wrongParam];
+  return { a, b, c, correct, preferred, shapes: ROTATABLE, colors: COLORS };
+}
+
 export function generateAnalogy(rng: Rng, d: number): Question {
   let a: Figure;
   let b: Figure;
@@ -96,7 +159,20 @@ export function generateAnalogy(rng: Rng, d: number): Question {
   let shapes: ShapeKind[] = PLAIN_SHAPES;
   let colors: ColorKey[] = COLORS;
 
-  if (d <= 1) {
+  if (d <= 2 && rng() < 0.5) {
+    const [s1, s2] = sample(rng, SWAP_SHAPES, 2);
+    const [c1, c2, c3, c4, c5] = shuffle(rng, COLORS);
+    a = { shape: s1, color: c1, strokeColor: c2, rotation: 0 };
+    b = { shape: s1, color: c2, strokeColor: c1, rotation: 0 };
+    c = { shape: s2, color: c3, strokeColor: c4, rotation: 0 };
+    correct = { shape: s2, color: c4, strokeColor: c3, rotation: 0 };
+    preferred = [
+      c,
+      { shape: s2, color: c2, strokeColor: c1, rotation: 0 },
+      ...shuffle<Figure>(rng, [b, { shape: s2, color: c4, strokeColor: c5, rotation: 0 }]),
+    ];
+    shapes = [...SWAP_SHAPES];
+  } else if (d <= 1) {
     const [s1, s2, s3] = sample(rng, PLAIN_SHAPES, 3);
     const [c1, c2, c3] = sample(rng, COLORS, 3);
     a = { shape: s1, color: c1, rotation: 0 };
@@ -127,71 +203,95 @@ export function generateAnalogy(rng: Rng, d: number): Question {
       ]),
     ];
   } else if (d === 3) {
-    shapes = ROTATABLE;
-    const [s1, s2] = shuffle(rng, ROTATABLE);
-    const [c1, c2] = sample(rng, COLORS, 2);
-    const delta = pick(rng, [90, 180] as const);
-    const rA = pick(rng, ROTATIONS);
-    const rC = pick(rng, ROTATIONS.filter((r) => r !== rA));
-    a = { shape: s1, color: c1, rotation: rA };
-    b = { shape: s1, color: c1, rotation: turnRot(rA, delta) };
-    c = { shape: s2, color: c2, rotation: rC };
-    correct = { shape: s2, color: c2, rotation: turnRot(rC, delta) };
-    const wrongDir = delta === 180 ? 90 : -delta;
-    const otherRot = delta === 180 ? 270 : 180;
-    preferred = [
-      { shape: s2, color: c2, rotation: turnRot(rC, wrongDir) },
-      ...shuffle(rng, [{ shape: s2, color: c2, rotation: turnRot(rC, otherRot) }, c, b]),
-    ];
-  } else if (d === 4) {
-    shapes = ROTATABLE;
-    const [s1, s2] = shuffle(rng, ROTATABLE);
-    const [c1, c2] = sample(rng, COLORS, 2);
-    const rA = pick(rng, ROTATIONS);
-    const rC = pick(rng, ROTATIONS.filter((r) => r !== rA));
-    a = { shape: s1, color: c1, rotation: rA };
-    b = { shape: s2, color: c2, rotation: rA };
-    c = { shape: s1, color: c1, rotation: rC };
-    correct = { shape: s2, color: c2, rotation: rC };
-    preferred = [
-      { shape: s1, color: c2, rotation: rC },
-      { shape: s2, color: c1, rotation: rC },
-      b,
-    ];
-  } else {
-    shapes = ROTATABLE;
-    const [s1, s2] = shuffle(rng, ROTATABLE);
-    const [c1, c2] = sample(rng, COLORS, 2);
-    const delta = pick(rng, [90, 180, 270] as const);
-    const wrongDir = delta === 180 ? 90 : -delta;
-    const rA = pick(rng, ROTATIONS);
-    const rC = pick(rng, ROTATIONS.filter((r) => r !== rA));
-    if (rng() < 0.5) {
+    const roll = rng();
+    if (roll < 1 / 3) {
+      shapes = ROTATABLE;
+      const [s1, s2] = shuffle(rng, ROTATABLE).slice(0, 2);
+      const [c1, c2] = sample(rng, COLORS, 2);
+      const delta = pick(rng, [90, 180] as const);
+      const rA = pick(rng, ROTATIONS);
+      const rC = pick(
+        rng,
+        ROTATIONS.filter((r) => r !== rA),
+      );
       a = { shape: s1, color: c1, rotation: rA };
-      b = { shape: s1, color: c2, rotation: turnRot(rA, delta) };
-      c = { shape: s2, color: c1, rotation: rC };
+      b = { shape: s1, color: c1, rotation: turnRot(rA, delta) };
+      c = { shape: s2, color: c2, rotation: rC };
       correct = { shape: s2, color: c2, rotation: turnRot(rC, delta) };
+      const wrongDir = delta === 180 ? 90 : -delta;
+      const otherRot = delta === 180 ? 270 : 180;
       preferred = [
         { shape: s2, color: c2, rotation: turnRot(rC, wrongDir) },
-        ...shuffle(rng, [
-          { shape: s2, color: c2, rotation: rC },
-          { shape: s2, color: c1, rotation: correct.rotation },
-          b,
-        ]),
+        ...shuffle(rng, [{ shape: s2, color: c2, rotation: turnRot(rC, otherRot) }, c, b]),
       ];
     } else {
+      ({ a, b, c, correct, preferred, shapes, colors } =
+        roll < 2 / 3 ? makeCompoundRotColor(rng, d) : makeCompoundSidesColor(rng, d));
+    }
+  } else if (d === 4) {
+    const roll = rng();
+    if (roll < 1 / 3) {
+      shapes = ROTATABLE;
+      const [s1, s2] = shuffle(rng, ROTATABLE).slice(0, 2);
+      const [c1, c2] = sample(rng, COLORS, 2);
+      const rA = pick(rng, ROTATIONS);
+      const rC = pick(
+        rng,
+        ROTATIONS.filter((r) => r !== rA),
+      );
       a = { shape: s1, color: c1, rotation: rA };
-      b = { shape: s2, color: c1, rotation: turnRot(rA, delta) };
-      c = { shape: s1, color: c2, rotation: rC };
-      correct = { shape: s2, color: c2, rotation: turnRot(rC, delta) };
+      b = { shape: s2, color: c2, rotation: rA };
+      c = { shape: s1, color: c1, rotation: rC };
+      correct = { shape: s2, color: c2, rotation: rC };
       preferred = [
-        { shape: s2, color: c2, rotation: turnRot(rC, wrongDir) },
-        ...shuffle(rng, [
-          { shape: s2, color: c2, rotation: rC },
-          { shape: s1, color: c2, rotation: correct.rotation },
-          b,
-        ]),
+        { shape: s1, color: c2, rotation: rC },
+        { shape: s2, color: c1, rotation: rC },
+        b,
       ];
+    } else {
+      ({ a, b, c, correct, preferred, shapes, colors } =
+        roll < 2 / 3 ? makeCompoundRotColor(rng, d) : makeCompoundSidesColor(rng, d));
+    }
+  } else {
+    const roll = rng();
+    if (roll < 1 / 3) {
+      shapes = ROTATABLE;
+      const [s1, s2] = shuffle(rng, ROTATABLE).slice(0, 2);
+      const [c1, c2] = sample(rng, COLORS, 2);
+      const delta = pick(rng, [90, 180, 270] as const);
+      const wrongDir = delta === 180 ? 90 : -delta;
+      const rA = pick(rng, ROTATIONS);
+      const rC = pick(
+        rng,
+        ROTATIONS.filter((r) => r !== rA),
+      );
+      if (rng() < 0.5) {
+        a = { shape: s1, color: c1, rotation: rA };
+        b = { shape: s1, color: c2, rotation: turnRot(rA, delta) };
+        c = { shape: s2, color: c1, rotation: rC };
+        correct = { shape: s2, color: c2, rotation: turnRot(rC, delta) };
+        preferred = [
+          { shape: s2, color: c2, rotation: rC },
+          { shape: s2, color: c1, rotation: correct.rotation },
+          rng() < 0.5 ? { shape: s2, color: c2, rotation: turnRot(rC, wrongDir) } : c,
+        ];
+      } else {
+        a = { shape: s1, color: c1, rotation: rA };
+        b = { shape: s2, color: c1, rotation: turnRot(rA, delta) };
+        c = { shape: s1, color: c2, rotation: rC };
+        correct = { shape: s2, color: c2, rotation: turnRot(rC, delta) };
+        preferred = [
+          { shape: s2, color: c2, rotation: turnRot(rC, wrongDir) },
+          ...shuffle(rng, [
+            { shape: s2, color: c2, rotation: rC },
+            { shape: s1, color: c2, rotation: correct.rotation },
+            b,
+          ]),
+        ];
+      }
+    } else {
+      ({ a, b, c, correct, preferred, shapes, colors } =
+        roll < 2 / 3 ? makeCompoundRotColor(rng, d) : makeCompoundSidesColor(rng, d));
     }
   }
 
@@ -209,7 +309,171 @@ export function generateAnalogy(rng: Rng, d: number): Question {
 }
 
 // --- Şekil örüntüsü -------------------------------------------------------
+type BlockTemplate = 'AB' | 'ABC' | 'AABB' | 'AAABBB' | 'AABBCC';
+
+const BLOCK_CONFIG: Record<BlockTemplate, { idx: number[]; len: number; missing: number }> = {
+  AB: { idx: [0, 1], len: 6, missing: 5 },
+  ABC: { idx: [0, 1, 2], len: 6, missing: 5 },
+  AABB: { idx: [0, 0, 1, 1], len: 7, missing: 6 },
+  AAABBB: { idx: [0, 0, 0, 1, 1, 1], len: 7, missing: 5 },
+  AABBCC: { idx: [0, 0, 1, 1, 2, 2], len: 7, missing: 5 },
+};
+
+function makeBlockPattern(rng: Rng, d: number, template: BlockTemplate): Question {
+  const { idx, len, missing } = BLOCK_CONFIG[template];
+  const shapes = sample(rng, PLAIN_SHAPES, 3);
+  const colors = sample(rng, COLORS, 3);
+  const elemCount = Math.max(...idx) + 1;
+  const elems: Figure[] = Array.from({ length: elemCount }, (_, k) => ({
+    shape: shapes[k],
+    color: colors[k],
+    rotation: 0,
+  }));
+  const items = Array.from({ length: len }, (_, i) => elems[idx[i % idx.length]]);
+  const correct = items[missing];
+  const shown = items.map((f, i) => (i === missing ? null : f));
+  const others = elems.filter((f) => !sameFigure(f, correct));
+  const near = [
+    ...colors.map((color) => ({ shape: correct.shape, color, rotation: 0 as Rotation })),
+    ...shapes.map((shape) => ({ shape, color: correct.color, rotation: 0 as Rotation })),
+  ];
+  const distractors = analogyDistractors(rng, correct, [...others, ...shuffle(rng, near)], shapes, colors);
+  return assemble(rng, 'pattern', d, ASK_FIGURE, { type: 'sequence', items: shown }, correct, distractors, (figure) => ({
+    type: 'figure',
+    figure,
+  }));
+}
+
+function makeAsymmetricRotationPattern(rng: Rng, d: number): Question {
+  const shape: ShapeKind = 'stepArrow';
+  const color = pick(rng, COLORS);
+  const start = randInt(rng, 0, 3);
+  const len = 5;
+  const missing = d >= 4 ? randInt(rng, 2, 4) : 4;
+  const items = Array.from({ length: len }, (_, i) => ({
+    shape,
+    color,
+    rotation: ROTATIONS[(start + i) % 4],
+  }));
+  const correct = items[missing];
+  const shown = items.map((f, i) => (i === missing ? null : f));
+  const distractors = ROTATIONS.filter((r) => r !== correct.rotation).map((rotation) => ({
+    shape,
+    color,
+    rotation,
+  }));
+  return assemble(rng, 'pattern', d, ASK_FIGURE, { type: 'sequence', items: shown }, correct, distractors, (figure) => ({
+    type: 'figure',
+    figure,
+  }));
+}
+
+function makePartRemovalPattern(rng: Rng, d: number): Question {
+  const rows = d >= 5 && rng() < 0.5 ? 3 : 4;
+  const total = rows * 2;
+  const all = Array.from({ length: total }, (_, i) => i);
+  const [c1, c2] = sample(rng, COLORS, 2);
+  const orders =
+    rows === 3
+      ? [
+          [0, 1, 2, 3],
+          [5, 4, 3, 2],
+        ]
+      : d === 3
+        ? [
+            [0, 2, 4, 6],
+            [1, 3, 5, 7],
+          ]
+        : d === 4
+          ? [
+              [0, 2, 4, 6],
+              [6, 4, 2, 0],
+              [1, 3, 5, 7],
+              [7, 5, 3, 1],
+            ]
+          : [
+              [0, 2, 4, 6],
+              [6, 4, 2, 0],
+              [1, 3, 5, 7],
+              [7, 5, 3, 1],
+              [0, 1, 2, 3],
+              [7, 6, 5, 4],
+            ];
+  const order = pick(rng, orders);
+  const items: PartStrip[] = Array.from({ length: 5 }, (_, step) => {
+    const hidden = new Set(order.slice(0, step));
+    return {
+      rows,
+      colors: [c1, c2],
+      visible: all.filter((id) => !hidden.has(id)),
+    };
+  });
+  const missing = d >= 5 && rng() < 0.4 ? 3 : 4;
+  const correct = items[missing];
+  const shown = items.map((s, i) => (i === missing ? null : s));
+
+  let distractors: PartStrip[];
+  if (missing === 4) {
+    const prev = items[3];
+    const extraIdx = pick(rng, correct.visible);
+    const extra: PartStrip = {
+      rows,
+      colors: [c1, c2],
+      visible: correct.visible.filter((x) => x !== extraIdx),
+    };
+    const wrongPiece: PartStrip = {
+      rows,
+      colors: [c1, c2],
+      visible: items[3].visible.filter((x) => x !== extraIdx),
+    };
+    const colorSwap: PartStrip = { rows, colors: [c2, c1], visible: [...correct.visible] };
+    distractors = [prev, extra, rng() < 0.5 ? wrongPiece : colorSwap];
+  } else {
+    const prev = items[2];
+    const next = items[4];
+    const wrongPiece: PartStrip = {
+      rows,
+      colors: [c1, c2],
+      visible: items[2].visible.filter((x) => x !== order[3]),
+    };
+    distractors = [prev, next, wrongPiece];
+  }
+
+  return assemble(
+    rng,
+    'pattern',
+    d,
+    ASK_FIGURE,
+    { type: 'partSequence', items: shown },
+    correct,
+    distractors,
+    (strip) => ({ type: 'partStrip', strip }),
+  );
+}
+
 export function generatePattern(rng: Rng, d: number): Question {
+  if (d <= 1 && rng() < 0.5) return makeBlockPattern(rng, d, 'AB');
+  if (d === 2) {
+    const roll = rng();
+    if (roll < 1 / 3) return makeBlockPattern(rng, d, 'AABB');
+    if (roll < 2 / 3) return makeAsymmetricRotationPattern(rng, d);
+  } else if (d === 3) {
+    const roll = rng();
+    if (roll < 0.25) return makeBlockPattern(rng, d, rng() < 0.5 ? 'ABC' : 'AABB');
+    if (roll < 0.5) return makeAsymmetricRotationPattern(rng, d);
+    if (roll < 0.75) return makePartRemovalPattern(rng, d);
+  } else if (d === 4) {
+    const roll = rng();
+    if (roll < 0.25) return makeBlockPattern(rng, d, 'AAABBB');
+    if (roll < 0.5) return makeAsymmetricRotationPattern(rng, d);
+    if (roll < 0.75) return makePartRemovalPattern(rng, d);
+  } else if (d >= 5) {
+    const roll = rng();
+    if (roll < 0.25) return makeBlockPattern(rng, d, 'AABBCC');
+    if (roll < 0.5) return makeBlockPattern(rng, d, 'AAABBB');
+    if (roll < 0.75) return makePartRemovalPattern(rng, d);
+  }
+
   const shapes = sample(rng, PLAIN_SHAPES, 3);
   const colors = sample(rng, COLORS, 3);
   let len = 6;
@@ -317,10 +581,58 @@ function generateGridMatrix(rng: Rng, d: number, op: 'or' | 'xor'): Question | n
   );
 }
 
+function generateDotMatrix(rng: Rng, d: number): Question {
+  const startCorner = randInt(rng, 0, 3) as Corner;
+  const color = pick(rng, COLORS);
+  const cells: DotCluster[] = Array.from({ length: 9 }, (_, i) => {
+    const r = Math.floor(i / 3);
+    const c = i % 3;
+    return {
+      count: 1 + r + c,
+      corner: ((startCorner + r + c) % 4) as Corner,
+      color,
+    };
+  });
+  const missing = 8;
+  const correct = cells[missing];
+  const shown = cells.map((cell, i) => (i === missing ? null : cell));
+  const wrongCorner1: DotCluster = { count: 5, corner: ((startCorner + 1) % 4) as Corner, color };
+  const wrongCorner2: DotCluster = {
+    count: 5,
+    corner: ((startCorner + pick(rng, [2, 3] as const)) % 4) as Corner,
+    color,
+  };
+  const wrongCount1: DotCluster = { count: 4, corner: startCorner, color };
+  const wrongCount2: DotCluster = { count: pick(rng, [3, 6] as const), corner: startCorner, color };
+  const tableRepeat = pick(rng, [
+    { count: 4, corner: ((startCorner + 3) % 4) as Corner, color },
+    { count: 3, corner: ((startCorner + 2) % 4) as Corner, color },
+    { count: 2, corner: ((startCorner + 1) % 4) as Corner, color },
+  ]);
+  return assemble(
+    rng,
+    'matrix',
+    d,
+    ASK_FIGURE,
+    { type: 'dotMatrix', cells: shown },
+    correct,
+    [wrongCorner1, wrongCorner2, wrongCount1, wrongCount2, tableRepeat],
+    (cluster) => ({ type: 'dotCluster', cluster }),
+  );
+}
+
 export function generateMatrix(rng: Rng, d: number): Question {
-  if (d >= 3 && rng() < 0.5) {
-    const q = generateGridMatrix(rng, d, d >= 5 ? 'xor' : 'or');
+  if (d === 3 && rng() < 0.5) {
+    const q = generateGridMatrix(rng, d, 'or');
     if (q) return q;
+  } else if (d >= 4) {
+    const roll = rng();
+    if (roll < 0.35) {
+      const q = generateGridMatrix(rng, d, d >= 5 ? 'xor' : 'or');
+      if (q) return q;
+    } else if (roll < 0.7) {
+      return generateDotMatrix(rng, d);
+    }
   }
   const S = sample(rng, PLAIN_SHAPES, 3);
   const C = sample(rng, COLORS, 3);
@@ -402,6 +714,45 @@ export function generateMemory(rng: Rng, d: number): Question {
 const shapeSize = (d: number) => (d <= 2 ? 3 : d <= 4 ? 4 : 5);
 const shapeCount = (d: number) => [3, 4, 5, 6, 7][d - 1];
 
+function allNearMisses(g: Grid): Grid[] {
+  const out: Grid[] = [];
+  const n = g.size;
+  for (const from of g.lit) {
+    const rest = g.lit.filter((i) => i !== from);
+    for (const i of rest) {
+      const r = Math.floor(i / n);
+      const c = i % n;
+      const adj = [
+        [r - 1, c],
+        [r + 1, c],
+        [r, c - 1],
+        [r, c + 1],
+      ]
+        .filter(([y, x]) => y >= 0 && x >= 0 && y < n && x < n)
+        .map(([y, x]) => y * n + x);
+      for (const to of adj) {
+        if (!g.lit.includes(to)) {
+          out.push({ size: n, lit: [...rest, to].sort((a, b) => a - b) });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** Sabit veya şanssız RNG durumunda deterministik asimetrik L-polimino üretir. */
+function fallbackAsymmetricPolyomino(size: number, count: number): Grid {
+  const cells: number[] = [];
+  for (let r = 0; r < size && cells.length < count - 1; r++) cells.push(r * size);
+  for (let c = 1; c < size && cells.length < count; c++) cells.push(c);
+  if (cells.length < count) {
+    for (let i = 0; i < size * size && cells.length < count; i++) {
+      if (!cells.includes(i)) cells.push(i);
+    }
+  }
+  return { size, lit: cells.sort((a, b) => a - b) };
+}
+
 /**
  * Şekil çeldiricileri: konumdan bağımsız (shapeKey) hepsi farklı, hiçbiri `forbidden` içinde değil.
  * `forbidden` = doğru sayılabilecek şekiller (ör. başka bir döndürme açısı).
@@ -417,14 +768,78 @@ function shapeDistractors(rng: Rng, correct: Grid, forbidden: Set<string>, prefe
   };
   shuffle(rng, preferred).forEach(tryAdd);
   for (let guard = 0; out.length < 3 && guard < 500; guard++) tryAdd(fallback());
+  if (out.length < 3) {
+    for (const seed of [correct, ...preferred]) {
+      for (const cand of allNearMisses(seed)) {
+        tryAdd(cand);
+        if (out.length >= 3) break;
+      }
+      if (out.length >= 3) break;
+    }
+  }
   if (out.length < 3) throw new Error('Yeterli çeldirici üretilemedi');
   return out;
 }
 
+function generateCompoundMirror(rng: Rng, d: number): Question {
+  const layerCount = d >= 5 ? 3 : 2;
+  const pieces = sample(rng, ASYMMETRIC_PIECES, layerCount);
+  const colors = sample(rng, COLORS, layerCount);
+  const base: CompoundShape = {
+    layers: pieces.map((piece, i) => ({
+      piece,
+      color: colors[i],
+      flipX: rng() < 0.5,
+      flipY: rng() < 0.5,
+    })),
+  };
+  const mirrorH = (s: CompoundShape): CompoundShape => ({
+    layers: s.layers.map((l) => ({ ...l, flipX: !l.flipX })),
+  });
+  const flipV = (s: CompoundShape): CompoundShape => ({
+    layers: [...s.layers].reverse().map((l) => ({ ...l, flipY: !l.flipY })),
+  });
+  const partialH = (s: CompoundShape, flipped: number[]): CompoundShape => {
+    const set = new Set(flipped);
+    return {
+      layers: s.layers.map((l, i) => (set.has(i) ? { ...l, flipX: !l.flipX } : l)),
+    };
+  };
+  const correct = mirrorH(base);
+  let distractors: CompoundShape[];
+  if (layerCount === 2) {
+    distractors = [partialH(base, [0]), partialH(base, [1]), flipV(base)];
+  } else {
+    const [k1, k2] = sample(rng, [0, 1, 2], 2);
+    distractors = [
+      partialH(base, [k1]),
+      partialH(base, [0, 1, 2].filter((i) => i !== k2)),
+      flipV(base),
+    ];
+  }
+  return assemble(
+    rng,
+    'mirror',
+    d,
+    'Ayna sağ tarafta. Şeklin aynadaki görüntüsü hangisi?',
+    { type: 'compoundShape', shape: base, mirrorLine: true },
+    correct,
+    distractors,
+    (shape) => ({ type: 'compoundShape', shape }),
+  );
+}
+
 export function generateMirror(rng: Rng, d: number): Question {
-  let p: Grid;
-  do p = randomPolyomino(rng, shapeSize(d), shapeCount(d));
-  while (shapeKey(mirror(p)) === shapeKey(p)); // sol-sağ simetrik şeklin aynası kendisidir
+  if (d >= 4 && rng() < 0.5) return generateCompoundMirror(rng, d);
+  const size = shapeSize(d);
+  const count = shapeCount(d);
+  let p = randomPolyomino(rng, size, count);
+  for (let tries = 0; tries < 200 && shapeKey(mirror(p)) === shapeKey(p); tries++) {
+    p = randomPolyomino(rng, size, count);
+  }
+  if (shapeKey(mirror(p)) === shapeKey(p)) {
+    p = fallbackAsymmetricPolyomino(size, count);
+  }
   const correct = mirror(p);
   // Şeklin kendisi iyi bir çeldirici; ama döndürülmüş/başka eksende yansımış halleri tartışmalı olur.
   const forbidden = allTransformKeys(p);

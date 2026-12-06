@@ -2,9 +2,18 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Polyline } from 'react-native-svg';
 
-import type { Figure, Grid, Stimulus } from '@/core/types';
+import type { DotCluster, Figure, Grid, Stimulus } from '@/core/types';
 
-import { describeFigure, FigureView } from './FigureView';
+import {
+  CompoundShapeView,
+  describeCompoundShape,
+  describeDotCluster,
+  describeFigure,
+  describePartStrip,
+  DotClusterView,
+  FigureView,
+  PartStripView,
+} from './FigureView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 
 function Cell({ size, children }: { size: number; children?: ReactNode }) {
@@ -127,9 +136,46 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
     const size = Math.min(unit, (stimW - 8 * n) / n);
     return <View style={styles.row}>{stimulus.items.map((f, i) => figureCell(f, i, size))}</View>;
   }
+  if (stimulus.type === 'partSequence') {
+    const n = stimulus.items.length;
+    const size = Math.min(unit, (stimW - 8 * n) / n);
+    return (
+      <View style={styles.row}>
+        {stimulus.items.map((strip, i) => (
+          <Cell key={i} size={size}>
+            {strip ? (
+              <View accessible accessibilityLabel={describePartStrip(strip)}>
+                <PartStripView strip={strip} size={size * 0.86} />
+              </View>
+            ) : undefined}
+          </Cell>
+        ))}
+      </View>
+    );
+  }
   if (stimulus.type === 'matrix') {
     const size = Math.min(unit, (stimW - 16) / 3, (landscape ? height - 220 : height * 0.4) / 3);
     return <Rows items={stimulus.cells} perRow={3} gap={8} render={(f, i) => figureCell(f, i, size)} />;
+  }
+  if (stimulus.type === 'dotMatrix') {
+    const size = Math.min(unit * 1.15, (stimW - 16) / 3, (landscape ? height - 220 : height * 0.42) / 3);
+    const label = `3x3 nokta matrisi. ${stimulus.cells
+      .map((c: DotCluster | null) => (c ? describeDotCluster(c) : 'soru işareti'))
+      .join(', ')}.`;
+    return (
+      <View accessible accessibilityLabel={label}>
+        <Rows
+          items={stimulus.cells}
+          perRow={3}
+          gap={8}
+          render={(c, i) => (
+            <Cell key={i} size={size}>
+              {c ? <DotClusterView cluster={c} size={size * 0.84} /> : undefined}
+            </Cell>
+          )}
+        />
+      </View>
+    );
   }
   if (stimulus.type === 'gridMatrix') {
     const size = Math.min(unit * 1.15, (stimW - 16) / 3, (landscape ? height - 220 : height * 0.42) / 3);
@@ -290,13 +336,23 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
     );
   }
   const size = Math.min(stimW, unit * (stimulus.type === 'memory' ? 3.2 : 2.8));
-  if (stimulus.type === 'shape' && stimulus.mirrorLine) {
+  if ((stimulus.type === 'shape' || stimulus.type === 'compoundShape') && stimulus.mirrorLine) {
     // Izgara + boşluk + ayna çizgisi + "ayna" etiketi stimW'ye sığmalı (telefonda etiket kenardan taşıyordu).
     const mirrorSize = Math.min(size, stimW - 110);
     const lineHeight = mirrorSize + 12;
     return (
       <View style={styles.mirrorWrap}>
-        <GridView grid={stimulus.grid} size={mirrorSize} />
+        {stimulus.type === 'shape' ? (
+          <GridView grid={stimulus.grid} size={mirrorSize} />
+        ) : (
+          <View
+            accessible
+            accessibilityLabel={describeCompoundShape(stimulus.shape)}
+            style={[styles.gridFrame, { width: mirrorSize, height: mirrorSize, alignItems: 'center', justifyContent: 'center' }]}
+          >
+            <CompoundShapeView shape={stimulus.shape} size={Math.max(48, mirrorSize - 16)} />
+          </View>
+        )}
         <View accessible accessibilityLabel="Ayna sağ tarafta" style={styles.mirrorGroup}>
           <View style={[styles.mirrorBar, { height: lineHeight }]}>
             <Svg width={12} height={lineHeight}>
@@ -316,6 +372,17 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
             <Text style={styles.mirrorLabel}>Ayna</Text>
           </View>
         </View>
+      </View>
+    );
+  }
+  if (stimulus.type === 'compoundShape') {
+    return (
+      <View
+        accessible
+        accessibilityLabel={describeCompoundShape(stimulus.shape)}
+        style={[styles.gridFrame, { width: size, height: size, alignItems: 'center', justifyContent: 'center' }]}
+      >
+        <CompoundShapeView shape={stimulus.shape} size={Math.max(48, size - 16)} />
       </View>
     );
   }
