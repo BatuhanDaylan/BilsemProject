@@ -57,6 +57,8 @@ test('simülasyon: zayıf beceriye sahip öğrenciyi motor tespit eder', () => {
     rotation: 4,
     analogy: 3.5,
     cipher: 3.5,
+    assemble: 3.5,
+    cubes: 3.5,
     verbal: 3.5,
   };
   const rng = mulberry32(9);
@@ -70,10 +72,10 @@ test('simülasyon: zayıf beceriye sahip öğrenciyi motor tespit eder', () => {
   expect(weakestSkill(p)).toBe('memory');
 });
 
-test('deneme: banka boşsa yalnızca prosedürel beceriler, her birinden 5', () => {
+test('deneme: banka boşsa yalnızca prosedürel beceriler, her birinden 3', () => {
   const exam = buildExam(mulberry32(5));
-  expect(exam).toHaveLength(PROCEDURAL_SKILLS.length * 5);
-  PROCEDURAL_SKILLS.forEach((s) => expect(exam.filter((q) => q.skill === s)).toHaveLength(5));
+  expect(exam).toHaveLength(PROCEDURAL_SKILLS.length * 3);
+  PROCEDURAL_SKILLS.forEach((s) => expect(exam.filter((q) => q.skill === s)).toHaveLength(3));
 });
 
 describe('sanitizeProfile (kayıttan gelen güvenilmez veri)', () => {

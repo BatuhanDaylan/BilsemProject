@@ -1,6 +1,6 @@
-export type Skill = 'pattern' | 'matrix' | 'number' | 'memory' | 'mirror' | 'rotation' | 'analogy' | 'cipher' | 'verbal';
+export type Skill = 'pattern' | 'matrix' | 'number' | 'memory' | 'mirror' | 'rotation' | 'analogy' | 'cipher' | 'assemble' | 'cubes' | 'verbal';
 
-export const SKILLS: Skill[] = ['pattern', 'matrix', 'number', 'memory', 'mirror', 'rotation', 'analogy', 'cipher', 'verbal'];
+export const SKILLS: Skill[] = ['pattern', 'matrix', 'number', 'memory', 'mirror', 'rotation', 'analogy', 'cipher', 'assemble', 'cubes', 'verbal'];
 
 /** Prosedürel üretilmeyen, onaylı soru bankasından gelen beceriler (bkz. bank.ts). */
 export const BANK_SKILLS = ['verbal'] as const satisfies readonly Skill[];
@@ -17,6 +17,8 @@ export const SKILL_LABELS: Record<Skill, string> = {
   rotation: 'Zihinsel Döndürme',
   analogy: 'Görsel Benzeşim',
   cipher: 'Şifreleme',
+  assemble: 'Parçaları Birleştir',
+  cubes: 'Küp Sayma',
   verbal: 'Sözel Akıl Yürütme',
 };
 
@@ -50,6 +52,9 @@ export type CompoundShape = { layers: CompoundLayer[] };
 /** Görsel bellek sorusunda n×n ızgarada boyalı hücrelerin indeksleri (sıralı). */
 export type Grid = { size: number; lit: number[] };
 
+/** Parçaları birleştir sorusunda size×size renkli hücre ızgarası (satır satır). */
+export type AssembleGrid = { size: number; cells: (ColorKey | null)[] };
+
 /** Şifreleme anahtarı girişi: bir şekil → 1-9 arası benzersiz rakam. */
 export type CipherEntry = { figure: Figure; digit: number };
 
@@ -70,7 +75,9 @@ export type Stimulus =
   | { type: 'text'; text: string } // sözel: soru bankasından
   | { type: 'dotMatrix'; cells: (DotCluster | null)[] }
   | { type: 'partSequence'; items: (PartStrip | null)[] }
-  | { type: 'compoundShape'; shape: CompoundShape; mirrorLine?: boolean };
+  | { type: 'compoundShape'; shape: CompoundShape; mirrorLine?: boolean }
+  | { type: 'assemble'; pieces: AssembleGrid[]; allowRotation: boolean }
+  | { type: 'cubes'; heights: number[][] };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
@@ -80,7 +87,8 @@ export type Choice =
   | { type: 'text'; value: string }
   | { type: 'dotCluster'; cluster: DotCluster }
   | { type: 'partStrip'; strip: PartStrip }
-  | { type: 'compoundShape'; shape: CompoundShape };
+  | { type: 'compoundShape'; shape: CompoundShape }
+  | { type: 'assembleGrid'; grid: AssembleGrid };
 
 export type Question = {
   id: string;

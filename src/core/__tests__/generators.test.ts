@@ -12,6 +12,8 @@ import {
   type Question,
   type ShapeKind,
 } from '../types';
+import { assembleChoiceKey, assembleFits } from './solvers/assemble';
+import { cubesFits } from './solvers/cubes';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -33,6 +35,7 @@ function choiceVisualKey(c: Choice): string {
   if (c.type === 'dotCluster') return `dotCluster:${c.cluster.count}:${c.cluster.corner}:${c.cluster.color}`;
   if (c.type === 'partStrip')
     return `partStrip:${c.strip.rows}:${c.strip.colors.join(',')}:${[...c.strip.visible].sort((a, b) => a - b).join(',')}`;
+  if (c.type === 'assembleGrid') return assembleChoiceKey(c.grid);
   return `compound:${c.shape.layers.map((l) => `${l.piece}:${l.color}:${l.flipX ? 1 : 0}:${l.flipY ? 1 : 0}`).join('|')}`;
 }
 
@@ -308,6 +311,9 @@ function fits(q: Question, choice: Choice): boolean {
     return compoundMirrorFits(s.shape, choice.shape);
   if (s.type === 'analogy' && choice.type === 'figure') return analogyFits(s.a, s.b, s.c, choice.figure);
   if (s.type === 'cipher') return cipherFits(s.key, s.matchColor, s.query, choice);
+  if (s.type === 'assemble' && choice.type === 'assembleGrid')
+    return assembleFits(s.pieces, s.allowRotation, choice.grid);
+  if (s.type === 'cubes' && choice.type === 'number') return cubesFits(s.heights, choice.value);
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 

@@ -1,3 +1,5 @@
+import { generateAssemble } from './gen/assemble';
+import { generateCubes } from './gen/cubes';
 import { allTransformKeys, mirror, nearMiss, randomPolyomino, rotate, shapeKey } from './gridShapes';
 import { pick, randInt, sample, shuffle } from './random';
 import type {
@@ -1132,6 +1134,8 @@ const GENERATORS: Record<ProceduralSkill, (rng: Rng, d: number) => Question> = {
   rotation: generateRotation,
   analogy: generateAnalogy,
   cipher: generateCipher,
+  assemble: generateAssemble,
+  cubes: generateCubes,
 };
 
 export const generateQuestion = (rng: Rng, skill: ProceduralSkill, difficulty: number) =>
