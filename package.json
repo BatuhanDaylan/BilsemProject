@@ -52,6 +52,7 @@
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "check:backend": "node --env-file=.env scripts/check-backend.mjs",
+    "load:test": "node --env-file=.env scripts/load-test.mjs",
     "db:migrate": "node supabase/migrate.mjs",
     "bank:generate": "node scripts/generate-questions.mjs",
     "bank:review": "node scripts/review-questions.mjs"
