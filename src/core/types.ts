@@ -1,6 +1,6 @@
-export type Skill = 'pattern' | 'matrix' | 'number' | 'memory' | 'mirror' | 'rotation' | 'analogy' | 'cipher' | 'verbal';
+export type Skill = 'pattern' | 'matrix' | 'number' | 'memory' | 'mirror' | 'rotation' | 'analogy' | 'cipher' | 'subgrid' | 'complete' | 'verbal';
 
-export const SKILLS: Skill[] = ['pattern', 'matrix', 'number', 'memory', 'mirror', 'rotation', 'analogy', 'cipher', 'verbal'];
+export const SKILLS: Skill[] = ['pattern', 'matrix', 'number', 'memory', 'mirror', 'rotation', 'analogy', 'cipher', 'subgrid', 'complete', 'verbal'];
 
 /** Prosedürel üretilmeyen, onaylı soru bankasından gelen beceriler (bkz. bank.ts). */
 export const BANK_SKILLS = ['verbal'] as const satisfies readonly Skill[];
@@ -17,6 +17,8 @@ export const SKILL_LABELS: Record<Skill, string> = {
   rotation: 'Zihinsel Döndürme',
   analogy: 'Görsel Benzeşim',
   cipher: 'Şifreleme',
+  subgrid: 'Desen Tarama',
+  complete: 'Kareyi Tamamla',
   verbal: 'Sözel Akıl Yürütme',
 };
 
@@ -53,6 +55,15 @@ export type Grid = { size: number; lit: number[] };
 /** Şifreleme anahtarı girişi: bir şekil → 1-9 arası benzersiz rakam. */
 export type CipherEntry = { figure: Figure; digit: number };
 
+/** Desen Tarama: büyük renkli ızgara hücresi ve 2×2 alt-desen parçası. */
+export type SubgridSymbol = 'dot' | 'triangle' | 'diamond' | 'star4' | 'star5';
+export type SubgridColor = ColorKey | 'pink' | 'navy' | 'brown';
+export type SubgridCell = { color: SubgridColor; symbol?: SubgridSymbol };
+export type SubgridPatch = [SubgridCell, SubgridCell, SubgridCell, SubgridCell];
+
+/** Kareyi Tamamla: konum normalize edilmiş (minR=0, minC=0) satır×sütun birim kare parçası. */
+export type CompletePiece = { rows: number; cols: number; cells: number[]; color: ColorKey };
+
 export type Stimulus =
   | { type: 'sequence'; items: (Figure | null)[] }
   | { type: 'matrix'; cells: (Figure | null)[] } // 9 hücre, satır satır
@@ -70,7 +81,9 @@ export type Stimulus =
   | { type: 'text'; text: string } // sözel: soru bankasından
   | { type: 'dotMatrix'; cells: (DotCluster | null)[] }
   | { type: 'partSequence'; items: (PartStrip | null)[] }
-  | { type: 'compoundShape'; shape: CompoundShape; mirrorLine?: boolean };
+  | { type: 'compoundShape'; shape: CompoundShape; mirrorLine?: boolean }
+  | { type: 'subgrid'; size: number; cells: SubgridCell[] }
+  | { type: 'complete'; size: number; filled: number[]; color: ColorKey };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
@@ -80,7 +93,9 @@ export type Choice =
   | { type: 'text'; value: string }
   | { type: 'dotCluster'; cluster: DotCluster }
   | { type: 'partStrip'; strip: PartStrip }
-  | { type: 'compoundShape'; shape: CompoundShape };
+  | { type: 'compoundShape'; shape: CompoundShape }
+  | { type: 'subgridPatch'; cells: SubgridPatch }
+  | { type: 'completePiece'; piece: CompletePiece };
 
 export type Question = {
   id: string;

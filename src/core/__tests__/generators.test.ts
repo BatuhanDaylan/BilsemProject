@@ -1,5 +1,7 @@
 import { generateQuestion, ROTATABLE } from '../generators';
 import { mulberry32 } from '../random';
+import { completeChoiceVisualKey, completeFits } from './solvers/complete';
+import { subgridChoiceVisualKey, subgridFits } from './solvers/subgrid';
 import {
   PROCEDURAL_SKILLS,
   type Choice,
@@ -33,6 +35,8 @@ function choiceVisualKey(c: Choice): string {
   if (c.type === 'dotCluster') return `dotCluster:${c.cluster.count}:${c.cluster.corner}:${c.cluster.color}`;
   if (c.type === 'partStrip')
     return `partStrip:${c.strip.rows}:${c.strip.colors.join(',')}:${[...c.strip.visible].sort((a, b) => a - b).join(',')}`;
+  if (c.type === 'subgridPatch') return subgridChoiceVisualKey(c.cells);
+  if (c.type === 'completePiece') return completeChoiceVisualKey(c.piece);
   return `compound:${c.shape.layers.map((l) => `${l.piece}:${l.color}:${l.flipX ? 1 : 0}:${l.flipY ? 1 : 0}`).join('|')}`;
 }
 
@@ -308,6 +312,8 @@ function fits(q: Question, choice: Choice): boolean {
     return compoundMirrorFits(s.shape, choice.shape);
   if (s.type === 'analogy' && choice.type === 'figure') return analogyFits(s.a, s.b, s.c, choice.figure);
   if (s.type === 'cipher') return cipherFits(s.key, s.matchColor, s.query, choice);
+  if (s.type === 'subgrid' && choice.type === 'subgridPatch') return subgridFits(s, choice.cells);
+  if (s.type === 'complete' && choice.type === 'completePiece') return completeFits(s, choice.piece);
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 
