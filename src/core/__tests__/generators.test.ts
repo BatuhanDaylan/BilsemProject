@@ -2,6 +2,8 @@ import { generateQuestion, ROTATABLE } from '../generators';
 import { mulberry32 } from '../random';
 import { completeChoiceVisualKey, completeFits } from './solvers/complete';
 import { subgridChoiceVisualKey, subgridFits } from './solvers/subgrid';
+import { oddChoiceVisualKey, oddFits } from './solvers/odd';
+import { shadowChoiceVisualKey, shadowFits } from './solvers/shadow';
 import {
   PROCEDURAL_SKILLS,
   type Choice,
@@ -37,6 +39,8 @@ function choiceVisualKey(c: Choice): string {
     return `partStrip:${c.strip.rows}:${c.strip.colors.join(',')}:${[...c.strip.visible].sort((a, b) => a - b).join(',')}`;
   if (c.type === 'subgridPatch') return subgridChoiceVisualKey(c.cells);
   if (c.type === 'completePiece') return completeChoiceVisualKey(c.piece);
+  if (c.type === 'oddItem') return oddChoiceVisualKey(c.item);
+  if (c.type === 'shadowFigure') return shadowChoiceVisualKey(c.figure);
   return `compound:${c.shape.layers.map((l) => `${l.piece}:${l.color}:${l.flipX ? 1 : 0}:${l.flipY ? 1 : 0}`).join('|')}`;
 }
 
@@ -314,6 +318,8 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'cipher') return cipherFits(s.key, s.matchColor, s.query, choice);
   if (s.type === 'subgrid' && choice.type === 'subgridPatch') return subgridFits(s, choice.cells);
   if (s.type === 'complete' && choice.type === 'completePiece') return completeFits(s, choice.piece);
+  if (s.type === 'odd') return oddFits(q, choice);
+  if (s.type === 'shadow' && choice.type === 'shadowFigure') return shadowFits(s, choice);
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 
@@ -321,7 +327,7 @@ describe.each(PROCEDURAL_SKILLS)('%s üreteci', (skill) => {
   test.each([1, 2, 3, 4, 5])('zorluk %i: 200 tohumda tek doğru cevap', (d) => {
     for (let seed = 1; seed <= 200; seed++) {
       const q = generateQuestion(mulberry32(seed), skill, d);
-      const expectedCount = q.stimulus.type === 'dotMatrix' ? 6 : 4;
+      const expectedCount = q.stimulus.type === 'dotMatrix' ? 6 : q.stimulus.type === 'odd' && d >= 5 ? 5 : 4;
       expect(q.options).toHaveLength(expectedCount);
       expect(new Set(q.options.map((o) => JSON.stringify(o))).size).toBe(expectedCount);
       expect(new Set(q.options.map(choiceVisualKey)).size).toBe(expectedCount);

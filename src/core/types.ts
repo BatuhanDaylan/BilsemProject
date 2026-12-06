@@ -1,6 +1,33 @@
-export type Skill = 'pattern' | 'matrix' | 'number' | 'memory' | 'mirror' | 'rotation' | 'analogy' | 'cipher' | 'subgrid' | 'complete' | 'verbal';
+export type Skill =
+  | 'pattern'
+  | 'matrix'
+  | 'number'
+  | 'memory'
+  | 'mirror'
+  | 'rotation'
+  | 'analogy'
+  | 'cipher'
+  | 'subgrid'
+  | 'complete'
+  | 'odd'
+  | 'shadow'
+  | 'verbal';
 
-export const SKILLS: Skill[] = ['pattern', 'matrix', 'number', 'memory', 'mirror', 'rotation', 'analogy', 'cipher', 'subgrid', 'complete', 'verbal'];
+export const SKILLS: Skill[] = [
+  'pattern',
+  'matrix',
+  'number',
+  'memory',
+  'mirror',
+  'rotation',
+  'analogy',
+  'cipher',
+  'subgrid',
+  'complete',
+  'odd',
+  'shadow',
+  'verbal',
+];
 
 /** Prosedürel üretilmeyen, onaylı soru bankasından gelen beceriler (bkz. bank.ts). */
 export const BANK_SKILLS = ['verbal'] as const satisfies readonly Skill[];
@@ -19,6 +46,8 @@ export const SKILL_LABELS: Record<Skill, string> = {
   cipher: 'Şifreleme',
   subgrid: 'Desen Tarama',
   complete: 'Kareyi Tamamla',
+  odd: 'Farklı Olanı Bul',
+  shadow: 'Gölge Eşleştirme',
   verbal: 'Sözel Akıl Yürütme',
 };
 
@@ -48,6 +77,33 @@ export type PartStrip = { rows: number; colors: [ColorKey, ColorKey]; visible: n
 export type AsymmetricPiece = 'rightTri' | 'step' | 'flag' | 'bevel';
 export type CompoundLayer = { piece: AsymmetricPiece; color: ColorKey; flipX: boolean; flipY: boolean };
 export type CompoundShape = { layers: CompoundLayer[] };
+
+/** Farklı olanı bul: geometrik + kiral şekil öğesi. */
+export type OddShapeKind = ShapeKind | 'flag' | 'fBlock' | 'lBlock';
+export type OddItem = {
+  shape: OddShapeKind;
+  color: ColorKey;
+  rotation: Rotation;
+  mirrored: boolean;
+  dots: number; // 0 = noktasız, 1..6 = iç nokta sayısı
+  innerShape?: ShapeKind; // varsa içteki küçük şekil
+};
+
+/** Gölge eşleştirme: parametrik parçalardan oluşan bileşik figür ve silüet parçaları. */
+export type ShadowTheme = 'robot' | 'house' | 'vehicle';
+export type ShadowSilhouettePart =
+  | { kind: 'rect'; x: number; y: number; w: number; h: number; rx?: number }
+  | { kind: 'circle'; cx: number; cy: number; r: number }
+  | { kind: 'polygon'; points: [number, number][] };
+export type ShadowPart = ShadowSilhouettePart & { color: ColorKey };
+export type ShadowDetail =
+  | { kind: 'rect'; x: number; y: number; w: number; h: number; rx?: number; fill: string }
+  | { kind: 'circle'; cx: number; cy: number; r: number; fill: string };
+export type ShadowFigure = {
+  theme: ShadowTheme;
+  parts: ShadowPart[];
+  details: ShadowDetail[];
+};
 
 /** Görsel bellek sorusunda n×n ızgarada boyalı hücrelerin indeksleri (sıralı). */
 export type Grid = { size: number; lit: number[] };
@@ -83,7 +139,9 @@ export type Stimulus =
   | { type: 'partSequence'; items: (PartStrip | null)[] }
   | { type: 'compoundShape'; shape: CompoundShape; mirrorLine?: boolean }
   | { type: 'subgrid'; size: number; cells: SubgridCell[] }
-  | { type: 'complete'; size: number; filled: number[]; color: ColorKey };
+  | { type: 'complete'; size: number; filled: number[]; color: ColorKey }
+  | { type: 'odd' }
+  | { type: 'shadow'; parts: ShadowSilhouettePart[]; mirrored?: boolean };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
@@ -95,7 +153,9 @@ export type Choice =
   | { type: 'partStrip'; strip: PartStrip }
   | { type: 'compoundShape'; shape: CompoundShape }
   | { type: 'subgridPatch'; cells: SubgridPatch }
-  | { type: 'completePiece'; piece: CompletePiece };
+  | { type: 'completePiece'; piece: CompletePiece }
+  | { type: 'oddItem'; item: OddItem }
+  | { type: 'shadowFigure'; figure: ShadowFigure };
 
 export type Question = {
   id: string;

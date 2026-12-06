@@ -16,6 +16,7 @@ import {
 } from './FigureView';
 import { CompleteStimulusView } from './stimuli/CompleteView';
 import { SubgridStimulusView } from './stimuli/SubgridView';
+import { ShadowSilhouetteView } from './stimuli/Shadow';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 
 function Cell({ size, children }: { size: number; children?: ReactNode }) {
@@ -349,6 +350,16 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
         filled={stimulus.filled}
         color={stimulus.color}
         viewSize={viewSize}
+      />
+    );
+  }
+  if (stimulus.type === 'odd') return null;
+  if (stimulus.type === 'shadow') {
+    return (
+      <ShadowSilhouetteView
+        parts={stimulus.parts}
+        mirrored={stimulus.mirrored}
+        size={Math.min(stimW, unit * 2.8)}
       />
     );
   }

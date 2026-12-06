@@ -1,5 +1,7 @@
 import { generateComplete } from './gen/complete';
 import { generateSubgrid } from './gen/subgrid';
+import { generateOdd } from './gen/odd';
+import { generateShadow } from './gen/shadow';
 import { allTransformKeys, mirror, nearMiss, randomPolyomino, rotate, shapeKey } from './gridShapes';
 import { pick, randInt, sample, shuffle } from './random';
 import type {
@@ -1136,6 +1138,8 @@ const GENERATORS: Record<ProceduralSkill, (rng: Rng, d: number) => Question> = {
   cipher: generateCipher,
   subgrid: generateSubgrid,
   complete: generateComplete,
+  odd: generateOdd,
+  shadow: generateShadow,
 };
 
 export const generateQuestion = (rng: Rng, skill: ProceduralSkill, difficulty: number) =>

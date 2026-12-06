@@ -14,6 +14,8 @@ import {
   FigureView,
   PartStripView,
 } from './FigureView';
+import { describeOddItem, OddItemView } from './stimuli/Odd';
+import { describeShadowFigure, ShadowFigureView } from './stimuli/Shadow';
 import { SpeakButton } from './SpeakButton';
 import { GridView, Rows, StimulusView } from './StimulusView';
 import { CompletePieceView, describeCompletePiece } from './stimuli/CompleteView';
@@ -31,6 +33,8 @@ function describeChoice(choice: Choice): string {
   if (choice.type === 'compoundShape') return describeCompoundShape(choice.shape);
   if (choice.type === 'subgridPatch') return describeSubgridPatch(choice.cells);
   if (choice.type === 'completePiece') return describeCompletePiece(choice.piece);
+  if (choice.type === 'oddItem') return describeOddItem(choice.item);
+  if (choice.type === 'shadowFigure') return describeShadowFigure(choice.figure);
   return `${choice.grid.size}x${choice.grid.size} ızgara, ${choice.grid.lit.length} boyalı kutu`;
 }
 
@@ -82,6 +86,8 @@ function ChoiceContent({
   if (choice.type === 'compoundShape') return <CompoundShapeView shape={choice.shape} size={size * 0.82} />;
   if (choice.type === 'subgridPatch') return <SubgridPatchView cells={choice.cells} size={size * 0.8} />;
   if (choice.type === 'completePiece') return <CompletePieceView piece={choice.piece} size={size * 0.82} />;
+  if (choice.type === 'oddItem') return <OddItemView item={choice.item} size={size * 0.84} />;
+  if (choice.type === 'shadowFigure') return <ShadowFigureView figure={choice.figure} size={size * 0.84} />;
   return <GridView grid={choice.grid} size={size * 0.8} />;
 }
 
@@ -157,7 +163,7 @@ export function QuestionCard({
     );
   }
 
-  const hasStimulus = s.type !== 'memory';
+  const hasStimulus = s.type !== 'memory' && s.type !== 'odd';
   const twoCol = landscape && hasStimulus;
   const perRow = question.options.length > 4 ? 3 : 2;
   const optGap = perRow === 3 ? 12 : 16;
