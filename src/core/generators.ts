@@ -1,3 +1,5 @@
+import { generateComplete } from './gen/complete';
+import { generateSubgrid } from './gen/subgrid';
 import { allTransformKeys, mirror, nearMiss, randomPolyomino, rotate, shapeKey } from './gridShapes';
 import { pick, randInt, sample, shuffle } from './random';
 import type {
@@ -54,7 +56,7 @@ function figureDistractors(rng: Rng, correct: Figure, shapes: ShapeKind[], color
   return sample(rng, pool, 3);
 }
 
-function assemble<T>(
+export function assemble<T>(
   rng: Rng,
   skill: Skill,
   difficulty: number,
@@ -1132,6 +1134,8 @@ const GENERATORS: Record<ProceduralSkill, (rng: Rng, d: number) => Question> = {
   rotation: generateRotation,
   analogy: generateAnalogy,
   cipher: generateCipher,
+  subgrid: generateSubgrid,
+  complete: generateComplete,
 };
 
 export const generateQuestion = (rng: Rng, skill: ProceduralSkill, difficulty: number) =>

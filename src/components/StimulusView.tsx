@@ -14,6 +14,8 @@ import {
   FigureView,
   PartStripView,
 } from './FigureView';
+import { CompleteStimulusView } from './stimuli/CompleteView';
+import { SubgridStimulusView } from './stimuli/SubgridView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 
 function Cell({ size, children }: { size: number; children?: ReactNode }) {
@@ -333,6 +335,21 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
           </View>
         )}
       </View>
+    );
+  }
+  if (stimulus.type === 'subgrid') {
+    const viewSize = Math.min(stimW, unit * 3.1, landscape ? height - 180 : height * 0.38);
+    return <SubgridStimulusView size={stimulus.size} cells={stimulus.cells} viewSize={viewSize} />;
+  }
+  if (stimulus.type === 'complete') {
+    const viewSize = Math.min(stimW, unit * 3.0, landscape ? height - 180 : height * 0.38);
+    return (
+      <CompleteStimulusView
+        size={stimulus.size}
+        filled={stimulus.filled}
+        color={stimulus.color}
+        viewSize={viewSize}
+      />
     );
   }
   const size = Math.min(stimW, unit * (stimulus.type === 'memory' ? 3.2 : 2.8));

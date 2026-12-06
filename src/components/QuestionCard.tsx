@@ -16,6 +16,8 @@ import {
 } from './FigureView';
 import { SpeakButton } from './SpeakButton';
 import { GridView, Rows, StimulusView } from './StimulusView';
+import { CompletePieceView, describeCompletePiece } from './stimuli/CompleteView';
+import { describeSubgridPatch, SubgridPatchView } from './stimuli/SubgridView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 import { Button } from './ui';
 
@@ -27,6 +29,8 @@ function describeChoice(choice: Choice): string {
   if (choice.type === 'dotCluster') return describeDotCluster(choice.cluster);
   if (choice.type === 'partStrip') return describePartStrip(choice.strip);
   if (choice.type === 'compoundShape') return describeCompoundShape(choice.shape);
+  if (choice.type === 'subgridPatch') return describeSubgridPatch(choice.cells);
+  if (choice.type === 'completePiece') return describeCompletePiece(choice.piece);
   return `${choice.grid.size}x${choice.grid.size} ızgara, ${choice.grid.lit.length} boyalı kutu`;
 }
 
@@ -76,6 +80,8 @@ function ChoiceContent({
   if (choice.type === 'dotCluster') return <DotClusterView cluster={choice.cluster} size={size * 0.82} />;
   if (choice.type === 'partStrip') return <PartStripView strip={choice.strip} size={size * 0.84} />;
   if (choice.type === 'compoundShape') return <CompoundShapeView shape={choice.shape} size={size * 0.82} />;
+  if (choice.type === 'subgridPatch') return <SubgridPatchView cells={choice.cells} size={size * 0.8} />;
+  if (choice.type === 'completePiece') return <CompletePieceView piece={choice.piece} size={size * 0.82} />;
   return <GridView grid={choice.grid} size={size * 0.8} />;
 }
 
