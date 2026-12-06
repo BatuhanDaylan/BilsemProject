@@ -17,6 +17,8 @@ import {
 import { CompleteStimulusView } from './stimuli/CompleteView';
 import { SubgridStimulusView } from './stimuli/SubgridView';
 import { ShadowSilhouetteView } from './stimuli/Shadow';
+import { AssembleStimulusView } from './stimuli/AssembleView';
+import { CubesStimulusView } from './stimuli/CubesView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 
 function Cell({ size, children }: { size: number; children?: ReactNode }) {
@@ -363,6 +365,10 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
       />
     );
   }
+  if (stimulus.type === 'assemble') {
+    return <AssembleStimulusView pieces={stimulus.pieces} allowRotation={stimulus.allowRotation} />;
+  }
+  if (stimulus.type === 'cubes') return <CubesStimulusView heights={stimulus.heights} />;
   const size = Math.min(stimW, unit * (stimulus.type === 'memory' ? 3.2 : 2.8));
   if ((stimulus.type === 'shape' || stimulus.type === 'compoundShape') && stimulus.mirrorLine) {
     // Izgara + boşluk + ayna çizgisi + "ayna" etiketi stimW'ye sığmalı (telefonda etiket kenardan taşıyordu).

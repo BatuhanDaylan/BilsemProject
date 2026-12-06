@@ -11,6 +11,8 @@ export type Skill =
   | 'complete'
   | 'odd'
   | 'shadow'
+  | 'assemble'
+  | 'cubes'
   | 'verbal';
 
 export const SKILLS: Skill[] = [
@@ -26,6 +28,8 @@ export const SKILLS: Skill[] = [
   'complete',
   'odd',
   'shadow',
+  'assemble',
+  'cubes',
   'verbal',
 ];
 
@@ -48,6 +52,8 @@ export const SKILL_LABELS: Record<Skill, string> = {
   complete: 'Kareyi Tamamla',
   odd: 'Farklı Olanı Bul',
   shadow: 'Gölge Eşleştirme',
+  assemble: 'Parçaları Birleştir',
+  cubes: 'Küp Sayma',
   verbal: 'Sözel Akıl Yürütme',
 };
 
@@ -108,6 +114,9 @@ export type ShadowFigure = {
 /** Görsel bellek sorusunda n×n ızgarada boyalı hücrelerin indeksleri (sıralı). */
 export type Grid = { size: number; lit: number[] };
 
+/** Parçaları birleştir sorusunda size×size renkli hücre ızgarası (satır satır). */
+export type AssembleGrid = { size: number; cells: (ColorKey | null)[] };
+
 /** Şifreleme anahtarı girişi: bir şekil → 1-9 arası benzersiz rakam. */
 export type CipherEntry = { figure: Figure; digit: number };
 
@@ -141,7 +150,9 @@ export type Stimulus =
   | { type: 'subgrid'; size: number; cells: SubgridCell[] }
   | { type: 'complete'; size: number; filled: number[]; color: ColorKey }
   | { type: 'odd' }
-  | { type: 'shadow'; parts: ShadowSilhouettePart[]; mirrored?: boolean };
+  | { type: 'shadow'; parts: ShadowSilhouettePart[]; mirrored?: boolean }
+  | { type: 'assemble'; pieces: AssembleGrid[]; allowRotation: boolean }
+  | { type: 'cubes'; heights: number[][] };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
@@ -155,7 +166,8 @@ export type Choice =
   | { type: 'subgridPatch'; cells: SubgridPatch }
   | { type: 'completePiece'; piece: CompletePiece }
   | { type: 'oddItem'; item: OddItem }
-  | { type: 'shadowFigure'; figure: ShadowFigure };
+  | { type: 'shadowFigure'; figure: ShadowFigure }
+  | { type: 'assembleGrid'; grid: AssembleGrid };
 
 export type Question = {
   id: string;
