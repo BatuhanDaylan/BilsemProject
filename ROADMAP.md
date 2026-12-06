@@ -38,7 +38,7 @@ Hedef: tablette açılan, uyarlanan çalışmayı gösteren uçtan uca akış. *
 ## Faz 1 — MVP (Aralık, ~2 hafta) → sezon içinde mağazada olmak
 Durum (2026-12-02): ✅ Supabase (veli/çocuk/RLS/çevrimdışı kuyruk) · ✅ 7 beceri (ayna, döndürme, sözel eklendi) ·
 ✅ AI soru üretimi (Antigravity CLI / `agy` ile çalışıyor; 10 sözel soru onay bekliyor) + onay script'leri ·
-✅ veli paneli · ✅ deneme: 40 soru, 30 dk (8 prosedürel beceri × 5 zorluk; bankada en az 5 onaylı sözel soru varsa 45) ·
+✅ veli paneli · ✅ deneme: 42 soru, 30 dk (14 prosedürel beceri × kolay/orta/zor; bankada en az 5 onaylı sözel soru varsa 47) ·
 ✅ 88 birim testi (master) · ⏳ kapalı test
 Açık işler: hesap/çocuk silme, şifremi unuttum, veli kapısı, mağaza ayarları (`app.json`), e-posta onayı.
 - Supabase: veli hesabı + çocuk profilleri (KVKK: veri veliye ait, çocukta e-posta yok), ilerleme senkronu.
