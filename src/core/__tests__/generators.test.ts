@@ -1,6 +1,17 @@
 import { generateQuestion, ROTATABLE } from '../generators';
 import { mulberry32 } from '../random';
-import { PROCEDURAL_SKILLS, type Choice, type CipherEntry, type Figure, type Grid, type Question } from '../types';
+import {
+  PROCEDURAL_SKILLS,
+  type Choice,
+  type CipherEntry,
+  type CompoundShape,
+  type DotCluster,
+  type Figure,
+  type Grid,
+  type PartStrip,
+  type Question,
+  type ShapeKind,
+} from '../types';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -10,9 +21,32 @@ import { PROCEDURAL_SKILLS, type Choice, type CipherEntry, type Figure, type Gri
 type Attr = keyof Figure;
 const ATTRS: Attr[] = ['shape', 'color', 'rotation'];
 
-// Şekil dizisi: her özellik ya periyodik (periyot 1-3) ya da (dönme) sabit adımlı artar.
+const figureVisualKey = (f: Figure) =>
+  `${f.shape}:${f.color}:${f.strokeColor ?? ''}:${ROTATABLE.includes(f.shape) ? f.rotation : 0}`;
+
+function choiceVisualKey(c: Choice): string {
+  if (c.type === 'figure') return `figure:${figureVisualKey(c.figure)}`;
+  if (c.type === 'figures') return `figures:${c.figures.map(figureVisualKey).join('|')}`;
+  if (c.type === 'number') return `number:${c.value}`;
+  if (c.type === 'text') return `text:${c.value}`;
+  if (c.type === 'grid') return `grid:${c.grid.size}:${[...c.grid.lit].sort((a, b) => a - b).join(',')}`;
+  if (c.type === 'dotCluster') return `dotCluster:${c.cluster.count}:${c.cluster.corner}:${c.cluster.color}`;
+  if (c.type === 'partStrip')
+    return `partStrip:${c.strip.rows}:${c.strip.colors.join(',')}:${[...c.strip.visible].sort((a, b) => a - b).join(',')}`;
+  return `compound:${c.shape.layers.map((l) => `${l.piece}:${l.color}:${l.flipX ? 1 : 0}:${l.flipY ? 1 : 0}`).join('|')}`;
+}
+
+const BLOCK_DIMS: readonly [number, number][] = [
+  [1, 2],
+  [1, 3],
+  [2, 2],
+  [3, 2],
+  [2, 3],
+];
+
+// Şekil dizisi: her özellik ya periyodik (periyot 1-3) ya da (dönme) sabit adımlı artar; ayrıca AB/ABC/AABB/AAABBB/AABBCC blok örüntüleri.
 function sequenceFits(seq: Figure[]): boolean {
-  return ATTRS.every((a) => {
+  const attrPeriodicOrRot = ATTRS.every((a) => {
     const v = seq.map((f) => f[a]);
     const periodic = [1, 2, 3].some((p) => v.every((x, i) => i < p || x === v[i - p]));
     if (periodic) return true;
@@ -21,6 +55,67 @@ function sequenceFits(seq: Figure[]): boolean {
     const step = (r[1] - r[0] + 360) % 360;
     return r.every((x, i) => i === 0 || (x - r[i - 1] + 360) % 360 === step);
   });
+  if (attrPeriodicOrRot) return true;
+
+  const keys = seq.map(figureVisualKey);
+  return BLOCK_DIMS.some(([k, m]) => {
+    const period = k * m;
+    if (keys.length < period) return false;
+    const reps: string[] = [];
+    for (let b = 0; b < m; b++) {
+      const rep = keys[b * k];
+      for (let j = 1; j < k; j++) {
+        if (keys[b * k + j] !== rep) return false;
+      }
+      reps.push(rep);
+    }
+    if (new Set(reps).size !== m) return false;
+    return keys.every((val, i) => val === keys[i % period]);
+  });
+}
+
+// Sıralı parça eksiltme: sabit sıralamayla her adımda aritmetik ilerleyen tek parça eksilir.
+function partSequenceFits(items: PartStrip[]): boolean {
+  if (items.length < 3) return false;
+  const { rows, colors } = items[0];
+  if (!items.every((it) => it.rows === rows && it.colors[0] === colors[0] && it.colors[1] === colors[1])) {
+    return false;
+  }
+  const removed: number[] = [];
+  for (let i = 0; i < items.length - 1; i++) {
+    const prev = items[i].visible;
+    const next = new Set(items[i + 1].visible);
+    if (!items[i + 1].visible.every((x) => prev.includes(x))) return false;
+    const diff = prev.filter((x) => !next.has(x));
+    if (diff.length !== 1) return false;
+    removed.push(diff[0]);
+  }
+  if (removed.length < 2) return false;
+  const delta = removed[1] - removed[0];
+  return delta !== 0 && removed.every((val, i) => i === 0 || val - removed[i - 1] === delta);
+}
+
+// 3×3 çift kurallı nokta matrisi: sayı ve köşe satır+sütun boyunca doğrusal/mod 4 ilerler.
+function dotMatrixFits(cells: DotCluster[]): boolean {
+  if (cells.length !== 9) return false;
+  const color = cells[0].color;
+  if (!cells.every((c) => c.color === color)) return false;
+  const at = (r: number, c: number) => cells[r * 3 + c];
+  const drCount = at(1, 0).count - at(0, 0).count;
+  const dcCount = at(0, 1).count - at(0, 0).count;
+  if (drCount <= 0 && dcCount <= 0) return false;
+  const drCorner = (at(1, 0).corner - at(0, 0).corner + 4) % 4;
+  const dcCorner = (at(0, 1).corner - at(0, 0).corner + 4) % 4;
+  if (drCorner === 0 && dcCorner === 0) return false;
+
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      const cell = at(r, c);
+      if (cell.count !== at(0, 0).count + r * drCount + c * dcCount) return false;
+      if (cell.corner !== (at(0, 0).corner + r * drCorner + c * dcCorner) % 4) return false;
+    }
+  }
+  return true;
 }
 
 // Matris: her özellik tamamen sabit / satırca sabit / sütunca sabit / latin kare.
@@ -103,13 +198,54 @@ function rotationsOf(g: Grid): string[] {
   return out;
 }
 
-// Görsel benzeşim: şekil ve renk sabit kalır veya A→B ile C→D aynı dönüşümü yapar; açı farkı korunur.
+const POLYGON_SIDES: Partial<Record<ShapeKind, number>> = {
+  triangle: 3,
+  square: 4,
+  pentagon: 5,
+  hexagon: 6,
+};
+
+// Görsel benzeşim: şekil/kenar sayısı, dolgu/kenar rengi (veya takası) ve açı farkı korunur.
 function analogyStepFits(a: Figure, b: Figure, c: Figure, d: Figure): boolean {
-  const shapeOk = a.shape === b.shape ? d.shape === c.shape : c.shape === a.shape && d.shape === b.shape;
-  const colorOk = a.color === b.color ? d.color === c.color : c.color === a.color && d.color === b.color;
-  const delta = (b.rotation - a.rotation + 360) % 360;
-  const rotOk = (d.rotation - c.rotation + 360) % 360 === delta;
+  const sA = POLYGON_SIDES[a.shape];
+  const sB = POLYGON_SIDES[b.shape];
+  const sC = POLYGON_SIDES[c.shape];
+  const sD = POLYGON_SIDES[d.shape];
+  const sameSideDelta =
+    sA !== undefined && sB !== undefined && sC !== undefined && sD !== undefined && sB - sA === sD - sC;
+  const shapeOk =
+    a.shape === b.shape ? d.shape === c.shape : (c.shape === a.shape && d.shape === b.shape) || sameSideDelta;
+
+  let colorOk: boolean;
+  if (a.strokeColor || b.strokeColor || c.strokeColor || d.strokeColor) {
+    if (!a.strokeColor || !b.strokeColor || !c.strokeColor || !d.strokeColor) {
+      colorOk = false;
+    } else if (a.color !== a.strokeColor && b.color === a.strokeColor && b.strokeColor === a.color) {
+      colorOk = c.color !== c.strokeColor && d.color === c.strokeColor && d.strokeColor === c.color;
+    } else {
+      const fillOk = a.color === b.color ? d.color === c.color : c.color === a.color && d.color === b.color;
+      const strokeOk =
+        a.strokeColor === b.strokeColor
+          ? d.strokeColor === c.strokeColor
+          : c.strokeColor === a.strokeColor && d.strokeColor === b.strokeColor;
+      colorOk = fillOk && strokeOk;
+    }
+  } else {
+    colorOk = a.color === b.color ? d.color === c.color : c.color === a.color && d.color === b.color;
+  }
+
+  const rot = (f: Figure) => (ROTATABLE.includes(f.shape) ? f.rotation : 0);
+  const delta = (rot(b) - rot(a) + 360) % 360;
+  const rotOk = (rot(d) - rot(c) + 360) % 360 === delta;
   return shapeOk && colorOk && rotOk;
+}
+
+function compoundMirrorFits(stim: CompoundShape, opt: CompoundShape): boolean {
+  if (stim.layers.length !== opt.layers.length) return false;
+  return stim.layers.every((l, i) => {
+    const o = opt.layers[i];
+    return o.piece === l.piece && o.color === l.color && o.flipX === !l.flipX && o.flipY === l.flipY;
+  });
 }
 
 // Hem yatay (A→B :: C→D) hem dikey (A→C :: B→D) okumada kural tutarlılığı aranır.
@@ -153,9 +289,13 @@ function fits(q: Question, choice: Choice): boolean {
   const s = q.stimulus;
   if (s.type === 'sequence' && choice.type === 'figure')
     return sequenceFits(s.items.map((f) => f ?? choice.figure));
+  if (s.type === 'partSequence' && choice.type === 'partStrip')
+    return partSequenceFits(s.items.map((p) => p ?? choice.strip));
   if (s.type === 'matrix' && choice.type === 'figure') return matrixFits(s.cells.map((f) => f ?? choice.figure));
   if (s.type === 'gridMatrix' && choice.type === 'grid')
     return gridMatrixFits(s.cells.map((g) => g ?? choice.grid));
+  if (s.type === 'dotMatrix' && choice.type === 'dotCluster')
+    return dotMatrixFits(s.cells.map((c) => c ?? choice.cluster));
   if (s.type === 'numbers' && choice.type === 'number') return numbersFit(s.items.map((x) => x ?? choice.value));
   if (s.type === 'memory' && choice.type === 'grid')
     return choice.grid.size === s.grid.size && choice.grid.lit.join() === s.grid.lit.join();
@@ -164,6 +304,8 @@ function fits(q: Question, choice: Choice): boolean {
     if (q.skill === 'mirror') return option === normalize(flip(cellsOf(s.grid), s.grid.size));
     return rotationsOf(s.grid).includes(option); // döndürme: herhangi bir açı doğru sayılır
   }
+  if (s.type === 'compoundShape' && choice.type === 'compoundShape')
+    return compoundMirrorFits(s.shape, choice.shape);
   if (s.type === 'analogy' && choice.type === 'figure') return analogyFits(s.a, s.b, s.c, choice.figure);
   if (s.type === 'cipher') return cipherFits(s.key, s.matchColor, s.query, choice);
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
@@ -173,8 +315,10 @@ describe.each(PROCEDURAL_SKILLS)('%s üreteci', (skill) => {
   test.each([1, 2, 3, 4, 5])('zorluk %i: 200 tohumda tek doğru cevap', (d) => {
     for (let seed = 1; seed <= 200; seed++) {
       const q = generateQuestion(mulberry32(seed), skill, d);
-      expect(q.options).toHaveLength(4);
-      expect(new Set(q.options.map((o) => JSON.stringify(o))).size).toBe(4);
+      const expectedCount = q.stimulus.type === 'dotMatrix' ? 6 : 4;
+      expect(q.options).toHaveLength(expectedCount);
+      expect(new Set(q.options.map((o) => JSON.stringify(o))).size).toBe(expectedCount);
+      expect(new Set(q.options.map(choiceVisualKey)).size).toBe(expectedCount);
       const fitting = q.options.map((o, i) => (fits(q, o) ? i : -1)).filter((i) => i >= 0);
       if (fitting.length !== 1 || fitting[0] !== q.answerIndex) {
         throw new Error(`tohum ${seed}: uyan seçenekler ${fitting}, cevap ${q.answerIndex}\n${JSON.stringify(q)}`);
@@ -209,7 +353,6 @@ test('görsel bellek: ezber süresi tam saniye (geri sayım yanıltmasın)', () 
 });
 
 test('görsel benzeşim: görsel ayrım, dönmeyen şekil koruması ve yatay/dikey tutarlılık', () => {
-  const visualKey = (f: Figure) => `${f.shape}:${f.color}:${ROTATABLE.includes(f.shape) ? f.rotation : 0}`;
   for (let seed = 1; seed <= 200; seed++) {
     for (const d of [1, 2, 3, 4, 5]) {
       const q = generateQuestion(mulberry32(seed), 'analogy', d);
@@ -226,10 +369,12 @@ test('görsel benzeşim: görsel ayrım, dönmeyen şekil koruması ve yatay/dik
       for (const f of [a, b, c, ...optionFigures]) {
         if (!ROTATABLE.includes(f.shape)) expect(f.rotation).toBe(0);
       }
-      expect(new Set(optionFigures.map(visualKey)).size).toBe(4);
-      expect(new Set([a, b, c, correct].map(visualKey)).size).toBe(4);
+      expect(new Set(optionFigures.map(figureVisualKey)).size).toBe(4);
+      expect(new Set([a, b, c, correct].map(figureVisualKey)).size).toBe(4);
       expect(analogyStepFits(a, b, c, correct)).toBe(true);
-      expect(analogyStepFits(a, c, b, correct)).toBe(true);
+      if (a.strokeColor === undefined) {
+        expect(analogyStepFits(a, c, b, correct)).toBe(true);
+      }
     }
   }
 });
@@ -311,10 +456,10 @@ test('şifreleme: anahtar 1-9 tekrarsız, zorluk kuralları ve görsel ayrım', 
 });
 
 test('matris ızgara birleşim (OR/XOR): kural çıkarımı, zorluk dağılımı ve belirsizlik koruması', () => {
-  const counts: Record<number, { matrix: number; gridMatrix: number }> = {
-    3: { matrix: 0, gridMatrix: 0 },
-    4: { matrix: 0, gridMatrix: 0 },
-    5: { matrix: 0, gridMatrix: 0 },
+  const counts: Record<number, { matrix: number; gridMatrix: number; dotMatrix: number }> = {
+    3: { matrix: 0, gridMatrix: 0, dotMatrix: 0 },
+    4: { matrix: 0, gridMatrix: 0, dotMatrix: 0 },
+    5: { matrix: 0, gridMatrix: 0, dotMatrix: 0 },
   };
 
   for (let seed = 1; seed <= 200; seed++) {
@@ -327,6 +472,10 @@ test('matris ızgara birleşim (OR/XOR): kural çıkarımı, zorluk dağılımı
 
       if (q.stimulus.type === 'matrix') {
         counts[d].matrix++;
+        continue;
+      }
+      if (q.stimulus.type === 'dotMatrix') {
+        counts[d].dotMatrix++;
         continue;
       }
 
@@ -394,6 +543,7 @@ test('matris ızgara birleşim (OR/XOR): kural çıkarımı, zorluk dağılımı
   for (const d of [3, 4, 5]) {
     expect(counts[d].matrix).toBeGreaterThan(0);
     expect(counts[d].gridMatrix).toBeGreaterThan(0);
+    if (d >= 4) expect(counts[d].dotMatrix).toBeGreaterThan(0);
   }
 });
 
@@ -401,4 +551,197 @@ test('matris üreteci kötü RNG ile de sonlanır (ızgara matrisi bulunamazsa k
   // Hep 0.1: ızgara matrisi seçilir ama her satır aynı çıkar → sınırsız döngü olmamalı.
   const stuck = () => 0.1;
   for (const d of [3, 4, 5]) expect(generateQuestion(stuck, 'matrix', d).skill).toBe('matrix');
+});
+
+test('analoji varyantları: renk takası ve 2x2 faktöriyel bileşik kurallar üretilir', () => {
+  let colorSwap = 0;
+  let sidesPlusColor = 0;
+  let rotPlusColor = 0;
+
+  for (let seed = 1; seed <= 200; seed++) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      const q = generateQuestion(mulberry32(seed), 'analogy', d);
+      if (q.stimulus.type !== 'analogy') continue;
+      const { a, b, c } = q.stimulus;
+      const figs = q.options.map((o) => {
+        if (o.type !== 'figure') throw new Error('Analogy seçeneği figure olmalı');
+        return o.figure;
+      });
+      const correct = figs[q.answerIndex];
+      const distractors = figs.filter((_, i) => i !== q.answerIndex);
+
+      if (d <= 2 && a.strokeColor !== undefined) {
+        colorSwap++;
+        expect(b.color).toBe(a.strokeColor);
+        expect(b.strokeColor).toBe(a.color);
+        expect(correct.color).toBe(c.strokeColor);
+        expect(correct.strokeColor).toBe(c.color);
+      }
+
+      const sA = POLYGON_SIDES[a.shape];
+      const sB = POLYGON_SIDES[b.shape];
+      if (d >= 3 && sA !== undefined && sB !== undefined && sB - sA === 1 && a.color !== b.color) {
+        sidesPlusColor++;
+        expect(distractors.some((f) => f.shape === correct.shape && f.color === c.color)).toBe(true);
+        expect(distractors.some((f) => f.shape === c.shape && f.color === correct.color)).toBe(true);
+      }
+
+      if (
+        d >= 3 &&
+        a.shape === b.shape &&
+        ROTATABLE.includes(a.shape) &&
+        a.rotation !== b.rotation &&
+        a.color !== b.color
+      ) {
+        rotPlusColor++;
+        expect(distractors.some((f) => f.rotation === correct.rotation && f.color === c.color)).toBe(true);
+        expect(distractors.some((f) => f.rotation === c.rotation && f.color === correct.color)).toBe(true);
+      }
+    }
+  }
+
+  expect(colorSwap).toBeGreaterThan(0);
+  expect(sidesPlusColor).toBeGreaterThan(0);
+  expect(rotPlusColor).toBeGreaterThan(0);
+});
+
+test('matris dotMatrix varyantı: 6 seçenek, köşe/sayı çeldiricileri ve tablo tekrarı', () => {
+  const counts: Record<number, number> = { 4: 0, 5: 0 };
+  for (let seed = 1; seed <= 200; seed++) {
+    for (const d of [4, 5]) {
+      const q = generateQuestion(mulberry32(seed), 'matrix', d);
+      if (q.stimulus.type !== 'dotMatrix') continue;
+      counts[d]++;
+      expect(q.stimulus.cells).toHaveLength(9);
+      expect(q.stimulus.cells[8]).toBeNull();
+      expect(q.options).toHaveLength(6);
+
+      const clusters = q.options.map((o) => {
+        if (o.type !== 'dotCluster') throw new Error('dotMatrix seçeneği dotCluster olmalı');
+        return o.cluster;
+      });
+      const correct = clusters[q.answerIndex];
+      const distractors = clusters.filter((_, i) => i !== q.answerIndex);
+      const shown = q.stimulus.cells.filter((c): c is DotCluster => c !== null);
+
+      expect(distractors.some((x) => x.count === correct.count && x.corner !== correct.corner)).toBe(true);
+      expect(distractors.some((x) => x.corner === correct.corner && x.count !== correct.count)).toBe(true);
+      expect(
+        distractors.some((x) => shown.some((cell) => cell.count === x.count && cell.corner === x.corner)),
+      ).toBe(true);
+    }
+  }
+  expect(counts[4]).toBeGreaterThan(0);
+  expect(counts[5]).toBeGreaterThan(0);
+});
+
+test('örüntü varyantları: blok şablonları, 90° saat yönü asimetrik dönüş ve sıralı parça eksiltme üretilir', () => {
+  const seen = {
+    AB: 0,
+    ABC: 0,
+    AABB: 0,
+    AAABBB: 0,
+    AABBCC: 0,
+    stepArrow90: 0,
+    partRemoval: 0,
+  };
+
+  for (let seed = 1; seed <= 200; seed++) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      const q = generateQuestion(mulberry32(seed), 'pattern', d);
+      if (q.stimulus.type === 'partSequence') {
+        seen.partRemoval++;
+        continue;
+      }
+      if (q.stimulus.type !== 'sequence') continue;
+      const opt = q.options[q.answerIndex];
+      if (opt.type !== 'figure') continue;
+      const full = q.stimulus.items.map((f) => f ?? opt.figure);
+      if (
+        full[0].shape === 'stepArrow' &&
+        full.every((f, i) => i === 0 || (f.rotation - full[i - 1].rotation + 360) % 360 === 90)
+      ) {
+        seen.stepArrow90++;
+      }
+
+      const keys = full.map(figureVisualKey);
+      const matchesBlock = (k: number, m: number) => {
+        const period = k * m;
+        if (keys.length < period) return false;
+        const reps: string[] = [];
+        for (let b = 0; b < m; b++) {
+          const rep = keys[b * k];
+          for (let j = 1; j < k; j++) if (keys[b * k + j] !== rep) return false;
+          reps.push(rep);
+        }
+        return new Set(reps).size === m && keys.every((v, i) => v === keys[i % period]);
+      };
+      if (matchesBlock(1, 2)) seen.AB++;
+      if (matchesBlock(1, 3)) seen.ABC++;
+      if (matchesBlock(2, 2)) seen.AABB++;
+      if (matchesBlock(3, 2)) seen.AAABBB++;
+      if (matchesBlock(2, 3)) seen.AABBCC++;
+    }
+  }
+
+  expect(seen.AB).toBeGreaterThan(0);
+  expect(seen.ABC).toBeGreaterThan(0);
+  expect(seen.AABB).toBeGreaterThan(0);
+  expect(seen.AAABBB).toBeGreaterThan(0);
+  expect(seen.AABBCC).toBeGreaterThan(0);
+  expect(seen.stepArrow90).toBeGreaterThan(0);
+  expect(seen.partRemoval).toBeGreaterThan(0);
+});
+
+test('ayna bileşik şekil varyantı: yüksek zorlukta kısmi yansıma ve dikey çevirme çeldiricileri', () => {
+  const counts: Record<number, number> = { 4: 0, 5: 0 };
+  for (let seed = 1; seed <= 200; seed++) {
+    for (const d of [4, 5]) {
+      const q = generateQuestion(mulberry32(seed), 'mirror', d);
+      if (q.stimulus.type !== 'compoundShape') continue;
+      counts[d]++;
+      const base = q.stimulus.shape;
+      expect(base.layers).toHaveLength(d === 4 ? 2 : 3);
+
+      const shapes = q.options.map((o) => {
+        if (o.type !== 'compoundShape') throw new Error('compoundShape seçeneği bekleniyordu');
+        return o.shape;
+      });
+      const distractors = shapes.filter((_, i) => i !== q.answerIndex);
+
+      const isPartial = (s: CompoundShape) => {
+        const sameOrder = s.layers.every((l, i) => l.piece === base.layers[i].piece && l.color === base.layers[i].color);
+        if (!sameOrder) return false;
+        const flippedCount = s.layers.filter((l, i) => l.flipX !== base.layers[i].flipX).length;
+        return flippedCount > 0 && flippedCount < base.layers.length;
+      };
+      const isVerticalFlip = (s: CompoundShape) => {
+        const rev = [...base.layers].reverse();
+        return s.layers.every(
+          (l, i) => l.piece === rev[i].piece && l.color === rev[i].color && l.flipY === !rev[i].flipY,
+        );
+      };
+
+      expect(distractors.some(isPartial)).toBe(true);
+      expect(distractors.some(isVerticalFlip)).toBe(true);
+    }
+  }
+  expect(counts[4]).toBeGreaterThan(0);
+  expect(counts[5]).toBeGreaterThan(0);
+});
+
+test('yeni ve güncellenen üreteçler sabit RNG ile de sonlanır', () => {
+  const stuckValues = [0, 0.1, 0.5, 0.99];
+  const skills = ['analogy', 'matrix', 'pattern', 'mirror'] as const;
+  for (const val of stuckValues) {
+    const stuck = () => val;
+    for (const skill of skills) {
+      for (const d of [1, 2, 3, 4, 5]) {
+        const q = generateQuestion(stuck, skill, d);
+        expect(q.skill).toBe(skill);
+        expect(q.options.length).toBeGreaterThanOrEqual(4);
+        expect(new Set(q.options.map(choiceVisualKey)).size).toBe(q.options.length);
+      }
+    }
+  }
 });

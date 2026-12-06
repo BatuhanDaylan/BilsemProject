@@ -20,11 +20,32 @@ export const SKILL_LABELS: Record<Skill, string> = {
   verbal: 'Sözel Akıl Yürütme',
 };
 
-export type ShapeKind = 'circle' | 'square' | 'triangle' | 'star' | 'diamond' | 'arrow';
+export type ShapeKind =
+  | 'circle'
+  | 'square'
+  | 'triangle'
+  | 'star'
+  | 'diamond'
+  | 'arrow'
+  | 'pentagon'
+  | 'hexagon'
+  | 'stepArrow';
 export type ColorKey = 'red' | 'blue' | 'green' | 'orange' | 'purple';
 export type Rotation = 0 | 90 | 180 | 270;
 
-export type Figure = { shape: ShapeKind; color: ColorKey; rotation: Rotation };
+export type Figure = { shape: ShapeKind; color: ColorKey; rotation: Rotation; strokeColor?: ColorKey };
+
+/** 3×3 çift kurallı matris hücresi: belirli bir köşeye kümelenmiş noktalar (0: sağ-üst, saat yönü). */
+export type Corner = 0 | 1 | 2 | 3;
+export type DotCluster = { count: number; corner: Corner; color: ColorKey };
+
+/** Sıralı parça eksiltme şekli: rows satır × 2 üçgenlik iki renkli dikey mozaik (çift=sol, tek=sağ). */
+export type PartStrip = { rows: number; colors: [ColorKey, ColorKey]; visible: number[] };
+
+/** Yüksek zorluk ayna sorusu için çok katmanlı asimetrik bileşik şekil. */
+export type AsymmetricPiece = 'rightTri' | 'step' | 'flag' | 'bevel';
+export type CompoundLayer = { piece: AsymmetricPiece; color: ColorKey; flipX: boolean; flipY: boolean };
+export type CompoundShape = { layers: CompoundLayer[] };
 
 /** Görsel bellek sorusunda n×n ızgarada boyalı hücrelerin indeksleri (sıralı). */
 export type Grid = { size: number; lit: number[] };
@@ -46,14 +67,20 @@ export type Stimulus =
       matchColor: boolean;
       query: { kind: 'figures'; figures: Figure[] } | { kind: 'number'; value: number };
     }
-  | { type: 'text'; text: string }; // sözel: soru bankasından
+  | { type: 'text'; text: string } // sözel: soru bankasından
+  | { type: 'dotMatrix'; cells: (DotCluster | null)[] }
+  | { type: 'partSequence'; items: (PartStrip | null)[] }
+  | { type: 'compoundShape'; shape: CompoundShape; mirrorLine?: boolean };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
   | { type: 'figures'; figures: Figure[] }
   | { type: 'number'; value: number }
   | { type: 'grid'; grid: Grid }
-  | { type: 'text'; value: string };
+  | { type: 'text'; value: string }
+  | { type: 'dotCluster'; cluster: DotCluster }
+  | { type: 'partStrip'; strip: PartStrip }
+  | { type: 'compoundShape'; shape: CompoundShape };
 
 export type Question = {
   id: string;
