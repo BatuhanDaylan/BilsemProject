@@ -14,6 +14,7 @@ import {
   FigureView,
   PartStripView,
 } from './FigureView';
+import { ShadowSilhouetteView } from './stimuli/Shadow';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 
 function Cell({ size, children }: { size: number; children?: ReactNode }) {
@@ -333,6 +334,16 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
           </View>
         )}
       </View>
+    );
+  }
+  if (stimulus.type === 'odd') return null;
+  if (stimulus.type === 'shadow') {
+    return (
+      <ShadowSilhouetteView
+        parts={stimulus.parts}
+        mirrored={stimulus.mirrored}
+        size={Math.min(stimW, unit * 2.8)}
+      />
     );
   }
   const size = Math.min(stimW, unit * (stimulus.type === 'memory' ? 3.2 : 2.8));
