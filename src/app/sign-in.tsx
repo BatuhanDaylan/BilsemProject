@@ -1,12 +1,15 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PasswordField } from '@/components/PasswordField';
 import { TextField } from '@/components/TextField';
 import { C, R, S, T, useLayout } from '@/components/theme';
 import { Badge, Button, Card, ScreenTitle } from '@/components/ui';
 import { authErrorMessage, CODE_LENGTH, isValidCode, normalizeCode } from '@/core/authCode';
+import { suggestEmail } from '@/core/emailSuggest';
+import { isStrongEnough, MIN_PASSWORD_LENGTH } from '@/core/password';
 import { resetPassword } from '@/core/passwordReset';
 import { supabase, supabaseConfigError } from '@/data/supabase';
 
@@ -49,6 +52,7 @@ export default function SignIn() {
   const tiny = width < 380;
   const [mode, setMode] = useState<Mode>('in');
   const [email, setEmail] = useState('');
+  const [emailFocused, setEmailFocused] = useState(false);
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -108,8 +112,10 @@ export default function SignIn() {
   const submit = async () => {
     if (busy || busyRef.current) return;
     if (mode !== 'confirm' && mode !== 'reset' && !cleanEmail) return say('E-posta adresinizi girin.');
-    if ((mode === 'in' || mode === 'up') && password.length < 6) {
-      return say('E-posta adresinizi ve en az 6 karakterli şifrenizi girin.');
+    // Girişte eski (6-7 karakterli) şifreler de geçerli; 8 kuralı yalnızca yeni şifrede.
+    if (mode === 'in' && !password) return say('Şifrenizi girin.');
+    if (mode === 'up' && !isStrongEnough(password)) {
+      return say(`Şifreniz en az ${MIN_PASSWORD_LENGTH} karakter olmalı.`);
     }
     if ((mode === 'reset' || mode === 'confirm') && !isValidCode(code)) {
       return say(`E-postanıza gelen ${CODE_LENGTH} haneli kodu girin.`);
@@ -187,6 +193,9 @@ export default function SignIn() {
   const showEmail = mode === 'in' || mode === 'up' || mode === 'forgot';
   const showPassword = mode === 'in' || mode === 'up' || mode === 'reset';
   const showCode = mode === 'reset' || mode === 'confirm';
+  const newPassword = mode === 'up' || mode === 'reset';
+  // Öneri yazarken değil, kutudan çıkınca gösterilir ("gmail.co" yazılırken çıkmasın).
+  const emailSuggestion = showEmail && !emailFocused ? suggestEmail(email) : null;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -235,8 +244,22 @@ export default function SignIn() {
                 keyboardType="email-address"
                 returnKeyType={mode === 'forgot' ? 'done' : 'next'}
                 placeholder="ornek@eposta.com"
+                onFocus={() => setEmailFocused(true)}
+                onBlur={() => setEmailFocused(false)}
                 onSubmitEditing={mode === 'forgot' ? submit : undefined}
               />
+            ) : null}
+            {emailSuggestion ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${emailSuggestion} mu demek istediniz? Düzeltmek için dokunun.`}
+                onPress={() => setEmail(emailSuggestion)}
+                style={({ pressed }) => [styles.suggest, pressed && styles.suggestPressed]}
+              >
+                <Text style={styles.suggestText}>
+                  <Text style={styles.suggestEmail}>{emailSuggestion}</Text> mu demek istediniz?
+                </Text>
+              </Pressable>
             ) : null}
             {showCode ? (
               <TextField
@@ -253,15 +276,15 @@ export default function SignIn() {
               />
             ) : null}
             {showPassword ? (
-              <TextField
+              <PasswordField
                 label={mode === 'reset' ? 'Yeni şifre' : 'Şifre'}
                 value={password}
                 onChangeText={setPassword}
                 editable={!busy}
-                secureTextEntry
+                hint={newPassword}
                 autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
+                textContentType={mode === 'in' ? 'password' : 'newPassword'}
                 returnKeyType="done"
-                placeholder="En az 6 karakter"
                 onSubmitEditing={submit}
               />
             ) : null}
@@ -368,6 +391,26 @@ const styles = StyleSheet.create({
   },
   cardLead: {
     ...T.caption,
+  },
+  suggest: {
+    alignSelf: 'flex-start',
+    marginTop: -S.xs,
+    paddingVertical: S.xs,
+    paddingHorizontal: S.sm,
+    borderRadius: R.sm,
+    backgroundColor: C.warmSoft,
+  },
+  suggestPressed: {
+    opacity: 0.8,
+  },
+  suggestText: {
+    ...T.caption,
+    color: C.text,
+  },
+  suggestEmail: {
+    fontWeight: '700',
+    color: C.primary,
+    textDecorationLine: 'underline',
   },
   messageBox: {
     backgroundColor: C.dangerBg,

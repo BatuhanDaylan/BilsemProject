@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ChangePasswordCard } from '@/components/ChangePasswordCard';
 import { DailyBars } from '@/components/DailyBars';
 import { confirmDestructive, notify } from '@/components/dialogs';
 import { ParentGate } from '@/components/ParentGate';
@@ -335,6 +336,8 @@ export default function Parent() {
             </Card>
           </>
         ) : null}
+
+        {session?.user.email ? <ChangePasswordCard email={session.user.email} disabled={deleting} /> : null}
 
         {children ? (
           <Card>

@@ -23,7 +23,7 @@ describe('isValidCode: tam 6 rakam', () => {
 describe('authErrorMessage: Supabase hata kodu → Türkçe', () => {
   test('mevcut giriş/kayıt hataları korunur', () => {
     expect(authErrorMessage('invalid_credentials', 'x')).toBe('E-posta veya şifre hatalı.');
-    expect(authErrorMessage('weak_password', 'x')).toMatch(/en az 6 karakter/);
+    expect(authErrorMessage('weak_password', 'x')).toMatch(/en az 8 karakter/);
     expect(authErrorMessage('validation_failed', 'x')).toMatch(/geçerli.*e-posta/i);
   });
   test('kod akışı hataları Türkçe', () => {
