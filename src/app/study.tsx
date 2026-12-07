@@ -7,6 +7,7 @@ import { QuestionCard } from '@/components/QuestionCard';
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
 import { Badge, Button, Difficulty, LoadingState } from '@/components/ui';
 import type { Profile } from '@/core/adaptive';
+import { CATEGORY_LABELS, isCategory } from '@/core/categories';
 import { nextQuestion, parseLevel } from '@/core/next';
 import { mulberry32 } from '@/core/random';
 import { shouldAutoSpeak } from '@/core/speech';
@@ -40,8 +41,13 @@ export default function Study() {
 
 /** Uyarlanan çalışma: her cevaptan sonra yetenek güncellenir, sıradaki soru ona göre seçilir. */
 function StudySession() {
-  const { focus: focusParam, level: levelParam } = useLocalSearchParams<{ focus?: string; level?: string }>();
+  const {
+    focus: focusParam,
+    level: levelParam,
+    category: categoryParam,
+  } = useLocalSearchParams<{ focus?: string; level?: string; category?: string }>();
   const focus = SKILLS.find((s) => s === focusParam) as Skill | undefined;
+  const category = isCategory(categoryParam) ? categoryParam : undefined;
   const level = parseLevel(levelParam);
   const { child } = useSession();
   const autoSpeak = shouldAutoSpeak(child?.grade);
@@ -50,7 +56,7 @@ function StudySession() {
 
   const bank = useBank();
   const [recent] = useState<string[]>(() => []); // yakın zamanda gösterilen banka soruları
-  const next = (p: Profile) => nextQuestion(rng, p, bank, recent, focus, level);
+  const next = (p: Profile) => nextQuestion(rng, p, bank, recent, focus, level, category);
   const [question, setQuestion] = useState(() => next(profile));
   const [answers, setAnswers] = useState<Answer[]>([]);
 
@@ -71,6 +77,7 @@ function StudySession() {
   const compact = width < 600;
   const correctCount = answers.filter((a) => a.correct).length;
   const streakLabel = streakBadgeLabel(currentStreak(answers));
+  const focusBadge = category ? CATEGORY_LABELS[category] : focus ? 'Odak' : null;
 
   return (
     <SafeAreaView style={styles.page}>
@@ -79,7 +86,7 @@ function StudySession() {
           <View style={styles.headerTop}>
             <View style={[styles.skillRow, styles.skillRowCompact]}>
               <Text style={styles.skill}>{SKILL_LABELS[question.skill]}</Text>
-              {focus ? <Badge label="Odak" tone="accent" /> : null}
+              {focusBadge ? <Badge label={focusBadge} tone="accent" /> : null}
               {level ? <Badge label="Sabit seviye" tone="accent" /> : null}
             </View>
             <View style={styles.finishWrap}>
@@ -99,7 +106,7 @@ function StudySession() {
           <View style={styles.meta}>
             <View style={styles.skillRow}>
               <Text style={styles.skill}>{SKILL_LABELS[question.skill]}</Text>
-              {focus ? <Badge label="Odak" tone="accent" /> : null}
+              {focusBadge ? <Badge label={focusBadge} tone="accent" /> : null}
               {level ? <Badge label="Sabit seviye" tone="accent" /> : null}
             </View>
             <Difficulty level={question.difficulty} />

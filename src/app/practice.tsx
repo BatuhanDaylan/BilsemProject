@@ -5,8 +5,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
 import { Button, Card, Difficulty, ScreenTitle } from '@/components/ui';
+import { CATEGORIES, CATEGORY_LABELS, CATEGORY_SKILLS, type Category } from '@/core/categories';
 import { PROCEDURAL_SKILLS, SKILL_LABELS, SKILLS, type Skill } from '@/core/types';
 import { useBank } from '@/state/bank';
+
+type TopicSelection =
+  | { kind: 'mixed' }
+  | { kind: 'category'; category: Category }
+  | { kind: 'skill'; skill: Skill };
 
 const LEVELS = [
   { level: 1, label: 'Çok kolay' },
@@ -21,9 +27,18 @@ export default function Practice() {
   const { landscape, width } = useLayout();
   const narrow = width < 420;
   const availableSkills: readonly Skill[] = bank.length > 0 ? SKILLS : PROCEDURAL_SKILLS;
-  const [focus, setFocus] = useState<Skill | null>(null);
+  const categorySections = CATEGORIES.map((category) => ({
+    category,
+    skills: CATEGORY_SKILLS[category].filter((s) => availableSkills.includes(s)),
+  })).filter((sec) => sec.skills.length > 0);
+  const [selection, setSelection] = useState<TopicSelection>({ kind: 'mixed' });
   const [level, setLevel] = useState<number | null>(null);
-  const selectedFocus = focus && availableSkills.includes(focus) ? focus : null;
+  const effectiveSelection: TopicSelection =
+    selection.kind === 'skill' && !availableSkills.includes(selection.skill)
+      ? { kind: 'mixed' }
+      : selection.kind === 'category' && !categorySections.some((sec) => sec.category === selection.category)
+        ? { kind: 'mixed' }
+        : selection;
 
   const leave = () => {
     if (router.canGoBack()) {
@@ -34,8 +49,9 @@ export default function Practice() {
   };
 
   const start = () => {
-    const params: { focus?: Skill; level?: string } = {};
-    if (selectedFocus) params.focus = selectedFocus;
+    const params: { category?: Category; focus?: Skill; level?: string } = {};
+    if (effectiveSelection.kind === 'category') params.category = effectiveSelection.category;
+    if (effectiveSelection.kind === 'skill') params.focus = effectiveSelection.skill;
     if (level !== null) params.level = String(level);
     if (Object.keys(params).length) {
       router.push({ pathname: '/study', params });
@@ -43,11 +59,6 @@ export default function Practice() {
       router.push('/study');
     }
   };
-
-  const skillOptions: { key: Skill | null; label: string }[] = [
-    { key: null, label: 'Karışık' },
-    ...availableSkills.map((s) => ({ key: s, label: SKILL_LABELS[s] })),
-  ];
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -69,30 +80,81 @@ export default function Practice() {
             <View style={styles.sectionHead}>
               <Text style={styles.sectionTitle}>Konu</Text>
               <Text style={styles.sectionSub}>
-                Tek bir beceriye odaklanabilir ya da hepsinden karışık çalışabilirsin.
+                Bir kategoriye, tek bir beceriye odaklanabilir ya da hepsinden karışık çalışabilirsin.
               </Text>
             </View>
-            <View style={styles.skillGrid}>
-              {skillOptions.map((item) => {
-                const selected = item.key === selectedFocus;
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: effectiveSelection.kind === 'mixed' }}
+              accessibilityLabel="Karışık (tüm konular)"
+              onPress={() => setSelection({ kind: 'mixed' })}
+              style={({ pressed }) => [
+                styles.mixedChip,
+                effectiveSelection.kind === 'mixed' && styles.skillChipOn,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.skillChipText,
+                  effectiveSelection.kind === 'mixed' && styles.skillChipTextOn,
+                ]}
+              >
+                Karışık (tüm konular)
+              </Text>
+            </Pressable>
+            <View style={styles.categoryList}>
+              {categorySections.map(({ category, skills }) => {
+                const categorySelected =
+                  effectiveSelection.kind === 'category' && effectiveSelection.category === category;
                 return (
-                  <Pressable
-                    key={item.key ?? 'mixed'}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={item.label}
-                    onPress={() => setFocus(item.key)}
-                    style={({ pressed }) => [
-                      styles.skillChip,
-                      narrow && styles.skillChipNarrow,
-                      selected && styles.skillChipOn,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={[styles.skillChipText, selected && styles.skillChipTextOn]}>
-                      {item.label}
-                    </Text>
-                  </Pressable>
+                  <View key={category} style={styles.categorySection}>
+                    <View style={styles.categoryHeader}>
+                      <Text accessibilityRole="header" style={styles.categoryTitle}>
+                        {CATEGORY_LABELS[category]}
+                      </Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: categorySelected }}
+                        accessibilityLabel={`${CATEGORY_LABELS[category]}, tümü`}
+                        onPress={() => setSelection({ kind: 'category', category })}
+                        style={({ pressed }) => [
+                          styles.allChip,
+                          categorySelected && styles.skillChipOn,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <Text style={[styles.allChipText, categorySelected && styles.skillChipTextOn]}>
+                          Tümü
+                        </Text>
+                      </Pressable>
+                    </View>
+                    <View style={styles.skillGrid}>
+                      {skills.map((skill) => {
+                        const skillSelected =
+                          effectiveSelection.kind === 'skill' && effectiveSelection.skill === skill;
+                        return (
+                          <Pressable
+                            key={skill}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: skillSelected }}
+                            accessibilityLabel={SKILL_LABELS[skill]}
+                            onPress={() => setSelection({ kind: 'skill', skill })}
+                            style={({ pressed }) => [
+                              styles.skillChip,
+                              narrow && styles.skillChipNarrow,
+                              skillSelected && styles.skillChipOn,
+                              pressed && styles.pressed,
+                            ]}
+                          >
+                            <Text style={[styles.skillChipText, skillSelected && styles.skillChipTextOn]}>
+                              {SKILL_LABELS[skill]}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
                 );
               })}
             </View>
@@ -230,6 +292,60 @@ const styles = StyleSheet.create({
   sectionSub: {
     ...T.caption,
   },
+  mixedChip: {
+    width: '100%',
+    minHeight: 48,
+    paddingVertical: S.sm,
+    paddingHorizontal: S.md,
+    borderRadius: R.md,
+    borderWidth: 2,
+    borderBottomWidth: 4,
+    borderColor: C.border,
+    backgroundColor: C.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...SHADOW.card,
+  },
+  categoryList: {
+    gap: S.md,
+  },
+  categorySection: {
+    gap: S.sm,
+    borderTopWidth: 1,
+    borderTopColor: C.border,
+    paddingTop: S.sm,
+  },
+  categoryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: S.xs,
+  },
+  categoryTitle: {
+    ...T.label,
+    color: C.text,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  allChip: {
+    minHeight: 40,
+    paddingHorizontal: S.md,
+    paddingVertical: 6,
+    borderRadius: R.pill,
+    borderWidth: 2,
+    borderBottomWidth: 3,
+    borderColor: C.border,
+    backgroundColor: C.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  allChipText: {
+    ...T.caption,
+    fontWeight: '700',
+    color: C.text,
+  },
   skillGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -262,6 +378,8 @@ const styles = StyleSheet.create({
     ...T.label,
     color: C.text,
     textAlign: 'center',
+    flexShrink: 1,
+    maxWidth: '100%',
   },
   skillChipTextOn: {
     color: C.primaryText,
