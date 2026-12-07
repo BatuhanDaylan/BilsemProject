@@ -13,6 +13,8 @@ export type Skill =
   | 'shadow'
   | 'assemble'
   | 'cubes'
+  | 'hidden'
+  | 'count'
   | 'verbal';
 
 export const SKILLS: Skill[] = [
@@ -30,6 +32,8 @@ export const SKILLS: Skill[] = [
   'shadow',
   'assemble',
   'cubes',
+  'hidden',
+  'count',
   'verbal',
 ];
 
@@ -54,6 +58,8 @@ export const SKILL_LABELS: Record<Skill, string> = {
   shadow: 'Gölge Eşleştirme',
   assemble: 'Parçaları Birleştir',
   cubes: 'Küp Sayma',
+  hidden: 'Gizli Şifre',
+  count: 'Şekil Sayma',
   verbal: 'Sözel Akıl Yürütme',
 };
 
@@ -129,6 +135,34 @@ export type SubgridPatch = [SubgridCell, SubgridCell, SubgridCell, SubgridCell];
 /** Kareyi Tamamla: konum normalize edilmiş (minR=0, minC=0) satır×sütun birim kare parçası. */
 export type CompletePiece = { rows: number; cols: number; cells: number[]; color: ColorKey };
 
+/** Gizli Şifre: üstüne yarı saydam dalgalı şerit ve lekeler çizilen şifre dizgesi. */
+export type HiddenBand = {
+  y: number;
+  amp: number;
+  phase: number;
+  strokeWidth: number;
+  color: ColorKey;
+  opacity: number;
+};
+export type HiddenBlob = {
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
+  angle: number;
+  color: ColorKey;
+  opacity: number;
+};
+export type HiddenGlyph = {
+  char: string;
+  angle: number;
+  dy: number;
+};
+
+/** Şekil Sayma: çizgi parçalarından oluşan geometrik şekil (kare veya üçgen sayımı). */
+export type CountTarget = 'square' | 'triangle';
+export type CountSegment = { x1: number; y1: number; x2: number; y2: number };
+
 export type Stimulus =
   | { type: 'sequence'; items: (Figure | null)[] }
   | { type: 'matrix'; cells: (Figure | null)[] } // 9 hücre, satır satır
@@ -152,7 +186,9 @@ export type Stimulus =
   | { type: 'odd' }
   | { type: 'shadow'; parts: ShadowSilhouettePart[]; mirrored?: boolean }
   | { type: 'assemble'; pieces: AssembleGrid[]; allowRotation: boolean }
-  | { type: 'cubes'; heights: number[][] };
+  | { type: 'cubes'; heights: number[][] }
+  | { type: 'hidden'; code: string; glyphs: HiddenGlyph[]; bands: HiddenBand[]; blobs: HiddenBlob[] }
+  | { type: 'count'; target: CountTarget; width: number; height: number; segments: CountSegment[]; color: ColorKey };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }

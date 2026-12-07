@@ -18,6 +18,8 @@ import {
 } from '../types';
 import { assembleChoiceKey, assembleFits } from './solvers/assemble';
 import { cubesFits } from './solvers/cubes';
+import { hiddenFits } from './solvers/hidden';
+import { countFits } from './solvers/count';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -326,6 +328,8 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'assemble' && choice.type === 'assembleGrid')
     return assembleFits(s.pieces, s.allowRotation, choice.grid);
   if (s.type === 'cubes' && choice.type === 'number') return cubesFits(s.heights, choice.value);
+  if (s.type === 'hidden' && choice.type === 'text') return hiddenFits(s, choice.value);
+  if (s.type === 'count' && choice.type === 'number') return countFits(s, choice.value);
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 
