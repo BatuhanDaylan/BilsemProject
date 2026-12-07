@@ -12,7 +12,7 @@ export const CATEGORIES: readonly Category[] = ['pattern', 'relation', 'matrix',
 export const CATEGORY_LABELS: Record<Category, string> = {
   pattern: 'Örüntü',
   relation: 'Benzetim ve Sınıflama',
-  matrix: 'Matris',
+  matrix: 'Matris ve Akıl Yürütme',
   completion: 'Şekil Tamamlama',
   spatial: '3 Boyut ve Uzamsal',
   memory: 'Hafıza ve Dikkat',
