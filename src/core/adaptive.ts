@@ -1,3 +1,4 @@
+import { CATEGORIES, categoryOf, type Category } from './categories';
 import { SKILLS, type Rng, type Skill } from './types';
 
 export type SkillStat = { ability: number; attempts: number; correct: number };
@@ -52,21 +53,48 @@ export function update(profile: Profile, skill: Skill, difficulty: number, corre
   };
 }
 
-/**
- * Sıradaki beceri: önce soğuk başlangıç, sonra zayıf olana ağırlıklı rastgele.
- * `available`: o an soru üretilebilen beceriler (ör. soru bankası boşsa sözel hariç).
- */
-export function pickSkill(profile: Profile, rng: Rng, focus?: Skill, available: readonly Skill[] = SKILLS): Skill {
-  if (focus && available.includes(focus) && rng() < 0.7) return focus;
-  const cold = available.filter((s) => profile[s].attempts < COLD_START);
-  if (cold.length) return cold[Math.floor(rng() * cold.length)];
-  const weights = available.map((s) => (MAX + 0.5 - profile[s].ability) ** 2);
-  let r = rng() * weights.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < available.length; i++) {
-    r -= weights[i];
-    if (r <= 0) return available[i];
+function pickWeighted<T>(items: readonly T[], weight: (t: T) => number, rng: Rng): T {
+  const ws = items.map(weight);
+  let r = rng() * ws.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < items.length; i++) {
+    r -= ws[i];
+    if (r <= 0) return items[i];
   }
-  return available[available.length - 1];
+  return items[items.length - 1];
+}
+
+/**
+ * Sıradaki beceri, iki aşamada: önce müfredat kategorisi, sonra kategorideki beceri. Böylece çok becerili bir
+ * kategori (ör. 4 becerili uzamsal) karışık çalışmada payından fazla soru almaz.
+ * Soğuk başlangıç: denenmemiş becerisi olan kategoriler önce. Sonra zayıflığa ağırlıklı rastgele (kategori ağırlığı =
+ * becerilerinin ortalama ağırlığı).
+ * `available`: o an soru üretilebilen beceriler (ör. soru bankası boşsa sözel hariç).
+ * `category`: verilirse yalnızca o kategorinin becerileri (kategoride uygun beceri yoksa yok sayılır).
+ */
+export function pickSkill(
+  profile: Profile,
+  rng: Rng,
+  focus?: Skill,
+  available: readonly Skill[] = SKILLS,
+  category?: Category,
+): Skill {
+  if (focus && available.includes(focus) && rng() < 0.7) return focus;
+  const inCategory = category ? available.filter((s) => categoryOf(s) === category) : [];
+  const pool = inCategory.length ? inCategory : available;
+  const skillsOf = (c: Category) => pool.filter((s) => categoryOf(s) === c);
+  const cats = CATEGORIES.filter((c) => skillsOf(c).length > 0);
+  const isCold = (s: Skill) => profile[s].attempts < COLD_START;
+  const coldCats = cats.filter((c) => skillsOf(c).some(isCold));
+  if (coldCats.length) {
+    const cold = skillsOf(coldCats[Math.floor(rng() * coldCats.length)]).filter(isCold);
+    return cold[Math.floor(rng() * cold.length)];
+  }
+  const weight = (s: Skill) => (MAX + 0.5 - profile[s].ability) ** 2;
+  const cat = pickWeighted(cats, (c) => {
+    const ss = skillsOf(c);
+    return ss.reduce((a, s) => a + weight(s), 0) / ss.length;
+  }, rng);
+  return pickWeighted(skillsOf(cat), weight, rng);
 }
 
 /** En az bir kez denenmiş beceriler içinde en düşük yetenek. */

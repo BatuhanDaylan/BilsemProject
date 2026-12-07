@@ -1,4 +1,5 @@
 import { pickSkill, targetDifficulty, type Profile } from './adaptive';
+import type { Category } from './categories';
 import { bankId, pickBankQuestion, type BankQuestion } from './bank';
 import { generateQuestion } from './generators';
 import { BANK_SKILLS, PROCEDURAL_SKILLS, SKILLS, type ProceduralSkill, type Question, type Rng, type Skill } from './types';
@@ -20,6 +21,7 @@ export function parseLevel(raw: unknown): number | undefined {
  * Uyarlanan çalışmada sıradaki soru. Soru bankası boşsa sözel beceri hiç seçilmez.
  * `recent`: yakın zamanda gösterilen banka soruları (tekrarı azaltır); fonksiyon günceller.
  * `level`: verilirse (1-5) zorluk sabit kalır; verilmezse uyarlama motoru belirler.
+ * `category`: verilirse sorular yalnızca o müfredat kategorisinden gelir.
  */
 export function nextQuestion(
   rng: Rng,
@@ -28,9 +30,10 @@ export function nextQuestion(
   recent: string[],
   focus?: Skill,
   level?: number,
+  category?: Category,
 ): Question {
   const available = bank.length ? SKILLS : PROCEDURAL_SKILLS;
-  const skill = pickSkill(profile, rng, focus, available);
+  const skill = pickSkill(profile, rng, focus, available, category);
   const fixedLevel = parseLevel(level);
   const difficulty = fixedLevel ?? targetDifficulty(profile[skill].ability);
   if ((BANK_SKILLS as readonly Skill[]).includes(skill)) {
