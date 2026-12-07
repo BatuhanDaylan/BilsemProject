@@ -18,8 +18,10 @@ import { describeOddItem, OddItemView } from './stimuli/Odd';
 import { describeShadowFigure, ShadowFigureView } from './stimuli/Shadow';
 import { SpeakButton } from './SpeakButton';
 import { AssembleGridView, describeAssembleGrid } from './stimuli/AssembleView';
+import { ClosureFigureView, describeClosureFigure } from './stimuli/ClosureView';
 import { GridView, Rows, StimulusView } from './StimulusView';
 import { CompletePieceView, describeCompletePiece } from './stimuli/CompleteView';
+import { describePuzzlePiece, PuzzlePieceView } from './stimuli/PuzzleView';
 import { describeSubgridPatch, SubgridPatchView } from './stimuli/SubgridView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 import { Button } from './ui';
@@ -37,6 +39,8 @@ function describeChoice(choice: Choice): string {
   if (choice.type === 'oddItem') return describeOddItem(choice.item);
   if (choice.type === 'shadowFigure') return describeShadowFigure(choice.figure);
   if (choice.type === 'assembleGrid') return describeAssembleGrid(choice.grid);
+  if (choice.type === 'closureFigure') return describeClosureFigure(choice.figure);
+  if (choice.type === 'puzzlePiece') return describePuzzlePiece(choice.piece);
   return `${choice.grid.size}x${choice.grid.size} ızgara, ${choice.grid.lit.length} boyalı kutu`;
 }
 
@@ -91,6 +95,8 @@ function ChoiceContent({
   if (choice.type === 'oddItem') return <OddItemView item={choice.item} size={size * 0.84} />;
   if (choice.type === 'shadowFigure') return <ShadowFigureView figure={choice.figure} size={size * 0.84} />;
   if (choice.type === 'assembleGrid') return <AssembleGridView grid={choice.grid} size={size * 0.82} />;
+  if (choice.type === 'closureFigure') return <ClosureFigureView figure={choice.figure} size={size * 0.84} />;
+  if (choice.type === 'puzzlePiece') return <PuzzlePieceView piece={choice.piece} size={size * 0.84} />;
   return <GridView grid={choice.grid} size={size * 0.8} />;
 }
 

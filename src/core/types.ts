@@ -13,6 +13,8 @@ export type Skill =
   | 'shadow'
   | 'assemble'
   | 'cubes'
+  | 'closure'
+  | 'puzzle'
   | 'verbal';
 
 export const SKILLS: Skill[] = [
@@ -30,6 +32,8 @@ export const SKILLS: Skill[] = [
   'shadow',
   'assemble',
   'cubes',
+  'closure',
+  'puzzle',
   'verbal',
 ];
 
@@ -54,6 +58,8 @@ export const SKILL_LABELS: Record<Skill, string> = {
   shadow: 'Gölge Eşleştirme',
   assemble: 'Parçaları Birleştir',
   cubes: 'Küp Sayma',
+  closure: 'Görsel Tamamlama',
+  puzzle: 'Yapboz',
   verbal: 'Sözel Akıl Yürütme',
 };
 
@@ -129,6 +135,26 @@ export type SubgridPatch = [SubgridCell, SubgridCell, SubgridCell, SubgridCell];
 /** Kareyi Tamamla: konum normalize edilmiş (minR=0, minC=0) satır×sütun birim kare parçası. */
 export type CompletePiece = { rows: number; cols: number; cells: number[]; color: ColorKey };
 
+/** Görsel tamamlama: kısmen beyaz maskeyle örtülü parametrik figür. */
+export type ClosureTheme = 'owl' | 'robot' | 'fish';
+export type ClosureTop = 'a' | 'b' | 'c';
+export type ClosureEyes = 'open' | 'closed' | 'glasses';
+export type ClosurePattern = 'plain' | 'stripes' | 'dots' | 'diamond';
+export type ClosureExtra = 'a' | 'b' | 'c';
+export type ClosureFigure = {
+  theme: ClosureTheme;
+  color: ColorKey;
+  top: ClosureTop;
+  eyes: ClosureEyes;
+  pattern: ClosurePattern;
+  extra: ClosureExtra;
+};
+export type ClosureMaskRect = { x: number; y: number; w: number; h: number };
+
+/** Yapboz: düz kesimlerle bölünmüş poligon parçalar. */
+export type PuzzlePoint = [number, number];
+export type PuzzlePiece = { points: PuzzlePoint[]; color: ColorKey };
+
 export type Stimulus =
   | { type: 'sequence'; items: (Figure | null)[] }
   | { type: 'matrix'; cells: (Figure | null)[] } // 9 hücre, satır satır
@@ -152,7 +178,9 @@ export type Stimulus =
   | { type: 'odd' }
   | { type: 'shadow'; parts: ShadowSilhouettePart[]; mirrored?: boolean }
   | { type: 'assemble'; pieces: AssembleGrid[]; allowRotation: boolean }
-  | { type: 'cubes'; heights: number[][] };
+  | { type: 'cubes'; heights: number[][] }
+  | { type: 'closure'; figure: ClosureFigure; masks: ClosureMaskRect[] }
+  | { type: 'puzzle'; regions: PuzzlePoint[][]; targetIndex: number };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
@@ -167,7 +195,9 @@ export type Choice =
   | { type: 'completePiece'; piece: CompletePiece }
   | { type: 'oddItem'; item: OddItem }
   | { type: 'shadowFigure'; figure: ShadowFigure }
-  | { type: 'assembleGrid'; grid: AssembleGrid };
+  | { type: 'assembleGrid'; grid: AssembleGrid }
+  | { type: 'closureFigure'; figure: ClosureFigure }
+  | { type: 'puzzlePiece'; piece: PuzzlePiece };
 
 export type Question = {
   id: string;

@@ -17,7 +17,9 @@ import {
   type ShapeKind,
 } from '../types';
 import { assembleChoiceKey, assembleFits } from './solvers/assemble';
+import { closureChoiceVisualKey, closureFits } from './solvers/closure';
 import { cubesFits } from './solvers/cubes';
+import { puzzleChoiceVisualKey, puzzleFits } from './solvers/puzzle';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -44,6 +46,8 @@ function choiceVisualKey(c: Choice): string {
   if (c.type === 'oddItem') return oddChoiceVisualKey(c.item);
   if (c.type === 'shadowFigure') return shadowChoiceVisualKey(c.figure);
   if (c.type === 'assembleGrid') return assembleChoiceKey(c.grid);
+  if (c.type === 'closureFigure') return closureChoiceVisualKey(c.figure);
+  if (c.type === 'puzzlePiece') return puzzleChoiceVisualKey(c.piece);
   return `compound:${c.shape.layers.map((l) => `${l.piece}:${l.color}:${l.flipX ? 1 : 0}:${l.flipY ? 1 : 0}`).join('|')}`;
 }
 
@@ -326,6 +330,8 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'assemble' && choice.type === 'assembleGrid')
     return assembleFits(s.pieces, s.allowRotation, choice.grid);
   if (s.type === 'cubes' && choice.type === 'number') return cubesFits(s.heights, choice.value);
+  if (s.type === 'closure' && choice.type === 'closureFigure') return closureFits(s, choice.figure);
+  if (s.type === 'puzzle' && choice.type === 'puzzlePiece') return puzzleFits(s, choice.piece);
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 
