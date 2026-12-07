@@ -1,3 +1,4 @@
+import { EMOJI_ODD_ITEMS, type EmojiOddTag } from '../../gen/relationData';
 import type { Choice, OddItem, OddShapeKind, Question } from '../../types';
 
 const CHIRAL_SHAPES: readonly OddShapeKind[] = ['stepArrow', 'flag', 'fBlock', 'lBlock'];
@@ -91,10 +92,26 @@ function violatesCommonRule(rest: OddItem[], odd: OddItem): boolean {
   return false;
 }
 
+const EMOJI_TAG_MAP = new Map<string, ReadonlySet<EmojiOddTag>>(
+  EMOJI_ODD_ITEMS.map((entry) => [entry.item.emoji, new Set(entry.tags)]),
+);
+const ALL_EMOJI_ODD_TAGS: readonly EmojiOddTag[] = [...new Set(EMOJI_ODD_ITEMS.flatMap((entry) => entry.tags))];
+
+function emojiOddFits(q: Question, idx: number): boolean {
+  const tagSets = q.options.map((o) => (o.type === 'emoji' ? EMOJI_TAG_MAP.get(o.item.emoji) : undefined));
+  if (tagSets.some((s) => s === undefined)) return false;
+  const typed = tagSets as ReadonlySet<EmojiOddTag>[];
+  const oddTags = typed[idx];
+  const restSets = typed.filter((_, i) => i !== idx);
+  return ALL_EMOJI_ODD_TAGS.some((tag) => !oddTags.has(tag) && restSets.every((s) => s.has(tag)));
+}
+
 export function oddFits(q: Question, choice: Choice): boolean {
-  if (q.stimulus.type !== 'odd' || choice.type !== 'oddItem') return false;
+  if (q.stimulus.type !== 'odd') return false;
   const idx = q.options.indexOf(choice);
   if (idx < 0) return false;
+  if (choice.type === 'emoji') return emojiOddFits(q, idx);
+  if (choice.type !== 'oddItem') return false;
   const items = q.options.map((o) => (o.type === 'oddItem' ? o.item : null));
   if (items.some((x) => x === null)) return false;
   const typed = items as OddItem[];
@@ -121,4 +138,39 @@ test('odd çözücüsü temel kural ayrımını doğrular', () => {
     answerIndex: 3,
   };
   expect(q.options.map((o) => oddFits(q, o))).toEqual([false, false, false, true]);
+});
+
+test('odd çözücüsü resimli soruda tek ortak etiket ayrımını ve ikincil renk çakışmasını yakalar', () => {
+  const unique: Question = {
+    id: 'smoke-odd-emoji-ok',
+    skill: 'odd',
+    difficulty: 1,
+    prompt: 'Hangisi diğerlerinden farklı?',
+    stimulus: { type: 'odd' },
+    options: [
+      { type: 'emoji', item: { emoji: '🍎', label: 'Elma' } },
+      { type: 'emoji', item: { emoji: '🍌', label: 'Muz' } },
+      { type: 'emoji', item: { emoji: '🍇', label: 'Üzüm' } },
+      { type: 'emoji', item: { emoji: '🚲', label: 'Bisiklet' } },
+    ],
+    answerIndex: 3,
+  };
+  expect(unique.options.map((o) => oddFits(unique, o))).toEqual([false, false, false, true]);
+
+  const ambiguousRed: Question = {
+    id: 'smoke-odd-emoji-ambig',
+    skill: 'odd',
+    difficulty: 1,
+    prompt: 'Hangisi diğerlerinden farklı?',
+    stimulus: { type: 'odd' },
+    options: [
+      { type: 'emoji', item: { emoji: '🍎', label: 'Elma' } },
+      { type: 'emoji', item: { emoji: '🍓', label: 'Çilek' } },
+      { type: 'emoji', item: { emoji: '🍌', label: 'Muz' } },
+      { type: 'emoji', item: { emoji: '🚗', label: 'Araba' } },
+    ],
+    answerIndex: 3,
+  };
+  // 3 kırmızı (🍎,🍓,🚗) → 🍌 da aykırı çıkar; 3 meyve → 🚗 da aykırı çıkar
+  expect(ambiguousRed.options.map((o) => oddFits(ambiguousRed, o))).toEqual([false, false, true, true]);
 });

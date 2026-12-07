@@ -13,6 +13,7 @@ export type Skill =
   | 'shadow'
   | 'assemble'
   | 'cubes'
+  | 'relation'
   | 'verbal';
 
 export const SKILLS: Skill[] = [
@@ -30,6 +31,7 @@ export const SKILLS: Skill[] = [
   'shadow',
   'assemble',
   'cubes',
+  'relation',
   'verbal',
 ];
 
@@ -54,6 +56,7 @@ export const SKILL_LABELS: Record<Skill, string> = {
   shadow: 'Gölge Eşleştirme',
   assemble: 'Parçaları Birleştir',
   cubes: 'Küp Sayma',
+  relation: 'İlişkilendirme',
   verbal: 'Sözel Akıl Yürütme',
 };
 
@@ -137,6 +140,9 @@ export type SubgridPatch = [SubgridCell, SubgridCell, SubgridCell, SubgridCell];
 /** Kareyi Tamamla: konum normalize edilmiş (minR=0, minC=0) satır×sütun birim kare parçası. */
 export type CompletePiece = { rows: number; cols: number; cells: number[]; color: ColorKey };
 
+/** İlişkilendirme, olay sıralama ve resimli farklı olanı bul öğesi. */
+export type EmojiItem = { emoji: string; label: string };
+
 export type Stimulus =
   | { type: 'sequence'; items: (Figure | null)[] }
   | { type: 'matrix'; cells: (Figure | null)[] } // 9 hücre, satır satır
@@ -162,7 +168,9 @@ export type Stimulus =
   | { type: 'assemble'; pieces: AssembleGrid[]; allowRotation: boolean }
   | { type: 'cubes'; heights: number[][] }
   | { type: 'overlapAnalogy'; a: OverlapFigure; b: OverlapFigure; c: OverlapFigure }
-  | { type: 'sliceMatrix'; cells: (SliceCircle | null)[] };
+  | { type: 'sliceMatrix'; cells: (SliceCircle | null)[] }
+  | { type: 'emojiAnalogy'; a: EmojiItem; b: EmojiItem; c: EmojiItem }
+  | { type: 'emojiSequence'; items: (EmojiItem | null)[] };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
@@ -179,7 +187,8 @@ export type Choice =
   | { type: 'shadowFigure'; figure: ShadowFigure }
   | { type: 'assembleGrid'; grid: AssembleGrid }
   | { type: 'overlapFigure'; figure: OverlapFigure }
-  | { type: 'sliceCircle'; circle: SliceCircle };
+  | { type: 'sliceCircle'; circle: SliceCircle }
+  | { type: 'emoji'; item: EmojiItem };
 
 export type Question = {
   id: string;

@@ -20,6 +20,7 @@ import {
 } from '../types';
 import { assembleChoiceKey, assembleFits } from './solvers/assemble';
 import { cubesFits } from './solvers/cubes';
+import { relationChoiceVisualKey, relationFits } from './solvers/relation';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -48,6 +49,7 @@ function choiceVisualKey(c: Choice): string {
   if (c.type === 'assembleGrid') return assembleChoiceKey(c.grid);
   if (c.type === 'overlapFigure') return `overlap:${c.figure.shape}:${c.figure.color}:${c.figure.fill}`;
   if (c.type === 'sliceCircle') return `slice:${c.circle.slices}:${c.circle.mask}:${c.circle.color}`;
+  if (c.type === 'emoji') return relationChoiceVisualKey(c.item);
   return `compound:${c.shape.layers.map((l) => `${l.piece}:${l.color}:${l.flipX ? 1 : 0}:${l.flipY ? 1 : 0}`).join('|')}`;
 }
 
@@ -379,6 +381,7 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'assemble' && choice.type === 'assembleGrid')
     return assembleFits(s.pieces, s.allowRotation, choice.grid);
   if (s.type === 'cubes' && choice.type === 'number') return cubesFits(s.heights, choice.value);
+  if (s.type === 'emojiAnalogy' || s.type === 'emojiSequence') return relationFits(q, choice);
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 

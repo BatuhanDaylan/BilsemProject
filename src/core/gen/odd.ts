@@ -1,5 +1,12 @@
 import { pick, randInt, sample, shuffle } from '../random';
-import type { ColorKey, OddItem, OddShapeKind, Question, Rng, Rotation, ShapeKind } from '../types';
+import type { ColorKey, EmojiItem, OddItem, OddShapeKind, Question, Rng, Rotation, ShapeKind } from '../types';
+import {
+  EMOJI_ODD_ITEMS,
+  EMOJI_ODD_RECIPES,
+  type EmojiOddEntry,
+  type EmojiOddRecipe,
+  type EmojiOddTag,
+} from './relationData';
 
 const COLORS: readonly ColorKey[] = ['red', 'blue', 'green', 'orange', 'purple'];
 const ROTATIONS: readonly Rotation[] = [0, 90, 180, 270];
@@ -55,6 +62,91 @@ function assembleOdd(rng: Rng, difficulty: number, correct: OddItem, distractors
     options: options.map((item) => ({ type: 'oddItem', item })),
     answerIndex: options.indexOf(correct),
   };
+}
+
+function assembleEmojiOdd(rng: Rng, difficulty: number, correct: EmojiItem, distractors: EmojiItem[]): Question {
+  const options = shuffle(rng, [correct, ...distractors]);
+  return {
+    id: `odd-${difficulty}-${Math.floor(rng() * 1e9)}`,
+    skill: 'odd',
+    difficulty,
+    prompt: PROMPT_ODD,
+    stimulus: { type: 'odd' },
+    options: options.map((item) => ({ type: 'emoji', item })),
+    answerIndex: options.indexOf(correct),
+  };
+}
+
+const ALL_ODD_TAGS: readonly EmojiOddTag[] = [...new Set(EMOJI_ODD_ITEMS.flatMap((entry) => entry.tags))];
+const EMOJI_ODD_BY_CHAR = new Map(EMOJI_ODD_ITEMS.map((entry) => [entry.item.emoji, entry]));
+
+/**
+ * Her aday i için "kalanların tamamı ortak bir etiket taşıyor ve i taşımıyorsa" i aykırıdır.
+ * İkincil gruplama (ör. 3 kırmızı) varsa birden fazla aykırı çıkar; yalnızca oddIndex tekilse true döner.
+ */
+function hasUniqueOddByTags(entries: readonly EmojiOddEntry[], oddIndex: number): boolean {
+  const oddIndices: number[] = [];
+  for (let i = 0; i < entries.length; i++) {
+    const candidate = entries[i];
+    const rest = entries.filter((_, idx) => idx !== i);
+    const isOutlier = ALL_ODD_TAGS.some(
+      (tag) => !candidate.tags.includes(tag) && rest.every((other) => other.tags.includes(tag)),
+    );
+    if (isOutlier) oddIndices.push(i);
+  }
+  return oddIndices.length === 1 && oddIndices[0] === oddIndex;
+}
+
+const FALLBACK_EMOJI_ODD: Record<number, { common: readonly string[]; odd: string }> = {
+  1: { common: ['🍎', '🍌', '🍇'], odd: '🚲' },
+  2: { common: ['🍎', '🍌', '🍇'], odd: '🚲' },
+  3: { common: ['🍎', '🍌', '🍇'], odd: '🥕' },
+  4: { common: ['🚗', '🚌', '🚲'], odd: '✈️' },
+  5: { common: ['🚗', '🚌', '🚲', '🚂'], odd: '⛵' },
+};
+
+const RECIPES_BY_TIER: Record<EmojiOddRecipe['tier'], readonly EmojiOddRecipe[]> = {
+  top: EMOJI_ODD_RECIPES.filter((r) => r.tier === 'top'),
+  mid: EMOJI_ODD_RECIPES.filter((r) => r.tier === 'mid'),
+  sub: EMOJI_ODD_RECIPES.filter((r) => r.tier === 'sub'),
+};
+
+function generateEmojiOdd(rng: Rng, d: number): Question {
+  const commonCount = d >= 5 ? 4 : 3;
+  const tier: EmojiOddRecipe['tier'] = d <= 2 ? 'top' : d === 3 ? 'mid' : 'sub';
+  const recipes = RECIPES_BY_TIER[tier];
+
+  for (let tries = 0; tries < 200; tries++) {
+    const recipe = pick(rng, recipes);
+    const commonPool = EMOJI_ODD_ITEMS.filter(
+      (e) =>
+        recipe.commonTags.every((t) => e.tags.includes(t)) &&
+        !recipe.oddTags.every((t) => e.tags.includes(t)),
+    );
+    const oddPool = EMOJI_ODD_ITEMS.filter(
+      (e) =>
+        recipe.oddTags.every((t) => e.tags.includes(t)) &&
+        !recipe.commonTags.every((t) => e.tags.includes(t)),
+    );
+    if (commonPool.length < commonCount || oddPool.length < 1) continue;
+
+    const commons = sample(rng, commonPool, commonCount);
+    const odd = pick(rng, oddPool);
+    const allEntries = [...commons, odd];
+    if (hasUniqueOddByTags(allEntries, commonCount)) {
+      return assembleEmojiOdd(
+        rng,
+        d,
+        odd.item,
+        commons.map((e) => e.item),
+      );
+    }
+  }
+
+  const fb = FALLBACK_EMOJI_ODD[d] ?? FALLBACK_EMOJI_ODD[1];
+  const fbCommon = fb.common.map((ch) => EMOJI_ODD_BY_CHAR.get(ch)!.item);
+  const fbOdd = EMOJI_ODD_BY_CHAR.get(fb.odd)!.item;
+  return assembleEmojiOdd(rng, d, fbOdd, fbCommon);
 }
 
 function makeD1(rng: Rng): { odd: OddItem; rest: OddItem[] } {
@@ -204,6 +296,8 @@ function makeD5(rng: Rng): { odd: OddItem; rest: OddItem[] } {
 }
 
 export function generateOdd(rng: Rng, d: number): Question {
+  const emojiProb = d === 3 ? 0.3 : 0.4;
+  if (rng() < emojiProb) return generateEmojiOdd(rng, d);
   const { odd, rest } =
     d <= 1 ? makeD1(rng) : d === 2 ? makeD2(rng) : d === 3 ? makeD3(rng) : d === 4 ? makeD4(rng) : makeD5(rng);
   return assembleOdd(rng, d, odd, rest);
