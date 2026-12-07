@@ -24,8 +24,9 @@ import { cubesFits } from './solvers/cubes';
 import { relationChoiceVisualKey, relationFits } from './solvers/relation';
 import { foldChoiceVisualKey, foldFits } from './solvers/fold';
 import { closureChoiceVisualKey, closureFits } from './solvers/closure';
-import { cubesFits } from './solvers/cubes';
 import { puzzleChoiceVisualKey, puzzleFits } from './solvers/puzzle';
+import { hiddenFits } from './solvers/hidden';
+import { countFits } from './solvers/count';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -395,6 +396,8 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'fold' && choice.type === 'foldPaper') return foldFits(s, choice.paper);
   if (s.type === 'closure' && choice.type === 'closureFigure') return closureFits(s, choice.figure);
   if (s.type === 'puzzle' && choice.type === 'puzzlePiece') return puzzleFits(s, choice.piece);
+  if (s.type === 'hidden' && choice.type === 'text') return hiddenFits(s, choice.value);
+  if (s.type === 'count' && choice.type === 'number') return countFits(s, choice.value);
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 

@@ -67,7 +67,7 @@ function pickWeighted<T>(items: readonly T[], weight: (t: T) => number, rng: Rng
  * Sıradaki beceri, iki aşamada: önce müfredat kategorisi, sonra kategorideki beceri. Böylece çok becerili bir
  * kategori (ör. 4 becerili uzamsal) karışık çalışmada payından fazla soru almaz.
  * Soğuk başlangıç: denenmemiş becerisi olan kategoriler önce. Sonra zayıflığa ağırlıklı rastgele (kategori ağırlığı =
- * becerilerinin ortalama ağırlığı).
+ * en zayıf becerisinin ağırlığı).
  * `available`: o an soru üretilebilen beceriler (ör. soru bankası boşsa sözel hariç).
  * `category`: verilirse yalnızca o kategorinin becerileri (kategoride uygun beceri yoksa yok sayılır).
  */
@@ -90,10 +90,9 @@ export function pickSkill(
     return cold[Math.floor(rng() * cold.length)];
   }
   const weight = (s: Skill) => (MAX + 0.5 - profile[s].ability) ** 2;
-  const cat = pickWeighted(cats, (c) => {
-    const ss = skillsOf(c);
-    return ss.reduce((a, s) => a + weight(s), 0) / ss.length;
-  }, rng);
+  // Kategori ağırlığı = en zayıf becerisinin ağırlığı: ortalama alınsaydı çok becerili kategorideki tek zayıf beceri
+  // güçlü komşularıyla seyrelir, çocuk zayıf olduğu yerde yeterince soru görmezdi.
+  const cat = pickWeighted(cats, (c) => Math.max(...skillsOf(c).map(weight)), rng);
   return pickWeighted(skillsOf(cat), weight, rng);
 }
 

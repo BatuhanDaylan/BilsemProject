@@ -25,7 +25,7 @@ export const CATEGORY_SKILLS: Record<Category, readonly Skill[]> = {
   matrix: ['matrix', 'balance'],
   completion: ['complete', 'assemble', 'closure', 'puzzle'],
   spatial: ['rotation', 'mirror', 'cubes', 'shadow', 'fold'],
-  memory: ['memory', 'subgrid'],
+  memory: ['memory', 'subgrid', 'hidden', 'count'],
   cipher: ['cipher'],
 };
 

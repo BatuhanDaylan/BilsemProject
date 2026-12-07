@@ -8,8 +8,9 @@ import { generateCubes } from './gen/cubes';
 import { generateRelation } from './gen/relation';
 import { generateFold } from './gen/fold';
 import { generateClosure } from './gen/closure';
-import { generateCubes } from './gen/cubes';
 import { generatePuzzle } from './gen/puzzle';
+import { generateHidden } from './gen/hidden';
+import { generateCount } from './gen/count';
 import { allTransformKeys, mirror, nearMiss, randomPolyomino, rotate, shapeKey } from './gridShapes';
 import { pick, randInt, sample, shuffle } from './random';
 import type {
@@ -1285,6 +1286,8 @@ const GENERATORS: Record<ProceduralSkill, (rng: Rng, d: number) => Question> = {
   fold: generateFold,
   closure: generateClosure,
   puzzle: generatePuzzle,
+  hidden: generateHidden,
+  count: generateCount,
 };
 
 export const generateQuestion = (rng: Rng, skill: ProceduralSkill, difficulty: number) =>

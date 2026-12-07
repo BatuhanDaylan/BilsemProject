@@ -68,6 +68,8 @@ test('simülasyon: zayıf beceriye sahip öğrenciyi motor tespit eder', () => {
     fold: 3.5,
     closure: 3.5,
     puzzle: 3.5,
+    hidden: 3.5,
+    count: 3.5,
     verbal: 3.5,
   };
   const rng = mulberry32(9);

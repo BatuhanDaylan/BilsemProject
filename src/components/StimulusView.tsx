@@ -27,8 +27,9 @@ import { CubesStimulusView } from './stimuli/CubesView';
 import { EmojiAnalogyStimulusView, EmojiSequenceStimulusView } from './stimuli/RelationView';
 import { FoldStimulusView } from './stimuli/FoldView';
 import { ClosureStimulusView } from './stimuli/ClosureView';
-import { CubesStimulusView } from './stimuli/CubesView';
 import { PuzzleStimulusView } from './stimuli/PuzzleView';
+import { HiddenStimulusView } from './stimuli/HiddenView';
+import { CountStimulusView } from './stimuli/CountView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 
 function Cell({ size, children }: { size: number; children?: ReactNode }) {
@@ -450,6 +451,8 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
     const viewSize = Math.min(stimW, unit * 2.9, landscape ? height - 180 : height * 0.36);
     return <PuzzleStimulusView regions={stimulus.regions} targetIndex={stimulus.targetIndex} size={viewSize} />;
   }
+  if (stimulus.type === 'hidden') return <HiddenStimulusView stimulus={stimulus} />;
+  if (stimulus.type === 'count') return <CountStimulusView stimulus={stimulus} />;
   const size = Math.min(stimW, unit * (stimulus.type === 'memory' ? 3.2 : 2.8));
   if ((stimulus.type === 'shape' || stimulus.type === 'compoundShape') && stimulus.mirrorLine) {
     // Izgara + boşluk + ayna çizgisi + "ayna" etiketi stimW'ye sığmalı (telefonda etiket kenardan taşıyordu).
