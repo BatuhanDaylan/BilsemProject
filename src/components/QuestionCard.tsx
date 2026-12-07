@@ -23,6 +23,8 @@ import { describeShadowFigure, ShadowFigureView } from './stimuli/Shadow';
 import { SpeakButton } from './SpeakButton';
 import { AssembleGridView, describeAssembleGrid } from './stimuli/AssembleView';
 import { describeEmoji, EmojiOptionView } from './stimuli/RelationView';
+import { BalancePanView, describeBalancePan } from './stimuli/BalanceView';
+import { FoldPaperView, describeFoldPaper } from './stimuli/FoldView';
 import { GridView, Rows, StimulusView } from './StimulusView';
 import { CompletePieceView, describeCompletePiece } from './stimuli/CompleteView';
 import { describeSubgridPatch, SubgridPatchView } from './stimuli/SubgridView';
@@ -45,6 +47,8 @@ function describeChoice(choice: Choice): string {
   if (choice.type === 'overlapFigure') return describeOverlapFigure(choice.figure);
   if (choice.type === 'sliceCircle') return describeSliceCircle(choice.circle);
   if (choice.type === 'emoji') return describeEmoji(choice.item);
+  if (choice.type === 'balancePan') return describeBalancePan(choice.items);
+  if (choice.type === 'foldPaper') return describeFoldPaper(choice.paper);
   return `${choice.grid.size}x${choice.grid.size} ızgara, ${choice.grid.lit.length} boyalı kutu`;
 }
 
@@ -102,6 +106,8 @@ function ChoiceContent({
   if (choice.type === 'overlapFigure') return <OverlapFigureView figure={choice.figure} size={size * 0.8} />;
   if (choice.type === 'sliceCircle') return <SliceCircleView circle={choice.circle} size={size * 0.82} />;
   if (choice.type === 'emoji') return <EmojiOptionView item={choice.item} size={size} />;
+  if (choice.type === 'balancePan') return <BalancePanView items={choice.items} size={size * 0.84} />;
+  if (choice.type === 'foldPaper') return <FoldPaperView paper={choice.paper} size={size * 0.84} />;
   return <GridView grid={choice.grid} size={size * 0.8} />;
 }
 

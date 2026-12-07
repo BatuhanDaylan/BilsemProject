@@ -14,6 +14,8 @@ export type Skill =
   | 'assemble'
   | 'cubes'
   | 'relation'
+  | 'balance'
+  | 'fold'
   | 'verbal';
 
 export const SKILLS: Skill[] = [
@@ -32,6 +34,8 @@ export const SKILLS: Skill[] = [
   'assemble',
   'cubes',
   'relation',
+  'balance',
+  'fold',
   'verbal',
 ];
 
@@ -57,6 +61,8 @@ export const SKILL_LABELS: Record<Skill, string> = {
   assemble: 'Parçaları Birleştir',
   cubes: 'Küp Sayma',
   relation: 'İlişkilendirme',
+  balance: 'Figürsel Eşitlik',
+  fold: 'Kağıt Katlama',
   verbal: 'Sözel Akıl Yürütme',
 };
 
@@ -142,6 +148,20 @@ export type CompletePiece = { rows: number; cols: number; cells: number[]; color
 
 /** İlişkilendirme, olay sıralama ve resimli farklı olanı bul öğesi. */
 export type EmojiItem = { emoji: string; label: string };
+/** Figürsel Eşitlik: dengedeki bir terazi (sol ve sağ kefedeki şekiller). */
+export type BalanceScale = { left: Figure[]; right: Figure[] };
+
+/** Kağıt Katlama: katlama adımı ve açılmış kağıttaki delikler. */
+export type FoldStep =
+  | 'leftToRight'
+  | 'rightToLeft'
+  | 'topToBottom'
+  | 'bottomToTop'
+  | 'diagMainToBL'
+  | 'diagMainToTR'
+  | 'diagAntiToBR'
+  | 'diagAntiToTL';
+export type FoldPaper = { size: number; holes: number[] };
 
 export type Stimulus =
   | { type: 'sequence'; items: (Figure | null)[] }
@@ -170,7 +190,9 @@ export type Stimulus =
   | { type: 'overlapAnalogy'; a: OverlapFigure; b: OverlapFigure; c: OverlapFigure }
   | { type: 'sliceMatrix'; cells: (SliceCircle | null)[] }
   | { type: 'emojiAnalogy'; a: EmojiItem; b: EmojiItem; c: EmojiItem }
-  | { type: 'emojiSequence'; items: (EmojiItem | null)[] };
+  | { type: 'emojiSequence'; items: (EmojiItem | null)[] }
+  | { type: 'balance'; scales: BalanceScale[]; queryLeft: Figure[] }
+  | { type: 'fold'; size: number; folds: FoldStep[]; punches: number[] };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
@@ -188,7 +210,9 @@ export type Choice =
   | { type: 'assembleGrid'; grid: AssembleGrid }
   | { type: 'overlapFigure'; figure: OverlapFigure }
   | { type: 'sliceCircle'; circle: SliceCircle }
-  | { type: 'emoji'; item: EmojiItem };
+  | { type: 'emoji'; item: EmojiItem }
+  | { type: 'balancePan'; items: Figure[] }
+  | { type: 'foldPaper'; paper: FoldPaper };
 
 export type Question = {
   id: string;

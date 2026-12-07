@@ -19,8 +19,10 @@ import {
   type SliceCircle,
 } from '../types';
 import { assembleChoiceKey, assembleFits } from './solvers/assemble';
+import { balanceChoiceVisualKey, balanceFits } from './solvers/balance';
 import { cubesFits } from './solvers/cubes';
 import { relationChoiceVisualKey, relationFits } from './solvers/relation';
+import { foldChoiceVisualKey, foldFits } from './solvers/fold';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -50,6 +52,8 @@ function choiceVisualKey(c: Choice): string {
   if (c.type === 'overlapFigure') return `overlap:${c.figure.shape}:${c.figure.color}:${c.figure.fill}`;
   if (c.type === 'sliceCircle') return `slice:${c.circle.slices}:${c.circle.mask}:${c.circle.color}`;
   if (c.type === 'emoji') return relationChoiceVisualKey(c.item);
+  if (c.type === 'balancePan') return balanceChoiceVisualKey(c.items);
+  if (c.type === 'foldPaper') return foldChoiceVisualKey(c.paper);
   return `compound:${c.shape.layers.map((l) => `${l.piece}:${l.color}:${l.flipX ? 1 : 0}:${l.flipY ? 1 : 0}`).join('|')}`;
 }
 
@@ -382,6 +386,8 @@ function fits(q: Question, choice: Choice): boolean {
     return assembleFits(s.pieces, s.allowRotation, choice.grid);
   if (s.type === 'cubes' && choice.type === 'number') return cubesFits(s.heights, choice.value);
   if (s.type === 'emojiAnalogy' || s.type === 'emojiSequence') return relationFits(q, choice);
+  if (s.type === 'balance' && choice.type === 'balancePan') return balanceFits(s, choice.items);
+  if (s.type === 'fold' && choice.type === 'foldPaper') return foldFits(s, choice.paper);
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 
