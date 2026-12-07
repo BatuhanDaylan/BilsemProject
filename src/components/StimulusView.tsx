@@ -2,23 +2,34 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Polyline } from 'react-native-svg';
 
-import type { DotCluster, Figure, Grid, Stimulus } from '@/core/types';
+import type { DotCluster, Figure, Grid, OverlapFigure, SliceCircle, Stimulus } from '@/core/types';
 
 import {
   CompoundShapeView,
   describeCompoundShape,
   describeDotCluster,
   describeFigure,
+  describeOverlapFigure,
   describePartStrip,
+  describeSliceCircle,
   DotClusterView,
   FigureView,
+  OverlapFigureView,
   PartStripView,
+  SliceCircleView,
 } from './FigureView';
 import { CompleteStimulusView } from './stimuli/CompleteView';
 import { SubgridStimulusView } from './stimuli/SubgridView';
 import { ShadowSilhouetteView } from './stimuli/Shadow';
 import { AssembleStimulusView } from './stimuli/AssembleView';
+import { BalanceStimulusView } from './stimuli/BalanceView';
 import { CubesStimulusView } from './stimuli/CubesView';
+import { EmojiAnalogyStimulusView, EmojiSequenceStimulusView } from './stimuli/RelationView';
+import { FoldStimulusView } from './stimuli/FoldView';
+import { ClosureStimulusView } from './stimuli/ClosureView';
+import { PuzzleStimulusView } from './stimuli/PuzzleView';
+import { HiddenStimulusView } from './stimuli/HiddenView';
+import { CountStimulusView } from './stimuli/CountView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 
 function Cell({ size, children }: { size: number; children?: ReactNode }) {
@@ -68,6 +79,10 @@ function AnalogyArrow({ width }: { width: number }) {
 function describeAnalogy(a: Figure, b: Figure, c: Figure): string {
   const showDir = a.rotation !== 0 || b.rotation !== 0 || c.rotation !== 0;
   return `Birinci çift: ${describeFigure(a, 'abl', showDir)} ${describeFigure(b, 'dat', showDir)}. İkinci çift: ${describeFigure(c, 'abl', showDir)} soru işaretine.`;
+}
+
+function describeOverlapAnalogy(a: OverlapFigure, b: OverlapFigure, c: OverlapFigure): string {
+  return `Birinci çift: ${describeOverlapFigure(a)} değişip ${describeOverlapFigure(b)} oluyor. İkinci çift: ${describeOverlapFigure(c)} soru işaretine.`;
 }
 
 function describeGridMatrix(cells: (Grid | null)[]): string {
@@ -198,6 +213,57 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
             </Cell>
           )}
         />
+      </View>
+    );
+  }
+  if (stimulus.type === 'sliceMatrix') {
+    const size = Math.min(unit * 1.15, (stimW - 16) / 3, (landscape ? height - 220 : height * 0.42) / 3);
+    const label = `3x3 dilimli daire matrisi. ${stimulus.cells
+      .map((c: SliceCircle | null) => (c ? describeSliceCircle(c) : 'soru işareti'))
+      .join(', ')}.`;
+    return (
+      <View accessible accessibilityLabel={label}>
+        <Rows
+          items={stimulus.cells}
+          perRow={3}
+          gap={8}
+          render={(c, i) => (
+            <Cell key={i} size={size}>
+              {c ? <SliceCircleView circle={c} size={size * 0.84} /> : undefined}
+            </Cell>
+          )}
+        />
+      </View>
+    );
+  }
+  if (stimulus.type === 'overlapAnalogy') {
+    const arrowW = 40;
+    const colGap = 12;
+    const rowGap = 14;
+    const maxW = (stimW - arrowW - colGap * 2) / 2;
+    const maxH = ((landscape ? height - 220 : height * 0.38) - rowGap) / 2;
+    const size = Math.max(56, Math.min(unit * 1.1, maxW, maxH));
+    const ovCell = (f: OverlapFigure | null, i: number) => (
+      <Cell key={i} size={size}>
+        {f ? <OverlapFigureView figure={f} size={size * 0.82} /> : undefined}
+      </Cell>
+    );
+    return (
+      <View
+        accessible
+        accessibilityLabel={describeOverlapAnalogy(stimulus.a, stimulus.b, stimulus.c)}
+        style={[styles.analogyWrap, { gap: rowGap }]}
+      >
+        <View style={[styles.analogyRow, { gap: colGap }]}>
+          {ovCell(stimulus.a, 0)}
+          <AnalogyArrow width={arrowW} />
+          {ovCell(stimulus.b, 1)}
+        </View>
+        <View style={[styles.analogyRow, { gap: colGap }]}>
+          {ovCell(stimulus.c, 2)}
+          <AnalogyArrow width={arrowW} />
+          {ovCell(null, 3)}
+        </View>
       </View>
     );
   }
@@ -369,6 +435,24 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
     return <AssembleStimulusView pieces={stimulus.pieces} allowRotation={stimulus.allowRotation} />;
   }
   if (stimulus.type === 'cubes') return <CubesStimulusView heights={stimulus.heights} />;
+  if (stimulus.type === 'emojiAnalogy') {
+    return <EmojiAnalogyStimulusView a={stimulus.a} b={stimulus.b} c={stimulus.c} />;
+  }
+  if (stimulus.type === 'emojiSequence') return <EmojiSequenceStimulusView items={stimulus.items} />;
+  if (stimulus.type === 'balance')
+    return <BalanceStimulusView scales={stimulus.scales} queryLeft={stimulus.queryLeft} />;
+  if (stimulus.type === 'fold')
+    return <FoldStimulusView size={stimulus.size} folds={stimulus.folds} punches={stimulus.punches} />;
+  if (stimulus.type === 'closure') {
+    const viewSize = Math.min(stimW, unit * 2.8, landscape ? height - 180 : height * 0.36);
+    return <ClosureStimulusView figure={stimulus.figure} masks={stimulus.masks} size={viewSize} />;
+  }
+  if (stimulus.type === 'puzzle') {
+    const viewSize = Math.min(stimW, unit * 2.9, landscape ? height - 180 : height * 0.36);
+    return <PuzzleStimulusView regions={stimulus.regions} targetIndex={stimulus.targetIndex} size={viewSize} />;
+  }
+  if (stimulus.type === 'hidden') return <HiddenStimulusView stimulus={stimulus} />;
+  if (stimulus.type === 'count') return <CountStimulusView stimulus={stimulus} />;
   const size = Math.min(stimW, unit * (stimulus.type === 'memory' ? 3.2 : 2.8));
   if ((stimulus.type === 'shape' || stimulus.type === 'compoundShape') && stimulus.mirrorLine) {
     // Izgara + boşluk + ayna çizgisi + "ayna" etiketi stimW'ye sığmalı (telefonda etiket kenardan taşıyordu).

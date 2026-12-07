@@ -66,8 +66,10 @@ describe('buildExam', () => {
       }
       const withBank = buildExam(mulberry32(seed), bank);
       const verbal = withBank.filter((q) => q.skill === 'verbal');
-      expect(verbal).toHaveLength(2);
-      expect(new Set(verbal.map((q) => q.id)).size).toBe(2);
+      const n = CATEGORY_SKILLS.relation.length;
+      expect(verbal.length).toBeGreaterThanOrEqual(Math.floor(6 / n));
+      expect(verbal.length).toBeLessThanOrEqual(Math.ceil(6 / n));
+      expect(new Set(verbal.map((q) => q.id)).size).toBe(verbal.length);
     }
   });
 });
