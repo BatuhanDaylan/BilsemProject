@@ -72,6 +72,14 @@ export type Rotation = 0 | 90 | 180 | 270;
 
 export type Figure = { shape: ShapeKind; color: ColorKey; rotation: Rotation; strokeColor?: ColorKey };
 
+/** İki kesişen özdeş çokgen: simetrik fark veya kesişim bölgesi boyalı. */
+export type OverlapPolygon = 'diamond' | 'rect' | 'hexagon' | 'pentagon';
+export type OverlapFill = 'diff' | 'intersect';
+export type OverlapFigure = { shape: OverlapPolygon; color: ColorKey; fill: OverlapFill };
+
+/** 3×3 dilimli daire OR matrisi hücresi: k dilimli daire ve bitmask. */
+export type SliceCircle = { slices: 4 | 6; mask: number; color: ColorKey };
+
 /** 3×3 çift kurallı matris hücresi: belirli bir köşeye kümelenmiş noktalar (0: sağ-üst, saat yönü). */
 export type Corner = 0 | 1 | 2 | 3;
 export type DotCluster = { count: number; corner: Corner; color: ColorKey };
@@ -152,7 +160,9 @@ export type Stimulus =
   | { type: 'odd' }
   | { type: 'shadow'; parts: ShadowSilhouettePart[]; mirrored?: boolean }
   | { type: 'assemble'; pieces: AssembleGrid[]; allowRotation: boolean }
-  | { type: 'cubes'; heights: number[][] };
+  | { type: 'cubes'; heights: number[][] }
+  | { type: 'overlapAnalogy'; a: OverlapFigure; b: OverlapFigure; c: OverlapFigure }
+  | { type: 'sliceMatrix'; cells: (SliceCircle | null)[] };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
@@ -167,7 +177,9 @@ export type Choice =
   | { type: 'completePiece'; piece: CompletePiece }
   | { type: 'oddItem'; item: OddItem }
   | { type: 'shadowFigure'; figure: ShadowFigure }
-  | { type: 'assembleGrid'; grid: AssembleGrid };
+  | { type: 'assembleGrid'; grid: AssembleGrid }
+  | { type: 'overlapFigure'; figure: OverlapFigure }
+  | { type: 'sliceCircle'; circle: SliceCircle };
 
 export type Question = {
   id: string;

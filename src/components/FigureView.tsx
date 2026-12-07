@@ -1,4 +1,5 @@
-import Svg, { Circle, G, Line, Polygon, Rect } from 'react-native-svg';
+import { useId } from 'react';
+import Svg, { Circle, ClipPath, Defs, G, Line, Path, Polygon, Rect } from 'react-native-svg';
 
 import type {
   AsymmetricPiece,
@@ -7,9 +8,12 @@ import type {
   Corner,
   DotCluster,
   Figure,
+  OverlapFigure,
+  OverlapPolygon,
   PartStrip,
   Rotation,
   ShapeKind,
+  SliceCircle,
 } from '@/core/types';
 
 import { C, FIGURE_COLORS } from './theme';
@@ -75,6 +79,26 @@ export function describePartStrip(strip: PartStrip): string {
 
 export function describeCompoundShape(shape: CompoundShape): string {
   return `${shape.layers.length} katmanlı bileşik şekil`;
+}
+
+const OVERLAP_POLY_NAMES: Record<OverlapPolygon, string> = {
+  diamond: 'eşkenar dörtgen',
+  rect: 'dikdörtgen',
+  hexagon: 'altıgen',
+  pentagon: 'beşgen',
+};
+
+export function describeOverlapFigure(figure: OverlapFigure): string {
+  const region = figure.fill === 'diff' ? 'dış bölgeler boyalı' : 'kesişim bölgesi boyalı';
+  return `Kesişen iki ${COLOR_NAMES[figure.color]} ${OVERLAP_POLY_NAMES[figure.shape]}, ${region}`;
+}
+
+export function describeSliceCircle(circle: SliceCircle): string {
+  let lit = 0;
+  for (let i = 0; i < circle.slices; i++) {
+    if ((circle.mask & (1 << i)) !== 0) lit++;
+  }
+  return `${circle.slices} dilimli ${COLOR_NAMES[circle.color]} daire, ${lit} dilim boyalı`;
 }
 
 const FIGURE_STROKES: Record<ColorKey, string> = {
@@ -297,6 +321,97 @@ export function CompoundShapeView({ shape, size }: { shape: CompoundShape; size:
           />
         );
       })}
+    </Svg>
+  );
+}
+
+function polygonPath(sides: number, cx: number, cy: number, r: number): string {
+  const pts = Array.from({ length: sides }, (_, i) => {
+    const a = ((Math.PI * 2) / sides) * i - Math.PI / 2;
+    return `${(cx + r * Math.cos(a)).toFixed(1)} ${(cy + r * Math.sin(a)).toFixed(1)}`;
+  });
+  return `M ${pts.join(' L ')} Z`;
+}
+
+function overlapPaths(shape: OverlapPolygon): [string, string] {
+  if (shape === 'diamond') {
+    const mk = (cx: number, cy: number) =>
+      `M ${cx} ${cy - 33} L ${cx + 28} ${cy} L ${cx} ${cy + 33} L ${cx - 28} ${cy} Z`;
+    return [mk(36, 50), mk(64, 50)];
+  }
+  if (shape === 'rect') {
+    const mk = (cx: number, cy: number) =>
+      `M ${cx - 23} ${cy - 21} L ${cx + 23} ${cy - 21} L ${cx + 23} ${cy + 21} L ${cx - 23} ${cy + 21} Z`;
+    return [mk(38, 43), mk(62, 57)];
+  }
+  if (shape === 'hexagon') {
+    return [polygonPath(6, 36, 50, 28), polygonPath(6, 64, 50, 28)];
+  }
+  return [polygonPath(5, 36, 51, 29), polygonPath(5, 64, 51, 29)];
+}
+
+export function OverlapFigureView({ figure, size }: { figure: OverlapFigure; size: number }) {
+  const clipId = `ov-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const [p1, p2] = overlapPaths(figure.shape);
+  const fill = FIGURE_COLORS[figure.color];
+  const stroke = FIGURE_STROKES[figure.color];
+
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100">
+      {figure.fill === 'diff' ? (
+        <Path d={`${p1} ${p2}`} fill={fill} fillRule="evenodd" />
+      ) : (
+        <>
+          <Defs>
+            <ClipPath id={clipId}>
+              <Path d={p1} />
+            </ClipPath>
+          </Defs>
+          <Path d={p2} fill={fill} clipPath={`url(#${clipId})`} />
+        </>
+      )}
+      <Path d={p1} fill="none" stroke={stroke} strokeWidth={2.5} strokeLinejoin="round" />
+      <Path d={p2} fill="none" stroke={stroke} strokeWidth={2.5} strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+export function SliceCircleView({ circle, size }: { circle: SliceCircle; size: number }) {
+  const fill = FIGURE_COLORS[circle.color];
+  const stroke = FIGURE_STROKES[circle.color];
+  const step = (Math.PI * 2) / circle.slices;
+  const r = 40;
+  const cx = 50;
+  const cy = 50;
+
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100">
+      {Array.from({ length: circle.slices }, (_, i) => {
+        const a0 = -Math.PI / 2 + i * step;
+        const a1 = a0 + step;
+        const x0 = cx + r * Math.cos(a0);
+        const y0 = cy + r * Math.sin(a0);
+        const x1 = cx + r * Math.cos(a1);
+        const y1 = cy + r * Math.sin(a1);
+        const lit = (circle.mask & (1 << i)) !== 0;
+        const d = `M ${cx} ${cy} L ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)} Z`;
+        return <Path key={i} d={d} fill={lit ? fill : C.card} />;
+      })}
+      {Array.from({ length: circle.slices }, (_, i) => {
+        const a = -Math.PI / 2 + i * step;
+        return (
+          <Line
+            key={`l-${i}`}
+            x1={cx}
+            y1={cy}
+            x2={(cx + r * Math.cos(a)).toFixed(2)}
+            y2={(cy + r * Math.sin(a)).toFixed(2)}
+            stroke={stroke}
+            strokeWidth={2}
+          />
+        );
+      })}
+      <Circle cx={cx} cy={cy} r={r} fill="none" stroke={stroke} strokeWidth={2.5} />
     </Svg>
   );
 }

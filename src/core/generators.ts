@@ -16,6 +16,8 @@ import type {
   DotCluster,
   Figure,
   Grid,
+  OverlapFigure,
+  OverlapPolygon,
   PartStrip,
   ProceduralSkill,
   Question,
@@ -23,6 +25,7 @@ import type {
   Rotation,
   ShapeKind,
   Skill,
+  SliceCircle,
 } from './types';
 
 const PLAIN_SHAPES: ShapeKind[] = ['circle', 'square', 'triangle', 'star', 'diamond'];
@@ -156,7 +159,35 @@ function makeCompoundRotColor(rng: Rng, d: number): AnalogySpec {
   return { a, b, c, correct, preferred, shapes: ROTATABLE, colors: COLORS };
 }
 
+const OVERLAP_POLYGONS: readonly OverlapPolygon[] = ['diamond', 'rect', 'hexagon', 'pentagon'];
+
+function generateOverlapAnalogy(rng: Rng, d: number): Question {
+  const [s1, s2] = sample(rng, OVERLAP_POLYGONS, 2);
+  const [c1, c2, c3] = sample(rng, COLORS, 3);
+  const a: OverlapFigure = { shape: s1, color: c1, fill: 'diff' };
+  const b: OverlapFigure = { shape: s1, color: c1, fill: 'intersect' };
+  const c: OverlapFigure = { shape: s2, color: c2, fill: 'diff' };
+  const correct: OverlapFigure = { shape: s2, color: c2, fill: 'intersect' };
+  const distractors: OverlapFigure[] = [
+    c,
+    { shape: s2, color: rng() < 0.7 ? c1 : c3, fill: 'intersect' },
+    { shape: s1, color: c2, fill: 'intersect' },
+  ];
+  return assemble(
+    rng,
+    'analogy',
+    d,
+    ASK_ANALOGY,
+    { type: 'overlapAnalogy', a, b, c },
+    correct,
+    distractors,
+    (figure) => ({ type: 'overlapFigure', figure }),
+  );
+}
+
 export function generateAnalogy(rng: Rng, d: number): Question {
+  if (d >= 2 && rng() < (d === 2 ? 1 / 3 : 0.25)) return generateOverlapAnalogy(rng, d);
+
   let a: Figure;
   let b: Figure;
   let c: Figure;
@@ -627,16 +658,115 @@ function generateDotMatrix(rng: Rng, d: number): Question {
   );
 }
 
+const SLICE_COUNTS_4_FULL: readonly [number, number, number][] = [
+  [1, 1, 2],
+  [2, 1, 1],
+  [1, 2, 1],
+];
+const SLICE_COUNTS_6_FULL: readonly [number, number, number][] = [
+  [1, 1, 2],
+  [1, 2, 1],
+  [2, 1, 1],
+  [1, 2, 2],
+  [2, 1, 2],
+  [2, 2, 1],
+  [2, 2, 2],
+  [3, 1, 1],
+  [1, 3, 1],
+  [3, 2, 1],
+  [2, 3, 1],
+];
+
+function generateSliceMatrix(rng: Rng, d: number): Question | null {
+  const slices: 4 | 6 = d === 3 ? 4 : 6;
+  const allIdx = Array.from({ length: slices }, (_, i) => i);
+  const toMask = (bits: number[]) => bits.reduce((m, i) => m | (1 << i), 0);
+
+  const makeSliceRow = (minUnion: number): [number, number, number] => {
+    const countsPool: readonly [number, number, number][] =
+      slices === 4
+        ? minUnion >= 4
+          ? SLICE_COUNTS_4_FULL
+          : [[1, 1, 1]]
+        : minUnion >= 4
+          ? SLICE_COUNTS_6_FULL
+          : [...SLICE_COUNTS_6_FULL, [1, 1, 1]];
+    const [nA, nB, nBoth] = pick(rng, countsPool);
+    const picked = sample(rng, allIdx, nA + nB + nBoth);
+    const onlyA = picked.slice(0, nA);
+    const onlyB = picked.slice(nA, nA + nB);
+    const both = picked.slice(nA + nB);
+    const m0 = toMask([...onlyA, ...both]);
+    const m1 = toMask([...onlyB, ...both]);
+    return [m0, m1, m0 | m1];
+  };
+
+  const reqs = slices === 4 ? (rng() < 0.5 ? [3, 4, 4] : [4, 3, 4]) : [3, 4, 4];
+  const rows: [number, number, number][] = [];
+  for (let tries = 0; rows.length < 3; tries++) {
+    if (tries >= 200) return null;
+    const row = makeSliceRow(reqs[rows.length]);
+    const [m0, m1, m2] = row;
+    const dupPair = rows.some((r) => (r[0] === m0 && r[1] === m1) || (r[0] === m1 && r[1] === m0));
+    const dupThird = slices === 6 && rows.some((r) => r[2] === m2);
+    if (!dupPair && !dupThird) rows.push(row);
+  }
+
+  const rowColors = sample(rng, COLORS, 3);
+  const cells: (SliceCircle | null)[] = Array.from({ length: 9 }, (_, i) => {
+    if (i === 8) return null;
+    const r = Math.floor(i / 3);
+    const c = i % 3;
+    return { slices, mask: rows[r][c], color: rowColors[r] };
+  });
+
+  const targetColor = rowColors[2];
+  const [aMask, bMask, correctMask] = rows[2];
+  const leftMask = aMask;
+  const andTrapMask = rng() < 0.5 ? 0 : aMask & bMask;
+  const xorMask = aMask ^ bMask;
+  const used = new Set([leftMask, andTrapMask, xorMask]);
+  const oneMissing: number[] = [];
+  for (let i = 0; i < slices; i++) {
+    if ((correctMask & (1 << i)) === 0) continue;
+    const cand = correctMask & ~(1 << i);
+    if (!used.has(cand)) oneMissing.push(cand);
+  }
+  if (oneMissing.length < 2) return null;
+  const [miss1, miss2] = sample(rng, oneMissing, 2);
+
+  const mk = (mask: number): SliceCircle => ({ slices, mask, color: targetColor });
+  return assemble(
+    rng,
+    'matrix',
+    d,
+    ASK_FIGURE,
+    { type: 'sliceMatrix', cells },
+    mk(correctMask),
+    [mk(leftMask), mk(andTrapMask), mk(xorMask), mk(miss1), mk(miss2)],
+    (circle) => ({ type: 'sliceCircle', circle }),
+  );
+}
+
 export function generateMatrix(rng: Rng, d: number): Question {
-  if (d === 3 && rng() < 0.5) {
-    const q = generateGridMatrix(rng, d, 'or');
-    if (q) return q;
+  if (d === 3) {
+    const roll = rng();
+    if (roll < 1 / 3) {
+      const q = generateGridMatrix(rng, d, 'or');
+      if (q) return q;
+    } else if (roll < 2 / 3) {
+      const q = generateSliceMatrix(rng, d);
+      if (q) return q;
+    }
   } else if (d >= 4) {
     const roll = rng();
-    if (roll < 0.35) {
+    if (roll < 0.25) {
       const q = generateGridMatrix(rng, d, d >= 5 ? 'xor' : 'or');
       if (q) return q;
-    } else if (roll < 0.7) {
+    } else if (roll < 0.5) {
+      const q = generateSliceMatrix(rng, d);
+      if (q) return q;
+    } else if (roll < 0.75) {
       return generateDotMatrix(rng, d);
     }
   }
