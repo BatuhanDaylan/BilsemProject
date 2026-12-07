@@ -18,6 +18,7 @@ import { describeOddItem, OddItemView } from './stimuli/Odd';
 import { describeShadowFigure, ShadowFigureView } from './stimuli/Shadow';
 import { SpeakButton } from './SpeakButton';
 import { AssembleGridView, describeAssembleGrid } from './stimuli/AssembleView';
+import { describeEmoji, EmojiOptionView } from './stimuli/RelationView';
 import { GridView, Rows, StimulusView } from './StimulusView';
 import { CompletePieceView, describeCompletePiece } from './stimuli/CompleteView';
 import { describeSubgridPatch, SubgridPatchView } from './stimuli/SubgridView';
@@ -37,6 +38,7 @@ function describeChoice(choice: Choice): string {
   if (choice.type === 'oddItem') return describeOddItem(choice.item);
   if (choice.type === 'shadowFigure') return describeShadowFigure(choice.figure);
   if (choice.type === 'assembleGrid') return describeAssembleGrid(choice.grid);
+  if (choice.type === 'emoji') return describeEmoji(choice.item);
   return `${choice.grid.size}x${choice.grid.size} ızgara, ${choice.grid.lit.length} boyalı kutu`;
 }
 
@@ -91,6 +93,7 @@ function ChoiceContent({
   if (choice.type === 'oddItem') return <OddItemView item={choice.item} size={size * 0.84} />;
   if (choice.type === 'shadowFigure') return <ShadowFigureView figure={choice.figure} size={size * 0.84} />;
   if (choice.type === 'assembleGrid') return <AssembleGridView grid={choice.grid} size={size * 0.82} />;
+  if (choice.type === 'emoji') return <EmojiOptionView item={choice.item} size={size} />;
   return <GridView grid={choice.grid} size={size * 0.8} />;
 }
 

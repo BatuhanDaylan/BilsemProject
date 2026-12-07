@@ -21,7 +21,7 @@ export const CATEGORY_LABELS: Record<Category, string> = {
 
 export const CATEGORY_SKILLS: Record<Category, readonly Skill[]> = {
   pattern: ['pattern', 'number'],
-  relation: ['analogy', 'odd', 'verbal'],
+  relation: ['analogy', 'odd', 'relation', 'verbal'],
   matrix: ['matrix'],
   completion: ['complete', 'assemble'],
   spatial: ['rotation', 'mirror', 'cubes', 'shadow'],
