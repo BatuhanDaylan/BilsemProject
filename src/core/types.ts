@@ -16,6 +16,8 @@ export type Skill =
   | 'relation'
   | 'balance'
   | 'fold'
+  | 'closure'
+  | 'puzzle'
   | 'verbal';
 
 export const SKILLS: Skill[] = [
@@ -36,6 +38,8 @@ export const SKILLS: Skill[] = [
   'relation',
   'balance',
   'fold',
+  'closure',
+  'puzzle',
   'verbal',
 ];
 
@@ -63,6 +67,8 @@ export const SKILL_LABELS: Record<Skill, string> = {
   relation: 'İlişkilendirme',
   balance: 'Figürsel Eşitlik',
   fold: 'Kağıt Katlama',
+  closure: 'Görsel Tamamlama',
+  puzzle: 'Yapboz',
   verbal: 'Sözel Akıl Yürütme',
 };
 
@@ -162,6 +168,25 @@ export type FoldStep =
   | 'diagAntiToBR'
   | 'diagAntiToTL';
 export type FoldPaper = { size: number; holes: number[] };
+/** Görsel tamamlama: kısmen beyaz maskeyle örtülü parametrik figür. */
+export type ClosureTheme = 'owl' | 'robot' | 'fish';
+export type ClosureTop = 'a' | 'b' | 'c';
+export type ClosureEyes = 'open' | 'closed' | 'glasses';
+export type ClosurePattern = 'plain' | 'stripes' | 'dots' | 'diamond';
+export type ClosureExtra = 'a' | 'b' | 'c';
+export type ClosureFigure = {
+  theme: ClosureTheme;
+  color: ColorKey;
+  top: ClosureTop;
+  eyes: ClosureEyes;
+  pattern: ClosurePattern;
+  extra: ClosureExtra;
+};
+export type ClosureMaskRect = { x: number; y: number; w: number; h: number };
+
+/** Yapboz: düz kesimlerle bölünmüş poligon parçalar. */
+export type PuzzlePoint = [number, number];
+export type PuzzlePiece = { points: PuzzlePoint[]; color: ColorKey };
 
 export type Stimulus =
   | { type: 'sequence'; items: (Figure | null)[] }
@@ -192,7 +217,9 @@ export type Stimulus =
   | { type: 'emojiAnalogy'; a: EmojiItem; b: EmojiItem; c: EmojiItem }
   | { type: 'emojiSequence'; items: (EmojiItem | null)[] }
   | { type: 'balance'; scales: BalanceScale[]; queryLeft: Figure[] }
-  | { type: 'fold'; size: number; folds: FoldStep[]; punches: number[] };
+  | { type: 'fold'; size: number; folds: FoldStep[]; punches: number[] }
+  | { type: 'closure'; figure: ClosureFigure; masks: ClosureMaskRect[] }
+  | { type: 'puzzle'; regions: PuzzlePoint[][]; targetIndex: number };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
@@ -212,7 +239,9 @@ export type Choice =
   | { type: 'sliceCircle'; circle: SliceCircle }
   | { type: 'emoji'; item: EmojiItem }
   | { type: 'balancePan'; items: Figure[] }
-  | { type: 'foldPaper'; paper: FoldPaper };
+  | { type: 'foldPaper'; paper: FoldPaper }
+  | { type: 'closureFigure'; figure: ClosureFigure }
+  | { type: 'puzzlePiece'; piece: PuzzlePiece };
 
 export type Question = {
   id: string;
