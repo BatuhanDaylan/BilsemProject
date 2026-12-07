@@ -10,12 +10,12 @@ import type { Profile } from '@/core/adaptive';
 import { CATEGORY_LABELS, isCategory } from '@/core/categories';
 import { nextQuestion, parseLevel } from '@/core/next';
 import { mulberry32 } from '@/core/random';
-import { shouldAutoSpeak } from '@/core/speech';
 import { currentStreak } from '@/core/streak';
 import { SKILL_LABELS, SKILLS, type Skill } from '@/core/types';
 import { useBank } from '@/state/bank';
 import { useProgress, type Answer } from '@/state/progress';
 import { useSession } from '@/state/session';
+import { useSoundSetting } from '@/state/sound';
 
 function streakBadgeLabel(streak: number): string | null {
   if (streak < 3) return null;
@@ -50,7 +50,8 @@ function StudySession() {
   const category = isCategory(categoryParam) ? categoryParam : undefined;
   const level = parseLevel(levelParam);
   const { child } = useSession();
-  const autoSpeak = shouldAutoSpeak(child?.grade);
+  const sound = useSoundSetting(child?.id, child?.grade);
+  const soundOn = sound.loaded && sound.on;
   const { profile, record, setLastSession } = useProgress();
   const [rng] = useState(() => mulberry32(Date.now() >>> 0));
 
@@ -121,7 +122,7 @@ function StudySession() {
       )}
 
       {/* Sayaç: aynı banka sorusu üst üste gelse de kart sıfırlansın (yoksa önceki cevapta takılır). */}
-      <QuestionCard key={`${answers.length}-${question.id}`} question={question} feedback autoSpeak={autoSpeak} onDone={onDone} />
+      <QuestionCard key={`${answers.length}-${question.id}`} question={question} feedback soundOn={soundOn} onSoundToggle={sound.setOn} onDone={onDone} />
     </SafeAreaView>
   );
 }

@@ -101,12 +101,15 @@ function ChoiceContent({
 export function QuestionCard({
   question,
   feedback,
-  autoSpeak = false,
+  soundOn,
+  onSoundToggle,
   onDone,
 }: {
   question: Question;
   feedback: boolean;
-  autoSpeak?: boolean;
+  /** Ses açık mı (açıksa soru otomatik okunur); ayar üst ekranda tutulur. */
+  soundOn: boolean;
+  onSoundToggle: (on: boolean) => void;
   onDone: (correct: boolean) => void;
 }) {
   const { width, landscape, unit } = useLayout();
@@ -148,7 +151,7 @@ export function QuestionCard({
       <ScrollView contentContainerStyle={styles.memorizeBody}>
         <View style={styles.promptRow}>
           <Text style={styles.prompt}>{MEMORIZE_PROMPT}</Text>
-          <SpeakButton text={MEMORIZE_PROMPT} speechKey={`${question.id}:memorize`} autoSpeak={autoSpeak} />
+          <SpeakButton text={MEMORIZE_PROMPT} speechKey={`${question.id}:memorize`} soundOn={soundOn} onToggle={onSoundToggle} />
         </View>
         <StimulusView stimulus={s} />
         <View style={styles.memoryTimerWrap}>
@@ -194,7 +197,7 @@ export function QuestionCard({
       <View style={[styles.center, twoCol && { flex: 1.2 }]}>
         <View style={styles.promptRow}>
           <Text style={styles.prompt}>{question.prompt}</Text>
-          <SpeakButton text={speechText} speechKey={`${question.id}:ask`} autoSpeak={autoSpeak} />
+          <SpeakButton text={speechText} speechKey={`${question.id}:ask`} soundOn={soundOn} onToggle={onSoundToggle} />
         </View>
         {hasStimulus ? <StimulusView stimulus={s} /> : null}
       </View>

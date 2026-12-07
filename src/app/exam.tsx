@@ -10,10 +10,10 @@ import { Button, LoadingState } from '@/components/ui';
 import { buildExam, EXAM_SECONDS, remainingSeconds } from '@/core/exam';
 import { formatClock } from '@/core/format';
 import { mulberry32 } from '@/core/random';
-import { shouldAutoSpeak } from '@/core/speech';
 import { useBank } from '@/state/bank';
 import { useProgress, type Answer } from '@/state/progress';
 import { useSession } from '@/state/session';
+import { useSoundSetting } from '@/state/sound';
 
 /** Deneme: her beceriden 5 soru, süreli, soru başına geri bildirim yok (gerçek sınav gibi). */
 export default function Exam() {
@@ -30,7 +30,8 @@ export default function Exam() {
 
 function ExamSession() {
   const { child } = useSession();
-  const autoSpeak = shouldAutoSpeak(child?.grade);
+  const sound = useSoundSetting(child?.id, child?.grade);
+  const soundOn = sound.loaded && sound.on;
   const { record, setLastSession } = useProgress();
   const bank = useBank();
   const [questions] = useState(() => buildExam(mulberry32(Date.now() >>> 0), bank));
@@ -134,7 +135,7 @@ function ExamSession() {
         <View style={[styles.fill, { width: `${(index / questions.length) * 100}%` }]} />
       </View>
 
-      <QuestionCard key={questions[index].id} question={questions[index]} feedback={false} autoSpeak={autoSpeak} onDone={onDone} />
+      <QuestionCard key={questions[index].id} question={questions[index]} feedback={false} soundOn={soundOn} onSoundToggle={sound.setOn} onDone={onDone} />
     </SafeAreaView>
   );
 }
