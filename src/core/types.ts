@@ -1,6 +1,37 @@
-export type Skill = 'pattern' | 'matrix' | 'number' | 'memory' | 'mirror' | 'rotation' | 'analogy' | 'cipher' | 'verbal';
+export type Skill =
+  | 'pattern'
+  | 'matrix'
+  | 'number'
+  | 'memory'
+  | 'mirror'
+  | 'rotation'
+  | 'analogy'
+  | 'cipher'
+  | 'subgrid'
+  | 'complete'
+  | 'odd'
+  | 'shadow'
+  | 'assemble'
+  | 'cubes'
+  | 'verbal';
 
-export const SKILLS: Skill[] = ['pattern', 'matrix', 'number', 'memory', 'mirror', 'rotation', 'analogy', 'cipher', 'verbal'];
+export const SKILLS: Skill[] = [
+  'pattern',
+  'matrix',
+  'number',
+  'memory',
+  'mirror',
+  'rotation',
+  'analogy',
+  'cipher',
+  'subgrid',
+  'complete',
+  'odd',
+  'shadow',
+  'assemble',
+  'cubes',
+  'verbal',
+];
 
 /** Prosedürel üretilmeyen, onaylı soru bankasından gelen beceriler (bkz. bank.ts). */
 export const BANK_SKILLS = ['verbal'] as const satisfies readonly Skill[];
@@ -17,20 +48,86 @@ export const SKILL_LABELS: Record<Skill, string> = {
   rotation: 'Zihinsel Döndürme',
   analogy: 'Görsel Benzeşim',
   cipher: 'Şifreleme',
+  subgrid: 'Desen Tarama',
+  complete: 'Kareyi Tamamla',
+  odd: 'Farklı Olanı Bul',
+  shadow: 'Gölge Eşleştirme',
+  assemble: 'Parçaları Birleştir',
+  cubes: 'Küp Sayma',
   verbal: 'Sözel Akıl Yürütme',
 };
 
-export type ShapeKind = 'circle' | 'square' | 'triangle' | 'star' | 'diamond' | 'arrow';
+export type ShapeKind =
+  | 'circle'
+  | 'square'
+  | 'triangle'
+  | 'star'
+  | 'diamond'
+  | 'arrow'
+  | 'pentagon'
+  | 'hexagon'
+  | 'stepArrow';
 export type ColorKey = 'red' | 'blue' | 'green' | 'orange' | 'purple';
 export type Rotation = 0 | 90 | 180 | 270;
 
-export type Figure = { shape: ShapeKind; color: ColorKey; rotation: Rotation };
+export type Figure = { shape: ShapeKind; color: ColorKey; rotation: Rotation; strokeColor?: ColorKey };
+
+/** 3×3 çift kurallı matris hücresi: belirli bir köşeye kümelenmiş noktalar (0: sağ-üst, saat yönü). */
+export type Corner = 0 | 1 | 2 | 3;
+export type DotCluster = { count: number; corner: Corner; color: ColorKey };
+
+/** Sıralı parça eksiltme şekli: rows satır × 2 üçgenlik iki renkli dikey mozaik (çift=sol, tek=sağ). */
+export type PartStrip = { rows: number; colors: [ColorKey, ColorKey]; visible: number[] };
+
+/** Yüksek zorluk ayna sorusu için çok katmanlı asimetrik bileşik şekil. */
+export type AsymmetricPiece = 'rightTri' | 'step' | 'flag' | 'bevel';
+export type CompoundLayer = { piece: AsymmetricPiece; color: ColorKey; flipX: boolean; flipY: boolean };
+export type CompoundShape = { layers: CompoundLayer[] };
+
+/** Farklı olanı bul: geometrik + kiral şekil öğesi. */
+export type OddShapeKind = ShapeKind | 'flag' | 'fBlock' | 'lBlock';
+export type OddItem = {
+  shape: OddShapeKind;
+  color: ColorKey;
+  rotation: Rotation;
+  mirrored: boolean;
+  dots: number; // 0 = noktasız, 1..6 = iç nokta sayısı
+  innerShape?: ShapeKind; // varsa içteki küçük şekil
+};
+
+/** Gölge eşleştirme: parametrik parçalardan oluşan bileşik figür ve silüet parçaları. */
+export type ShadowTheme = 'robot' | 'house' | 'vehicle';
+export type ShadowSilhouettePart =
+  | { kind: 'rect'; x: number; y: number; w: number; h: number; rx?: number }
+  | { kind: 'circle'; cx: number; cy: number; r: number }
+  | { kind: 'polygon'; points: [number, number][] };
+export type ShadowPart = ShadowSilhouettePart & { color: ColorKey };
+export type ShadowDetail =
+  | { kind: 'rect'; x: number; y: number; w: number; h: number; rx?: number; fill: string }
+  | { kind: 'circle'; cx: number; cy: number; r: number; fill: string };
+export type ShadowFigure = {
+  theme: ShadowTheme;
+  parts: ShadowPart[];
+  details: ShadowDetail[];
+};
 
 /** Görsel bellek sorusunda n×n ızgarada boyalı hücrelerin indeksleri (sıralı). */
 export type Grid = { size: number; lit: number[] };
 
+/** Parçaları birleştir sorusunda size×size renkli hücre ızgarası (satır satır). */
+export type AssembleGrid = { size: number; cells: (ColorKey | null)[] };
+
 /** Şifreleme anahtarı girişi: bir şekil → 1-9 arası benzersiz rakam. */
 export type CipherEntry = { figure: Figure; digit: number };
+
+/** Desen Tarama: büyük renkli ızgara hücresi ve 2×2 alt-desen parçası. */
+export type SubgridSymbol = 'dot' | 'triangle' | 'diamond' | 'star4' | 'star5';
+export type SubgridColor = ColorKey | 'pink' | 'navy' | 'brown';
+export type SubgridCell = { color: SubgridColor; symbol?: SubgridSymbol };
+export type SubgridPatch = [SubgridCell, SubgridCell, SubgridCell, SubgridCell];
+
+/** Kareyi Tamamla: konum normalize edilmiş (minR=0, minC=0) satır×sütun birim kare parçası. */
+export type CompletePiece = { rows: number; cols: number; cells: number[]; color: ColorKey };
 
 export type Stimulus =
   | { type: 'sequence'; items: (Figure | null)[] }
@@ -46,14 +143,31 @@ export type Stimulus =
       matchColor: boolean;
       query: { kind: 'figures'; figures: Figure[] } | { kind: 'number'; value: number };
     }
-  | { type: 'text'; text: string }; // sözel: soru bankasından
+  | { type: 'text'; text: string } // sözel: soru bankasından
+  | { type: 'dotMatrix'; cells: (DotCluster | null)[] }
+  | { type: 'partSequence'; items: (PartStrip | null)[] }
+  | { type: 'compoundShape'; shape: CompoundShape; mirrorLine?: boolean }
+  | { type: 'subgrid'; size: number; cells: SubgridCell[] }
+  | { type: 'complete'; size: number; filled: number[]; color: ColorKey }
+  | { type: 'odd' }
+  | { type: 'shadow'; parts: ShadowSilhouettePart[]; mirrored?: boolean }
+  | { type: 'assemble'; pieces: AssembleGrid[]; allowRotation: boolean }
+  | { type: 'cubes'; heights: number[][] };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
   | { type: 'figures'; figures: Figure[] }
   | { type: 'number'; value: number }
   | { type: 'grid'; grid: Grid }
-  | { type: 'text'; value: string };
+  | { type: 'text'; value: string }
+  | { type: 'dotCluster'; cluster: DotCluster }
+  | { type: 'partStrip'; strip: PartStrip }
+  | { type: 'compoundShape'; shape: CompoundShape }
+  | { type: 'subgridPatch'; cells: SubgridPatch }
+  | { type: 'completePiece'; piece: CompletePiece }
+  | { type: 'oddItem'; item: OddItem }
+  | { type: 'shadowFigure'; figure: ShadowFigure }
+  | { type: 'assembleGrid'; grid: AssembleGrid };
 
 export type Question = {
   id: string;

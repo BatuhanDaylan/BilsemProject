@@ -6,7 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
 import { Badge, Button, Card, ScreenTitle, SkillBars } from '@/components/ui';
 import { weakestSkill } from '@/core/adaptive';
-import { SKILL_LABELS, SKILLS } from '@/core/types';
+import { CATEGORIES, CATEGORY_LABELS, CATEGORY_SKILLS } from '@/core/categories';
+import { SKILL_LABELS } from '@/core/types';
 import { useProgress } from '@/state/progress';
 
 function encouragement(correct: number, total: number): {
@@ -54,6 +55,20 @@ export default function Results() {
   const correct = answers.filter((a) => a.correct).length;
   const weak = weakestSkill(profile);
   const mood = encouragement(correct, answers.length);
+  const categoryBreakdown = CATEGORIES.map((category) => {
+    const items = CATEGORY_SKILLS[category]
+      .map((skill) => {
+        const mine = answers.filter((a) => a.skill === skill);
+        if (!mine.length) return null;
+        const mineCorrect = mine.filter((a) => a.correct).length;
+        return { skill, correct: mineCorrect, total: mine.length };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+    if (!items.length) return null;
+    const catCorrect = items.reduce((sum, item) => sum + item.correct, 0);
+    const catTotal = items.reduce((sum, item) => sum + item.total, 0);
+    return { category, items, correct: catCorrect, total: catTotal };
+  }).filter((group): group is NonNullable<typeof group> => group !== null);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -87,7 +102,7 @@ export default function Results() {
             </View>
           </View>
 
-          <Card style={styles.scoreCard}>
+          <Card style={[styles.scoreCard, narrow && styles.scoreCardNarrow]}>
             {answers.length === 0 ? (
               <View style={styles.emptyScore}>
                 <Text style={styles.emptyTitle}>Bu oturumda henüz soru çözülmedi.</Text>
@@ -109,24 +124,32 @@ export default function Results() {
                 </View>
 
                 <View style={styles.breakdown}>
-                  {SKILLS.map((s) => {
-                    const mine = answers.filter((a) => a.skill === s);
-                    if (!mine.length) return null;
-                    const mineCorrect = mine.filter((a) => a.correct).length;
-                    return (
+                  {categoryBreakdown.map((group) => (
+                    <View key={group.category} style={styles.catGroup}>
                       <View
-                        key={s}
-                        style={styles.line}
+                        style={styles.catHeader}
                         accessible
-                        accessibilityLabel={`${SKILL_LABELS[s]}: ${mine.length} soruda ${mineCorrect} doğru`}
+                        accessibilityRole="header"
+                        accessibilityLabel={`${CATEGORY_LABELS[group.category]}: ${group.total} soruda ${group.correct} doğru`}
                       >
-                        <Text style={styles.label}>{SKILL_LABELS[s]}</Text>
-                        <Text style={styles.lineStat}>
-                          {mineCorrect} / {mine.length}
-                        </Text>
+                        <Text style={styles.catTitle}>{CATEGORY_LABELS[group.category]}</Text>
+                        <Text style={styles.catStat}>{`${group.correct}/${group.total} doğru`}</Text>
                       </View>
-                    );
-                  })}
+                      {group.items.map((item) => (
+                        <View
+                          key={item.skill}
+                          style={styles.line}
+                          accessible
+                          accessibilityLabel={`${SKILL_LABELS[item.skill]}: ${item.total} soruda ${item.correct} doğru`}
+                        >
+                          <Text style={styles.label}>{SKILL_LABELS[item.skill]}</Text>
+                          <Text style={styles.lineStat}>
+                            {item.correct} / {item.total}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  ))}
                 </View>
               </>
             )}
@@ -243,6 +266,9 @@ const styles = StyleSheet.create({
   scoreCard: {
     gap: S.md,
   },
+  scoreCardNarrow: {
+    padding: S.md,
+  },
   emptyScore: {
     alignItems: 'center',
     paddingVertical: S.md,
@@ -273,16 +299,43 @@ const styles = StyleSheet.create({
     color: C.muted,
   },
   breakdown: {
-    gap: S.xs,
+    gap: S.md,
     borderTopWidth: 1.5,
     borderTopColor: C.border,
     paddingTop: S.md,
+  },
+  catGroup: {
+    gap: S.xs,
+  },
+  catHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: S.xs,
+    paddingBottom: 2,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+  },
+  catTitle: {
+    ...T.label,
+    color: C.primaryDark,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  catStat: {
+    ...T.caption,
+    fontWeight: '700',
+    color: C.primary,
+    fontVariant: ['tabular-nums'],
+    flexShrink: 0,
   },
   line: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 4,
+    paddingLeft: S.sm,
     gap: S.sm,
   },
   label: {

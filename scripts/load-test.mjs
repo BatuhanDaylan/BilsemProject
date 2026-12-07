@@ -29,7 +29,10 @@ const USERS = Math.round(arg('users', 40));
 const MINUTES = arg('minutes', 3);
 const PER_ACCOUNT = 5;
 // Uygulamadaki beceriler (src/core/types.ts SKILLS): pushProfile her cevapta profilin TÜM satırlarını gönderir.
-const SKILLS = ['pattern', 'matrix', 'number', 'memory', 'mirror', 'rotation', 'verbal', 'analogy', 'cipher'];
+const SKILLS = [
+  'pattern', 'matrix', 'number', 'memory', 'mirror', 'rotation', 'verbal', 'analogy', 'cipher',
+  'subgrid', 'complete', 'odd', 'shadow', 'assemble', 'cubes',
+];
 const runId = Date.now().toString(36);
 const domain = process.env.CHECK_EMAIL_DOMAIN ?? 'mailinator.com';
 
@@ -141,7 +144,7 @@ async function virtualUser(client, n, deadline) {
       }),
     );
     // Uygulama gibi (src/data/remote.ts pushProfile): her cevapta tüm becerilerin özeti tek upsert'te.
-    await timed('beceri özeti (9 satır)', () =>
+    await timed('beceri özeti (15 satır)', () =>
       client.from('skill_stats').upsert(
         SKILLS.map((s) => ({ child_id: child.id, skill: s, ...profile[s] })),
         { onConflict: 'child_id,skill' },

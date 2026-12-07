@@ -1,4 +1,7 @@
-import { EXAM_SECONDS, remainingSeconds } from '../exam';
+import { buildExam, EXAM_SECONDS, remainingSeconds } from '../exam';
+import { mulberry32 } from '../random';
+import type { BankQuestion } from '../bank';
+import { CATEGORIES, CATEGORY_SKILLS, categoryOf } from '../categories';
 
 const START = 1_700_000_000_000;
 
@@ -23,5 +26,48 @@ describe('remainingSeconds', () => {
   test('saat geriye giderse toplam süreyi aşmaz', () => {
     expect(remainingSeconds(START, START - 500, EXAM_SECONDS)).toBe(EXAM_SECONDS);
     expect(remainingSeconds(START, START - 5 * 60 * 1000, EXAM_SECONDS)).toBe(EXAM_SECONDS);
+  });
+});
+
+describe('buildExam', () => {
+  const bank: BankQuestion[] = Array.from({ length: 10 }, (_, i) => ({
+    id: `q${i}`,
+    skill: 'verbal',
+    difficulty: (i % 5) + 1,
+    instruction: 'Hangisi farklı?',
+    content: `Soru ${i}`,
+    options: ['a', 'b', 'c', 'd'],
+    answerIndex: 0,
+    explanation: 'test',
+  }));
+
+  test.each([
+    ['banka yok', [] as BankQuestion[]],
+    ['banka dolu', bank],
+  ])('%s: her kategoriden 6 soru (2 kolay, 2 orta, 2 zor), toplam 42', (_, b) => {
+    const qs = buildExam(mulberry32(3), b);
+    expect(qs).toHaveLength(CATEGORIES.length * 6);
+    for (const cat of CATEGORIES) {
+      const ds = qs.filter((q) => categoryOf(q.skill) === cat).map((q) => q.difficulty).sort();
+      expect(ds).toHaveLength(6);
+      expect(ds.filter((d) => d <= 2)).toHaveLength(2);
+      expect(ds.filter((d) => d === 3)).toHaveLength(2);
+      expect(ds.filter((d) => d >= 4)).toHaveLength(2);
+    }
+  });
+
+  test('kategori içinde beceriler dönüşür; sözel yalnızca banka doluyken', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const without = buildExam(mulberry32(seed));
+      expect(without.some((q) => q.skill === 'verbal')).toBe(false);
+      for (const cat of CATEGORIES) {
+        const skills = new Set(without.filter((q) => categoryOf(q.skill) === cat).map((q) => q.skill));
+        expect(skills.size).toBe(CATEGORY_SKILLS[cat].filter((s) => s !== 'verbal').length);
+      }
+      const withBank = buildExam(mulberry32(seed), bank);
+      const verbal = withBank.filter((q) => q.skill === 'verbal');
+      expect(verbal).toHaveLength(2);
+      expect(new Set(verbal.map((q) => q.id)).size).toBe(2);
+    }
   });
 });

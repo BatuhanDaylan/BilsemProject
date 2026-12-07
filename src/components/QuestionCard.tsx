@@ -4,9 +4,23 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MEMORIZE_PROMPT, questionSpeechText } from '@/core/speech';
 import type { Choice, Question } from '@/core/types';
 
-import { describeFigure, FigureView } from './FigureView';
+import {
+  CompoundShapeView,
+  describeCompoundShape,
+  describeDotCluster,
+  describeFigure,
+  describePartStrip,
+  DotClusterView,
+  FigureView,
+  PartStripView,
+} from './FigureView';
+import { describeOddItem, OddItemView } from './stimuli/Odd';
+import { describeShadowFigure, ShadowFigureView } from './stimuli/Shadow';
 import { SpeakButton } from './SpeakButton';
+import { AssembleGridView, describeAssembleGrid } from './stimuli/AssembleView';
 import { GridView, Rows, StimulusView } from './StimulusView';
+import { CompletePieceView, describeCompletePiece } from './stimuli/CompleteView';
+import { describeSubgridPatch, SubgridPatchView } from './stimuli/SubgridView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 import { Button } from './ui';
 
@@ -15,6 +29,14 @@ function describeChoice(choice: Choice): string {
   if (choice.type === 'figures') return choice.figures.map((f) => describeFigure(f)).join(', ');
   if (choice.type === 'number') return String(choice.value);
   if (choice.type === 'text') return choice.value;
+  if (choice.type === 'dotCluster') return describeDotCluster(choice.cluster);
+  if (choice.type === 'partStrip') return describePartStrip(choice.strip);
+  if (choice.type === 'compoundShape') return describeCompoundShape(choice.shape);
+  if (choice.type === 'subgridPatch') return describeSubgridPatch(choice.cells);
+  if (choice.type === 'completePiece') return describeCompletePiece(choice.piece);
+  if (choice.type === 'oddItem') return describeOddItem(choice.item);
+  if (choice.type === 'shadowFigure') return describeShadowFigure(choice.figure);
+  if (choice.type === 'assembleGrid') return describeAssembleGrid(choice.grid);
   return `${choice.grid.size}x${choice.grid.size} ızgara, ${choice.grid.lit.length} boyalı kutu`;
 }
 
@@ -61,6 +83,14 @@ function ChoiceContent({
         {choice.value}
       </Text>
     );
+  if (choice.type === 'dotCluster') return <DotClusterView cluster={choice.cluster} size={size * 0.82} />;
+  if (choice.type === 'partStrip') return <PartStripView strip={choice.strip} size={size * 0.84} />;
+  if (choice.type === 'compoundShape') return <CompoundShapeView shape={choice.shape} size={size * 0.82} />;
+  if (choice.type === 'subgridPatch') return <SubgridPatchView cells={choice.cells} size={size * 0.8} />;
+  if (choice.type === 'completePiece') return <CompletePieceView piece={choice.piece} size={size * 0.82} />;
+  if (choice.type === 'oddItem') return <OddItemView item={choice.item} size={size * 0.84} />;
+  if (choice.type === 'shadowFigure') return <ShadowFigureView figure={choice.figure} size={size * 0.84} />;
+  if (choice.type === 'assembleGrid') return <AssembleGridView grid={choice.grid} size={size * 0.82} />;
   return <GridView grid={choice.grid} size={size * 0.8} />;
 }
 
@@ -136,10 +166,12 @@ export function QuestionCard({
     );
   }
 
-  const hasStimulus = s.type !== 'memory';
+  const hasStimulus = s.type !== 'memory' && s.type !== 'odd';
   const twoCol = landscape && hasStimulus;
+  const perRow = question.options.length > 4 ? 3 : 2;
+  const optGap = perRow === 3 ? 12 : 16;
   const optColW = twoCol ? (width - S.md * 2 - S.lg) / 2.2 : width - S.md * 2;
-  const maxOptSize = (optColW - 16) / 2;
+  const maxOptSize = (optColW - optGap * (perRow - 1)) / perRow;
   const optSize = Math.max(64, Math.min(unit * (landscape ? 1.5 : 1.3), maxOptSize));
   const hasFigureSeqOptions = question.options.some((o) => o.type === 'figures');
   const optW = hasFigureSeqOptions
@@ -170,8 +202,8 @@ export function QuestionCard({
       <View style={[styles.center, twoCol && { flex: 1 }]}>
         <Rows
           items={question.options}
-          perRow={2}
-          gap={16}
+          perRow={perRow}
+          gap={optGap}
           render={(o, i) => {
             const reveal = selected !== null;
             const isAnswer = i === question.answerIndex;

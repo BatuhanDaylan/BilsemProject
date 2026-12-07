@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, type Href } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -62,6 +62,11 @@ export default function Home() {
             <Text style={styles.actionLead}>Nereden başlamak istersin?</Text>
             <View style={styles.actions}>
               <Button title="Çalış" onPress={() => router.push('/study')} />
+              <Button
+                title="Konu ve zorluk seç"
+                variant="ghost"
+                onPress={() => router.push('/practice' as Href)}
+              />
               <Button title="Deneme Sınavı" variant="secondary" onPress={() => router.push('/exam')} />
             </View>
           </Card>

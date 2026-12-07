@@ -34,6 +34,7 @@ function RootNavigator() {
             <Stack.Screen name="index" />
             <Stack.Protected guard={hasChild}>
               <Stack.Screen name="study" />
+              <Stack.Screen name="practice" />
               <Stack.Screen name="exam" options={{ gestureEnabled: false }} />
               <Stack.Screen name="results" />
             </Stack.Protected>
