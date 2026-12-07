@@ -12,12 +12,21 @@ import {
   type DotCluster,
   type Figure,
   type Grid,
+  type OverlapFigure,
   type PartStrip,
   type Question,
   type ShapeKind,
+  type SliceCircle,
 } from '../types';
 import { assembleChoiceKey, assembleFits } from './solvers/assemble';
+import { balanceChoiceVisualKey, balanceFits } from './solvers/balance';
 import { cubesFits } from './solvers/cubes';
+import { relationChoiceVisualKey, relationFits } from './solvers/relation';
+import { foldChoiceVisualKey, foldFits } from './solvers/fold';
+import { closureChoiceVisualKey, closureFits } from './solvers/closure';
+import { puzzleChoiceVisualKey, puzzleFits } from './solvers/puzzle';
+import { hiddenFits } from './solvers/hidden';
+import { countFits } from './solvers/count';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -44,6 +53,13 @@ function choiceVisualKey(c: Choice): string {
   if (c.type === 'oddItem') return oddChoiceVisualKey(c.item);
   if (c.type === 'shadowFigure') return shadowChoiceVisualKey(c.figure);
   if (c.type === 'assembleGrid') return assembleChoiceKey(c.grid);
+  if (c.type === 'overlapFigure') return `overlap:${c.figure.shape}:${c.figure.color}:${c.figure.fill}`;
+  if (c.type === 'sliceCircle') return `slice:${c.circle.slices}:${c.circle.mask}:${c.circle.color}`;
+  if (c.type === 'emoji') return relationChoiceVisualKey(c.item);
+  if (c.type === 'balancePan') return balanceChoiceVisualKey(c.items);
+  if (c.type === 'foldPaper') return foldChoiceVisualKey(c.paper);
+  if (c.type === 'closureFigure') return closureChoiceVisualKey(c.figure);
+  if (c.type === 'puzzlePiece') return puzzleChoiceVisualKey(c.piece);
   return `compound:${c.shape.layers.map((l) => `${l.piece}:${l.color}:${l.flipX ? 1 : 0}:${l.flipY ? 1 : 0}`).join('|')}`;
 }
 
@@ -181,6 +197,41 @@ function gridMatrixFits(cells: Grid[]): boolean {
   );
 }
 
+function combineSliceMask(a: number, b: number, op: GridOp): number {
+  return op === 'or' ? a | b : op === 'xor' ? a ^ b : a & b;
+}
+
+function deduceSliceMatrixOps(cells: (SliceCircle | null)[]): GridOp[] {
+  const completeRows: [SliceCircle, SliceCircle, SliceCircle][] = [];
+  for (let r = 0; r < 3; r++) {
+    const a = cells[r * 3];
+    const b = cells[r * 3 + 1];
+    const c = cells[r * 3 + 2];
+    if (a && b && c) completeRows.push([a, b, c]);
+  }
+  return (['or', 'xor', 'and'] as const).filter((op) =>
+    completeRows.every(
+      ([a, b, c]) =>
+        a.slices === b.slices &&
+        a.slices === c.slices &&
+        a.color === b.color &&
+        a.color === c.color &&
+        combineSliceMask(a.mask, b.mask, op) === c.mask,
+    ),
+  );
+}
+
+function sliceMatrixFits(cells: SliceCircle[]): boolean {
+  if (cells.length !== 9) return false;
+  const slices = cells[0].slices;
+  if (!cells.every((c) => c.slices === slices)) return false;
+  const rows = [0, 1, 2].map((r) => cells.slice(r * 3, r * 3 + 3));
+  if (!rows.every(([a, b, c]) => a.color === b.color && a.color === c.color)) return false;
+  return (['or', 'xor', 'and'] as const).some((op) =>
+    rows.every(([a, b, c]) => combineSliceMask(a.mask, b.mask, op) === c.mask),
+  );
+}
+
 // Sayı: aritmetik / periyot-2 farklar / sabit ikinci fark / tam sayı oranlı / Fibonacci.
 function numbersFit(n: number[]): boolean {
   const diffs = n.slice(1).map((x, i) => x - n[i]);
@@ -263,6 +314,16 @@ function compoundMirrorFits(stim: CompoundShape, opt: CompoundShape): boolean {
 const analogyFits = (a: Figure, b: Figure, c: Figure, d: Figure) =>
   analogyStepFits(a, b, c, d) || analogyStepFits(a, c, b, d);
 
+function overlapAnalogyStepFits(a: OverlapFigure, b: OverlapFigure, c: OverlapFigure, d: OverlapFigure): boolean {
+  const shapeOk = a.shape === b.shape ? d.shape === c.shape : c.shape === a.shape && d.shape === b.shape;
+  const colorOk = a.color === b.color ? d.color === c.color : c.color === a.color && d.color === b.color;
+  const fillOk = a.fill === b.fill ? d.fill === c.fill : c.fill === a.fill && d.fill === b.fill;
+  return shapeOk && colorOk && fillOk;
+}
+
+const overlapAnalogyFits = (a: OverlapFigure, b: OverlapFigure, c: OverlapFigure, d: OverlapFigure) =>
+  overlapAnalogyStepFits(a, b, c, d) || overlapAnalogyStepFits(a, c, b, d);
+
 // Şifreleme: her şekil anahtarda tek eşleşme vermeli; eşleşen rakamlar birleştirildiğinde hedef sayı oluşmalı.
 function cipherDecode(key: CipherEntry[], matchColor: boolean, figures: Figure[]): number | null {
   const digits: number[] = [];
@@ -318,6 +379,10 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'compoundShape' && choice.type === 'compoundShape')
     return compoundMirrorFits(s.shape, choice.shape);
   if (s.type === 'analogy' && choice.type === 'figure') return analogyFits(s.a, s.b, s.c, choice.figure);
+  if (s.type === 'overlapAnalogy' && choice.type === 'overlapFigure')
+    return overlapAnalogyFits(s.a, s.b, s.c, choice.figure);
+  if (s.type === 'sliceMatrix' && choice.type === 'sliceCircle')
+    return sliceMatrixFits(s.cells.map((c) => c ?? choice.circle));
   if (s.type === 'cipher') return cipherFits(s.key, s.matchColor, s.query, choice);
   if (s.type === 'subgrid' && choice.type === 'subgridPatch') return subgridFits(s, choice.cells);
   if (s.type === 'complete' && choice.type === 'completePiece') return completeFits(s, choice.piece);
@@ -326,6 +391,13 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'assemble' && choice.type === 'assembleGrid')
     return assembleFits(s.pieces, s.allowRotation, choice.grid);
   if (s.type === 'cubes' && choice.type === 'number') return cubesFits(s.heights, choice.value);
+  if (s.type === 'emojiAnalogy' || s.type === 'emojiSequence') return relationFits(q, choice);
+  if (s.type === 'balance' && choice.type === 'balancePan') return balanceFits(s, choice.items);
+  if (s.type === 'fold' && choice.type === 'foldPaper') return foldFits(s, choice.paper);
+  if (s.type === 'closure' && choice.type === 'closureFigure') return closureFits(s, choice.figure);
+  if (s.type === 'puzzle' && choice.type === 'puzzlePiece') return puzzleFits(s, choice.piece);
+  if (s.type === 'hidden' && choice.type === 'text') return hiddenFits(s, choice.value);
+  if (s.type === 'count' && choice.type === 'number') return countFits(s, choice.value);
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 
@@ -333,7 +405,12 @@ describe.each(PROCEDURAL_SKILLS)('%s üreteci', (skill) => {
   test.each([1, 2, 3, 4, 5])('zorluk %i: 200 tohumda tek doğru cevap', (d) => {
     for (let seed = 1; seed <= 200; seed++) {
       const q = generateQuestion(mulberry32(seed), skill, d);
-      const expectedCount = q.stimulus.type === 'dotMatrix' ? 6 : q.stimulus.type === 'odd' && d >= 5 ? 5 : 4;
+      const expectedCount =
+        q.stimulus.type === 'dotMatrix' || q.stimulus.type === 'sliceMatrix'
+          ? 6
+          : q.stimulus.type === 'odd' && d >= 5
+            ? 5
+            : 4;
       expect(q.options).toHaveLength(expectedCount);
       expect(new Set(q.options.map((o) => JSON.stringify(o))).size).toBe(expectedCount);
       expect(new Set(q.options.map(choiceVisualKey)).size).toBe(expectedCount);
@@ -374,7 +451,7 @@ test('görsel benzeşim: görsel ayrım, dönmeyen şekil koruması ve yatay/dik
   for (let seed = 1; seed <= 200; seed++) {
     for (const d of [1, 2, 3, 4, 5]) {
       const q = generateQuestion(mulberry32(seed), 'analogy', d);
-      expect(q.stimulus.type).toBe('analogy');
+      expect(['analogy', 'overlapAnalogy']).toContain(q.stimulus.type);
       if (q.stimulus.type !== 'analogy') continue;
 
       const { a, b, c } = q.stimulus;
@@ -474,10 +551,10 @@ test('şifreleme: anahtar 1-9 tekrarsız, zorluk kuralları ve görsel ayrım', 
 });
 
 test('matris ızgara birleşim (OR/XOR): kural çıkarımı, zorluk dağılımı ve belirsizlik koruması', () => {
-  const counts: Record<number, { matrix: number; gridMatrix: number; dotMatrix: number }> = {
-    3: { matrix: 0, gridMatrix: 0, dotMatrix: 0 },
-    4: { matrix: 0, gridMatrix: 0, dotMatrix: 0 },
-    5: { matrix: 0, gridMatrix: 0, dotMatrix: 0 },
+  const counts: Record<number, { matrix: number; gridMatrix: number; dotMatrix: number; sliceMatrix: number }> = {
+    3: { matrix: 0, gridMatrix: 0, dotMatrix: 0, sliceMatrix: 0 },
+    4: { matrix: 0, gridMatrix: 0, dotMatrix: 0, sliceMatrix: 0 },
+    5: { matrix: 0, gridMatrix: 0, dotMatrix: 0, sliceMatrix: 0 },
   };
 
   for (let seed = 1; seed <= 200; seed++) {
@@ -494,6 +571,10 @@ test('matris ızgara birleşim (OR/XOR): kural çıkarımı, zorluk dağılımı
       }
       if (q.stimulus.type === 'dotMatrix') {
         counts[d].dotMatrix++;
+        continue;
+      }
+      if (q.stimulus.type === 'sliceMatrix') {
+        counts[d].sliceMatrix++;
         continue;
       }
 
@@ -561,6 +642,7 @@ test('matris ızgara birleşim (OR/XOR): kural çıkarımı, zorluk dağılımı
   for (const d of [3, 4, 5]) {
     expect(counts[d].matrix).toBeGreaterThan(0);
     expect(counts[d].gridMatrix).toBeGreaterThan(0);
+    expect(counts[d].sliceMatrix).toBeGreaterThan(0);
     if (d >= 4) expect(counts[d].dotMatrix).toBeGreaterThan(0);
   }
 });
@@ -746,6 +828,109 @@ test('ayna bileşik şekil varyantı: yüksek zorlukta kısmi yansıma ve dikey 
   }
   expect(counts[4]).toBeGreaterThan(0);
   expect(counts[5]).toBeGreaterThan(0);
+});
+
+test('analoji kesişim/dolgu terslemesi varyantı: d>=2 üretilir, 4 çokgen ve çeldiriciler', () => {
+  const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  const seenPolygons = new Set<string>();
+
+  for (let seed = 1; seed <= 200; seed++) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      const q = generateQuestion(mulberry32(seed), 'analogy', d);
+      if (q.stimulus.type !== 'overlapAnalogy') continue;
+      counts[d]++;
+      const { a, b, c } = q.stimulus;
+      seenPolygons.add(a.shape);
+      seenPolygons.add(c.shape);
+      expect(a.fill).toBe('diff');
+      expect(b.fill).toBe('intersect');
+      expect(b.shape).toBe(a.shape);
+      expect(b.color).toBe(a.color);
+      expect(c.fill).toBe('diff');
+      expect(c.shape).not.toBe(a.shape);
+      expect(c.color).not.toBe(a.color);
+
+      const figs = q.options.map((o) => {
+        if (o.type !== 'overlapFigure') throw new Error('overlapAnalogy seçeneği overlapFigure olmalı');
+        return o.figure;
+      });
+      const correct = figs[q.answerIndex];
+      expect(correct).toEqual({ shape: c.shape, color: c.color, fill: 'intersect' });
+
+      const distractors = figs.filter((_, i) => i !== q.answerIndex);
+      expect(distractors.some((f) => f.shape === c.shape && f.color === c.color && f.fill === 'diff')).toBe(true);
+      expect(distractors.some((f) => f.shape === c.shape && f.color !== c.color && f.fill === 'intersect')).toBe(true);
+      expect(distractors.some((f) => f.shape === a.shape && f.color === c.color && f.fill === 'intersect')).toBe(true);
+    }
+  }
+
+  expect(counts[1]).toBe(0);
+  for (const d of [2, 3, 4, 5]) expect(counts[d]).toBeGreaterThan(0);
+  expect(seenPolygons).toEqual(new Set(['diamond', 'rect', 'hexagon', 'pentagon']));
+});
+
+test('matris dilimli daire OR varyantı: dilim sayısı, satır rengi, OR kuralı ve 6 seçenek', () => {
+  const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  const popcount = (m: number) => m.toString(2).replace(/0/g, '').length;
+
+  for (let seed = 1; seed <= 200; seed++) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      const q = generateQuestion(mulberry32(seed), 'matrix', d);
+      if (q.stimulus.type !== 'sliceMatrix') continue;
+      counts[d]++;
+      const { cells } = q.stimulus;
+      expect(cells).toHaveLength(9);
+      expect(cells[8]).toBeNull();
+      expect(q.options).toHaveLength(6);
+
+      const expectedSlices = d === 3 ? 4 : 6;
+      for (let r = 0; r < 3; r++) {
+        const rowColor = cells[r * 3]!.color;
+        for (let col = 0; col < 3; col++) {
+          const cell = cells[r * 3 + col];
+          if (cell) {
+            expect(cell.slices).toBe(expectedSlices);
+            expect(cell.color).toBe(rowColor);
+          }
+        }
+      }
+      expect(new Set([cells[0]!.color, cells[3]!.color, cells[6]!.color]).size).toBe(3);
+
+      expect(deduceSliceMatrixOps(cells)).toEqual(['or']);
+
+      const a = cells[6]!;
+      const b = cells[7]!;
+      const expectedMask = a.mask | b.mask;
+      const circles = q.options.map((o) => {
+        if (o.type !== 'sliceCircle') throw new Error('sliceMatrix seçeneği sliceCircle olmalı');
+        expect(o.circle.slices).toBe(expectedSlices);
+        expect(o.circle.color).toBe(a.color);
+        return o.circle;
+      });
+      expect(new Set(circles.map((x) => `${x.slices}:${x.mask}:${x.color}`)).size).toBe(6);
+
+      const correct = circles[q.answerIndex];
+      expect(correct.mask).toBe(expectedMask);
+
+      const distractors = circles.filter((_, i) => i !== q.answerIndex);
+      const masks = distractors.map((x) => x.mask);
+      const xorMask = a.mask ^ b.mask;
+      const andMask = a.mask & b.mask;
+      expect(masks).toContain(a.mask);
+      expect(masks.some((m) => m === 0 || m === andMask)).toBe(true);
+      expect(masks).toContain(xorMask);
+
+      const special = new Set([a.mask, 0, andMask, xorMask]);
+      const oneMissing = masks.filter(
+        (m) => !special.has(m) && (m & expectedMask) === m && popcount(expectedMask ^ m) === 1,
+      );
+      expect(new Set(oneMissing).size).toBe(2);
+    }
+  }
+
+  expect(counts[1]).toBe(0);
+  expect(counts[2]).toBe(0);
+  for (const d of [3, 4, 5]) expect(counts[d]).toBeGreaterThan(0);
 });
 
 test('yeni ve güncellenen üreteçler sabit RNG ile de sonlanır', () => {

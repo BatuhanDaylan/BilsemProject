@@ -13,6 +13,13 @@ export type Skill =
   | 'shadow'
   | 'assemble'
   | 'cubes'
+  | 'relation'
+  | 'balance'
+  | 'fold'
+  | 'closure'
+  | 'puzzle'
+  | 'hidden'
+  | 'count'
   | 'verbal';
 
 export const SKILLS: Skill[] = [
@@ -30,6 +37,13 @@ export const SKILLS: Skill[] = [
   'shadow',
   'assemble',
   'cubes',
+  'relation',
+  'balance',
+  'fold',
+  'closure',
+  'puzzle',
+  'hidden',
+  'count',
   'verbal',
 ];
 
@@ -54,6 +68,13 @@ export const SKILL_LABELS: Record<Skill, string> = {
   shadow: 'Gölge Eşleştirme',
   assemble: 'Parçaları Birleştir',
   cubes: 'Küp Sayma',
+  relation: 'İlişkilendirme',
+  balance: 'Figürsel Eşitlik',
+  fold: 'Kağıt Katlama',
+  closure: 'Görsel Tamamlama',
+  puzzle: 'Yapboz',
+  hidden: 'Gizli Şifre',
+  count: 'Şekil Sayma',
   verbal: 'Sözel Akıl Yürütme',
 };
 
@@ -71,6 +92,14 @@ export type ColorKey = 'red' | 'blue' | 'green' | 'orange' | 'purple';
 export type Rotation = 0 | 90 | 180 | 270;
 
 export type Figure = { shape: ShapeKind; color: ColorKey; rotation: Rotation; strokeColor?: ColorKey };
+
+/** İki kesişen özdeş çokgen: simetrik fark veya kesişim bölgesi boyalı. */
+export type OverlapPolygon = 'diamond' | 'rect' | 'hexagon' | 'pentagon';
+export type OverlapFill = 'diff' | 'intersect';
+export type OverlapFigure = { shape: OverlapPolygon; color: ColorKey; fill: OverlapFill };
+
+/** 3×3 dilimli daire OR matrisi hücresi: k dilimli daire ve bitmask. */
+export type SliceCircle = { slices: 4 | 6; mask: number; color: ColorKey };
 
 /** 3×3 çift kurallı matris hücresi: belirli bir köşeye kümelenmiş noktalar (0: sağ-üst, saat yönü). */
 export type Corner = 0 | 1 | 2 | 3;
@@ -129,6 +158,69 @@ export type SubgridPatch = [SubgridCell, SubgridCell, SubgridCell, SubgridCell];
 /** Kareyi Tamamla: konum normalize edilmiş (minR=0, minC=0) satır×sütun birim kare parçası. */
 export type CompletePiece = { rows: number; cols: number; cells: number[]; color: ColorKey };
 
+/** İlişkilendirme, olay sıralama ve resimli farklı olanı bul öğesi. */
+export type EmojiItem = { emoji: string; label: string };
+/** Figürsel Eşitlik: dengedeki bir terazi (sol ve sağ kefedeki şekiller). */
+export type BalanceScale = { left: Figure[]; right: Figure[] };
+
+/** Kağıt Katlama: katlama adımı ve açılmış kağıttaki delikler. */
+export type FoldStep =
+  | 'leftToRight'
+  | 'rightToLeft'
+  | 'topToBottom'
+  | 'bottomToTop'
+  | 'diagMainToBL'
+  | 'diagMainToTR'
+  | 'diagAntiToBR'
+  | 'diagAntiToTL';
+export type FoldPaper = { size: number; holes: number[] };
+/** Görsel tamamlama: kısmen beyaz maskeyle örtülü parametrik figür. */
+export type ClosureTheme = 'owl' | 'robot' | 'fish';
+export type ClosureTop = 'a' | 'b' | 'c';
+export type ClosureEyes = 'open' | 'closed' | 'glasses';
+export type ClosurePattern = 'plain' | 'stripes' | 'dots' | 'diamond';
+export type ClosureExtra = 'a' | 'b' | 'c';
+export type ClosureFigure = {
+  theme: ClosureTheme;
+  color: ColorKey;
+  top: ClosureTop;
+  eyes: ClosureEyes;
+  pattern: ClosurePattern;
+  extra: ClosureExtra;
+};
+export type ClosureMaskRect = { x: number; y: number; w: number; h: number };
+
+/** Yapboz: düz kesimlerle bölünmüş poligon parçalar. */
+export type PuzzlePoint = [number, number];
+export type PuzzlePiece = { points: PuzzlePoint[]; color: ColorKey };
+/** Gizli Şifre: üstüne yarı saydam dalgalı şerit ve lekeler çizilen şifre dizgesi. */
+export type HiddenBand = {
+  y: number;
+  amp: number;
+  phase: number;
+  strokeWidth: number;
+  color: ColorKey;
+  opacity: number;
+};
+export type HiddenBlob = {
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
+  angle: number;
+  color: ColorKey;
+  opacity: number;
+};
+export type HiddenGlyph = {
+  char: string;
+  angle: number;
+  dy: number;
+};
+
+/** Şekil Sayma: çizgi parçalarından oluşan geometrik şekil (kare veya üçgen sayımı). */
+export type CountTarget = 'square' | 'triangle';
+export type CountSegment = { x1: number; y1: number; x2: number; y2: number };
+
 export type Stimulus =
   | { type: 'sequence'; items: (Figure | null)[] }
   | { type: 'matrix'; cells: (Figure | null)[] } // 9 hücre, satır satır
@@ -152,7 +244,17 @@ export type Stimulus =
   | { type: 'odd' }
   | { type: 'shadow'; parts: ShadowSilhouettePart[]; mirrored?: boolean }
   | { type: 'assemble'; pieces: AssembleGrid[]; allowRotation: boolean }
-  | { type: 'cubes'; heights: number[][] };
+  | { type: 'cubes'; heights: number[][] }
+  | { type: 'overlapAnalogy'; a: OverlapFigure; b: OverlapFigure; c: OverlapFigure }
+  | { type: 'sliceMatrix'; cells: (SliceCircle | null)[] }
+  | { type: 'emojiAnalogy'; a: EmojiItem; b: EmojiItem; c: EmojiItem }
+  | { type: 'emojiSequence'; items: (EmojiItem | null)[] }
+  | { type: 'balance'; scales: BalanceScale[]; queryLeft: Figure[] }
+  | { type: 'fold'; size: number; folds: FoldStep[]; punches: number[] }
+  | { type: 'closure'; figure: ClosureFigure; masks: ClosureMaskRect[] }
+  | { type: 'puzzle'; regions: PuzzlePoint[][]; targetIndex: number }
+  | { type: 'hidden'; code: string; glyphs: HiddenGlyph[]; bands: HiddenBand[]; blobs: HiddenBlob[] }
+  | { type: 'count'; target: CountTarget; width: number; height: number; segments: CountSegment[]; color: ColorKey };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
@@ -167,7 +269,14 @@ export type Choice =
   | { type: 'completePiece'; piece: CompletePiece }
   | { type: 'oddItem'; item: OddItem }
   | { type: 'shadowFigure'; figure: ShadowFigure }
-  | { type: 'assembleGrid'; grid: AssembleGrid };
+  | { type: 'assembleGrid'; grid: AssembleGrid }
+  | { type: 'overlapFigure'; figure: OverlapFigure }
+  | { type: 'sliceCircle'; circle: SliceCircle }
+  | { type: 'emoji'; item: EmojiItem }
+  | { type: 'balancePan'; items: Figure[] }
+  | { type: 'foldPaper'; paper: FoldPaper }
+  | { type: 'closureFigure'; figure: ClosureFigure }
+  | { type: 'puzzlePiece'; piece: PuzzlePiece };
 
 export type Question = {
   id: string;
