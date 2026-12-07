@@ -3,7 +3,9 @@ import { generateSubgrid } from './gen/subgrid';
 import { generateOdd } from './gen/odd';
 import { generateShadow } from './gen/shadow';
 import { generateAssemble } from './gen/assemble';
+import { generateBalance } from './gen/balance';
 import { generateCubes } from './gen/cubes';
+import { generateFold } from './gen/fold';
 import { allTransformKeys, mirror, nearMiss, randomPolyomino, rotate, shapeKey } from './gridShapes';
 import { pick, randInt, sample, shuffle } from './random';
 import type {
@@ -1144,6 +1146,8 @@ const GENERATORS: Record<ProceduralSkill, (rng: Rng, d: number) => Question> = {
   shadow: generateShadow,
   assemble: generateAssemble,
   cubes: generateCubes,
+  balance: generateBalance,
+  fold: generateFold,
 };
 
 export const generateQuestion = (rng: Rng, skill: ProceduralSkill, difficulty: number) =>

@@ -13,6 +13,8 @@ export type Skill =
   | 'shadow'
   | 'assemble'
   | 'cubes'
+  | 'balance'
+  | 'fold'
   | 'verbal';
 
 export const SKILLS: Skill[] = [
@@ -30,6 +32,8 @@ export const SKILLS: Skill[] = [
   'shadow',
   'assemble',
   'cubes',
+  'balance',
+  'fold',
   'verbal',
 ];
 
@@ -54,6 +58,8 @@ export const SKILL_LABELS: Record<Skill, string> = {
   shadow: 'Gölge Eşleştirme',
   assemble: 'Parçaları Birleştir',
   cubes: 'Küp Sayma',
+  balance: 'Figürsel Eşitlik',
+  fold: 'Kağıt Katlama',
   verbal: 'Sözel Akıl Yürütme',
 };
 
@@ -129,6 +135,21 @@ export type SubgridPatch = [SubgridCell, SubgridCell, SubgridCell, SubgridCell];
 /** Kareyi Tamamla: konum normalize edilmiş (minR=0, minC=0) satır×sütun birim kare parçası. */
 export type CompletePiece = { rows: number; cols: number; cells: number[]; color: ColorKey };
 
+/** Figürsel Eşitlik: dengedeki bir terazi (sol ve sağ kefedeki şekiller). */
+export type BalanceScale = { left: Figure[]; right: Figure[] };
+
+/** Kağıt Katlama: katlama adımı ve açılmış kağıttaki delikler. */
+export type FoldStep =
+  | 'leftToRight'
+  | 'rightToLeft'
+  | 'topToBottom'
+  | 'bottomToTop'
+  | 'diagMainToBL'
+  | 'diagMainToTR'
+  | 'diagAntiToBR'
+  | 'diagAntiToTL';
+export type FoldPaper = { size: number; holes: number[] };
+
 export type Stimulus =
   | { type: 'sequence'; items: (Figure | null)[] }
   | { type: 'matrix'; cells: (Figure | null)[] } // 9 hücre, satır satır
@@ -152,7 +173,9 @@ export type Stimulus =
   | { type: 'odd' }
   | { type: 'shadow'; parts: ShadowSilhouettePart[]; mirrored?: boolean }
   | { type: 'assemble'; pieces: AssembleGrid[]; allowRotation: boolean }
-  | { type: 'cubes'; heights: number[][] };
+  | { type: 'cubes'; heights: number[][] }
+  | { type: 'balance'; scales: BalanceScale[]; queryLeft: Figure[] }
+  | { type: 'fold'; size: number; folds: FoldStep[]; punches: number[] };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
@@ -167,7 +190,9 @@ export type Choice =
   | { type: 'completePiece'; piece: CompletePiece }
   | { type: 'oddItem'; item: OddItem }
   | { type: 'shadowFigure'; figure: ShadowFigure }
-  | { type: 'assembleGrid'; grid: AssembleGrid };
+  | { type: 'assembleGrid'; grid: AssembleGrid }
+  | { type: 'balancePan'; items: Figure[] }
+  | { type: 'foldPaper'; paper: FoldPaper };
 
 export type Question = {
   id: string;

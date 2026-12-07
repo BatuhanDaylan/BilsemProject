@@ -18,6 +18,8 @@ import { describeOddItem, OddItemView } from './stimuli/Odd';
 import { describeShadowFigure, ShadowFigureView } from './stimuli/Shadow';
 import { SpeakButton } from './SpeakButton';
 import { AssembleGridView, describeAssembleGrid } from './stimuli/AssembleView';
+import { BalancePanView, describeBalancePan } from './stimuli/BalanceView';
+import { FoldPaperView, describeFoldPaper } from './stimuli/FoldView';
 import { GridView, Rows, StimulusView } from './StimulusView';
 import { CompletePieceView, describeCompletePiece } from './stimuli/CompleteView';
 import { describeSubgridPatch, SubgridPatchView } from './stimuli/SubgridView';
@@ -37,6 +39,8 @@ function describeChoice(choice: Choice): string {
   if (choice.type === 'oddItem') return describeOddItem(choice.item);
   if (choice.type === 'shadowFigure') return describeShadowFigure(choice.figure);
   if (choice.type === 'assembleGrid') return describeAssembleGrid(choice.grid);
+  if (choice.type === 'balancePan') return describeBalancePan(choice.items);
+  if (choice.type === 'foldPaper') return describeFoldPaper(choice.paper);
   return `${choice.grid.size}x${choice.grid.size} ızgara, ${choice.grid.lit.length} boyalı kutu`;
 }
 
@@ -91,6 +95,8 @@ function ChoiceContent({
   if (choice.type === 'oddItem') return <OddItemView item={choice.item} size={size * 0.84} />;
   if (choice.type === 'shadowFigure') return <ShadowFigureView figure={choice.figure} size={size * 0.84} />;
   if (choice.type === 'assembleGrid') return <AssembleGridView grid={choice.grid} size={size * 0.82} />;
+  if (choice.type === 'balancePan') return <BalancePanView items={choice.items} size={size * 0.84} />;
+  if (choice.type === 'foldPaper') return <FoldPaperView paper={choice.paper} size={size * 0.84} />;
   return <GridView grid={choice.grid} size={size * 0.8} />;
 }
 
