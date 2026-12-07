@@ -64,8 +64,6 @@ export const RELATION_GROUPS: readonly RelationGroup[] = [
     pairs: [
       // Örümceğin yuvası örümcek ağıdır
       { left: { emoji: '🕷️', label: 'Örümcek' }, right: { emoji: '🕸️', label: 'Örümcek ağı' } },
-      // Kuşun yuvası kuş yuvasıdır
-      { left: { emoji: '🐦', label: 'Kuş' }, right: { emoji: '🪺', label: 'Kuş yuvası' } },
       // Balık denizde yaşar
       { left: { emoji: '🐟', label: 'Balık' }, right: { emoji: '🌊', label: 'Deniz' } },
       // Deve çölde yaşar
@@ -148,8 +146,6 @@ export const RELATION_GROUPS: readonly RelationGroup[] = [
   {
     id: 'whole_part',
     pairs: [
-      // Arabanın parçası tekerlektir
-      { left: { emoji: '🚗', label: 'Araba' }, right: { emoji: '🛞', label: 'Tekerlek' } },
       // Ağacın parçası yapraktır
       { left: { emoji: '🌳', label: 'Ağaç' }, right: { emoji: '🍃', label: 'Yaprak' } },
       // Kitabın parçası sayfadır
@@ -177,8 +173,6 @@ export const RELATION_GROUPS: readonly RelationGroup[] = [
       { left: { emoji: '🏙️', label: 'Gündüz şehri' }, right: { emoji: '🌃', label: 'Gece şehri' } },
       // Güneş gözlüğü gündüz, el feneri gece kullanılır
       { left: { emoji: '🕶️', label: 'Güneş gözlüğü' }, right: { emoji: '🔦', label: 'El feneri' } },
-      // Çalar saat uyanma (gündüz), yatak uyuma (gece) simgesidir
-      { left: { emoji: '⏰', label: 'Çalar saat' }, right: { emoji: '🛏️', label: 'Yatak' } },
       // Kelebek gündüz, yarasa gece uçar
       { left: { emoji: '🦋', label: 'Kelebek' }, right: { emoji: '🦇', label: 'Yarasa' } },
     ],
