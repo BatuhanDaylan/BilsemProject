@@ -12,7 +12,7 @@ export const isValidCode = (code: string) => new RegExp(`^\\d{${CODE_LENGTH}}$`)
 const MESSAGES: Record<string, string> = {
   invalid_credentials: 'E-posta veya şifre hatalı.',
   user_already_exists: 'Bu e-posta ile zaten bir hesap var. Giriş yapmayı deneyebilirsiniz.',
-  weak_password: 'Şifre çok zayıf; en az 6 karakter kullanın.',
+  weak_password: 'Şifre çok zayıf; en az 8 karakter kullanın.',
   email_address_invalid: 'Geçerli bir e-posta adresi girin.',
   validation_failed: 'Geçerli bir e-posta adresi girin.',
   over_request_rate_limit: 'Çok fazla deneme yapıldı; biraz sonra tekrar deneyin.',

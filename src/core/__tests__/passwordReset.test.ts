@@ -25,7 +25,7 @@ function setup(verifyError: Err = null, updateError: Err = null) {
 describe('resetPassword: kod doğrulanınca ekran kapanır, sonuç kalıcı uyarıyla bildirilir', () => {
   test('kısa şifrede kod hiç doğrulanmaz (yoksa veli eski şifreyle içeri alınır)', async () => {
     const t = setup();
-    expect(await resetPassword(t.deps, 'a@b.c', '123456', '123')).toMatch(/en az 6/);
+    expect(await resetPassword(t.deps, 'a@b.c', '123456', '1234567')).toBe('Yeni şifre en az 8 karakter olmalı.');
     expect(t.calls).toEqual([]);
   });
 

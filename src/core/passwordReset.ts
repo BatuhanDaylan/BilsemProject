@@ -1,4 +1,5 @@
 import { authErrorMessage } from './authCode';
+import { isStrongEnough, MIN_PASSWORD_LENGTH } from './password';
 
 /*
  * Şifre sıfırlamanın son adımı. Dikkat: kod doğrulanınca Supabase oturum açar ve kök düzen giriş ekranını HEMEN
@@ -15,7 +16,7 @@ export type ResetDeps = {
 
 /** Ekranda gösterilecek hata mesajını döner; ekran kapanacaksa (kod doğrulandıysa) null. */
 export async function resetPassword(deps: ResetDeps, email: string, code: string, password: string): Promise<string | null> {
-  if (password.length < 6) return 'Yeni şifre en az 6 karakter olmalı.';
+  if (!isStrongEnough(password)) return `Yeni şifre en az ${MIN_PASSWORD_LENGTH} karakter olmalı.`;
   const { error } = await deps.verify(email, code);
   if (error) return authErrorMessage(error.code, error.message);
 
