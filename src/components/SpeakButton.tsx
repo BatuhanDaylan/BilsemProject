@@ -1,5 +1,5 @@
 import * as Speech from 'expo-speech';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -15,68 +15,43 @@ async function safeStop(): Promise<void> {
   }
 }
 
+/**
+ * Ses aç/kapa düğmesi; yalnızca iki görünümü var: açık (dalgalı hoparlör) ve kapalı (çarpılı hoparlör).
+ * Açıkken soru otomatik okunur; dokununca susar ve ses kapanır.
+ * Kapalıyken dokununca ses açılır ve `soundOn` true olunca aşağıdaki effect soruyu hemen yeniden okur.
+ */
 export function SpeakButton({
   text,
   speechKey,
-  autoSpeak = false,
+  soundOn,
+  onToggle,
 }: {
   text: string;
   speechKey?: string;
-  autoSpeak?: boolean;
+  soundOn: boolean;
+  onToggle: (on: boolean) => void;
 }) {
   const trimmed = text.trim();
   const activeKey = speechKey ?? trimmed;
-  const [speakingKey, setSpeakingKey] = useState<string | null>(null);
-  const speaking = speakingKey === activeKey && trimmed.length > 0;
   const tokenRef = useRef(0);
-  const mountedRef = useRef(true);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
 
   useEffect(() => {
     let active = true;
-    if (autoSpeak && trimmed) {
+    if (soundOn && trimmed) {
       const token = ++tokenRef.current;
+      const stale = () => !active || tokenRef.current !== token;
       void (async () => {
         try {
-          const screenReaderEnabled = await AccessibilityInfo.isScreenReaderEnabled();
-          if (!active || !mountedRef.current || tokenRef.current !== token || screenReaderEnabled) {
-            return;
-          }
+          // Ekran okuyucu açıksa metni o okur; üst üste iki ses olmasın.
+          if (await AccessibilityInfo.isScreenReaderEnabled()) return;
         } catch {
-          if (!active || !mountedRef.current || tokenRef.current !== token) {
-            return;
-          }
+          // Bilinemezse okumaya devam et.
         }
-
+        if (stale()) return;
         await safeStop();
-        if (!active || !mountedRef.current || tokenRef.current !== token) {
-          return;
-        }
-
-        const done = () => {
-          if (active && mountedRef.current && tokenRef.current === token) {
-            setSpeakingKey(null);
-          }
-        };
+        if (stale()) return;
         try {
-          Speech.speak(trimmed, {
-            language: SPEECH_LANGUAGE,
-            rate: SPEECH_RATE,
-            onStart: () => {
-              if (active && mountedRef.current && tokenRef.current === token) {
-                setSpeakingKey(activeKey);
-              }
-            },
-            onDone: done,
-            onStopped: done,
-            onError: done,
-          });
+          Speech.speak(trimmed, { language: SPEECH_LANGUAGE, rate: SPEECH_RATE });
         } catch {
           // Web/tarayıcı TTS hatasında uygulama çökmesin.
         }
@@ -87,63 +62,28 @@ export function SpeakButton({
       tokenRef.current += 1;
       void safeStop();
     };
-  }, [trimmed, activeKey, autoSpeak]);
+  }, [trimmed, activeKey, soundOn]);
 
   const onPress = () => {
-    if (!trimmed) return;
-    if (speaking) {
+    if (soundOn) {
       tokenRef.current += 1;
-      setSpeakingKey(null);
       void safeStop();
-      return;
     }
-    const token = ++tokenRef.current;
-    setSpeakingKey(activeKey);
-    void (async () => {
-      await safeStop();
-      if (!mountedRef.current || tokenRef.current !== token) {
-        return;
-      }
-      const done = () => {
-        if (mountedRef.current && tokenRef.current === token) {
-          setSpeakingKey(null);
-        }
-      };
-      try {
-        Speech.speak(trimmed, {
-          language: SPEECH_LANGUAGE,
-          rate: SPEECH_RATE,
-          onStart: () => {
-            if (mountedRef.current && tokenRef.current === token) {
-              setSpeakingKey(activeKey);
-            }
-          },
-          onDone: done,
-          onStopped: done,
-          onError: done,
-        });
-      } catch {
-        if (mountedRef.current && tokenRef.current === token) {
-          setSpeakingKey(null);
-        }
-      }
-    })();
+    onToggle(!soundOn);
   };
 
-  const iconColor = speaking ? C.primaryText : C.primary;
+  const iconColor = soundOn ? C.primary : C.muted;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={speaking ? 'Okumayı durdur' : 'Yönergeyi sesli oku'}
-      accessibilityHint={speaking ? 'Okumayı durdurmak için dokun' : 'Yönergeyi Türkçe sesli dinlemek için dokun'}
-      accessibilityState={{ selected: speaking }}
+      accessibilityLabel={soundOn ? 'Sesi kapat' : 'Sesi aç'}
+      accessibilityHint={
+        soundOn ? 'Sorular artık sesli okunmaz' : 'Bu soru ve sonraki sorular Türkçe sesli okunur'
+      }
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.btn,
-        speaking && styles.btnActive,
-        pressed && styles.btnPressed,
-      ]}
+      hitSlop={6}
+      style={({ pressed }) => [styles.btn, !soundOn && styles.btnOff, pressed && styles.btnPressed]}
     >
       <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
         <Path
@@ -153,20 +93,21 @@ export function SpeakButton({
           strokeWidth={1.8}
           strokeLinejoin="round"
         />
-        <Path
-          d="M15.5 8.5a5 5 0 0 1 0 7"
-          stroke={iconColor}
-          strokeWidth={2.2}
-          strokeLinecap="round"
-        />
-        {speaking ? (
+        {soundOn ? (
           <Path
-            d="M18.5 5.5a9 9 0 0 1 0 13"
+            d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"
             stroke={iconColor}
             strokeWidth={2.2}
             strokeLinecap="round"
           />
-        ) : null}
+        ) : (
+          <Path
+            d="M15.5 9.5l5 5M20.5 9.5l-5 5"
+            stroke={iconColor}
+            strokeWidth={2.2}
+            strokeLinecap="round"
+          />
+        )}
       </Svg>
     </Pressable>
   );
@@ -185,9 +126,9 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     ...SHADOW.card,
   },
-  btnActive: {
-    backgroundColor: C.primary,
-    borderColor: C.primaryDark,
+  btnOff: {
+    backgroundColor: C.card,
+    borderColor: C.borderStrong,
   },
   btnPressed: {
     transform: [{ scale: 0.95 }],

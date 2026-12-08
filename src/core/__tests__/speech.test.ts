@@ -11,8 +11,9 @@ import {
   MEMORIZE_PROMPT,
   SPEECH_LANGUAGE,
   SPEECH_RATE,
+  parseSoundSetting,
   questionSpeechText,
-  shouldAutoSpeak,
+  soundDefault,
 } from '../speech';
 import type { Question } from '../types';
 
@@ -23,13 +24,25 @@ describe('speech sabitleri ve sınıf kuralı', () => {
     expect(MEMORIZE_PROMPT).toBe('Kutuları aklında tut!');
   });
 
-  test('shouldAutoSpeak yalnızca 1. sınıfta true döner', () => {
-    expect(shouldAutoSpeak(1)).toBe(true);
-    expect(shouldAutoSpeak(2)).toBe(false);
-    expect(shouldAutoSpeak(3)).toBe(false);
-    expect(shouldAutoSpeak(0)).toBe(false);
-    expect(shouldAutoSpeak(null)).toBe(false);
-    expect(shouldAutoSpeak(undefined)).toBe(false);
+  test('kayıt yoksa ses yalnızca 1. sınıfta açık başlar', () => {
+    expect(soundDefault(1)).toBe(true);
+    expect(soundDefault(2)).toBe(false);
+    expect(soundDefault(3)).toBe(false);
+    expect(soundDefault(0)).toBe(false);
+    expect(soundDefault(null)).toBe(false);
+    expect(soundDefault(undefined)).toBe(false);
+  });
+
+  test('kayıtlı ses ayarı sınıf varsayılanını ezer', () => {
+    expect(parseSoundSetting('1', 2)).toBe(true);
+    expect(parseSoundSetting('0', 1)).toBe(false);
+  });
+
+  test('kayıt yok veya bozuksa sınıf varsayılanı kullanılır', () => {
+    expect(parseSoundSetting(null, 1)).toBe(true);
+    expect(parseSoundSetting(null, 2)).toBe(false);
+    expect(parseSoundSetting('evet', 1)).toBe(true);
+    expect(parseSoundSetting('', 3)).toBe(false);
   });
 });
 

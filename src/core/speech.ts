@@ -16,9 +16,16 @@ function ensureSentenceEnd(text: string): string {
   return /[.!?:]$/.test(trimmed) ? trimmed : `${trimmed}.`;
 }
 
-/** 1. sınıf öğrencilerinde soru açılınca yönerge otomatik sesli okunur. */
-export function shouldAutoSpeak(grade: number | null | undefined): boolean {
+/** Kayıtlı ayar yoksa: 1. sınıfta ses açık (her soru otomatik okunur), 2-3. sınıfta kapalı. */
+export function soundDefault(grade: number | null | undefined): boolean {
   return grade === 1;
+}
+
+/** Cihazdaki ses ayarı ('1' açık, '0' kapalı); yoksa veya bozuksa sınıf varsayılanı. */
+export function parseSoundSetting(raw: string | null, grade: number | null | undefined): boolean {
+  if (raw === '1') return true;
+  if (raw === '0') return false;
+  return soundDefault(grade);
 }
 
 /**
