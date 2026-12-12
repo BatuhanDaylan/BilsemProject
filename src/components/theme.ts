@@ -2,27 +2,37 @@ import { useWindowDimensions } from 'react-native';
 
 import type { ColorKey } from '@/core/types';
 
+/**
+ * Tema B ("canlandırılmış"): açık krem zemin, parlak mor, maskotla uyumlu vurgular.
+ * Yazı rengi olan anahtarlar (text, muted, primary, accent, success, danger, warmText) zeminleriyle WCAG AA'yı geçer
+ * (`theme.test.ts`). `*Bright`, `warm`, `pink`, `gold` yalnızca süs/zemin: üzerlerinde beyaz yazı okunmaz.
+ */
 export const C = {
-  bg: '#F9F1DE',
-  surface: '#F2E7CD',
-  card: '#FFFDF9',
-  text: '#241F36',
-  muted: '#5D5670',
-  border: '#E2D4B7',
-  borderStrong: '#CFC0A0',
-  primary: '#5E42C7',
-  primaryDark: '#472EA3',
-  primarySoft: '#EFEAFE',
+  bg: '#FFF8EC',
+  surface: '#FBEFD8',
+  card: '#FFFFFF',
+  text: '#1F1A33',
+  muted: '#5A536E',
+  border: '#F0DFBC',
+  borderStrong: '#DCC79E',
+  primary: '#6A4BE0',
+  primaryDark: '#5236C4',
+  primarySoft: '#ECE6FF',
   primaryText: '#FFFFFF',
-  accent: '#0A7F8A',
-  accentSoft: '#DFF4F6',
-  warm: '#E58A1E',
-  warmSoft: '#FEF1D8',
-  success: '#1F8A5B',
-  successBg: '#E3F7EC',
-  danger: '#C94A3D',
-  dangerBg: '#FCEAE8',
-  lit: '#5E42C7',
+  accent: '#0A7480',
+  accentSoft: '#E0F5F6',
+  accentBright: '#13A3A8',
+  warm: '#FF9F1C',
+  warmSoft: '#FFF1D9',
+  warmText: '#A35400',
+  success: '#187A4F',
+  successBg: '#E4F7EC',
+  successBright: '#2BB673',
+  danger: '#B83A2E',
+  dangerBg: '#FDECEA',
+  pink: '#FF6B8B',
+  gold: '#FACC15',
+  lit: '#6A4BE0',
   shadow: '#3A2C5C',
 } as const;
 

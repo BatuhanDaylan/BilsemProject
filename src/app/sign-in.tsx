@@ -210,7 +210,7 @@ export default function SignIn() {
         >
           <View style={[styles.hero, landscape && styles.heroLandscape]}>
             <Image
-              source={require('@/assets/images/maskot.jpg')}
+              source={require('@/assets/images/maskot.png')}
               contentFit="contain"
               accessible
               accessibilityLabel="Bilsem maskotu"
