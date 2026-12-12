@@ -44,15 +44,15 @@ describe('buildExam', () => {
   test.each([
     ['banka yok', [] as BankQuestion[]],
     ['banka dolu', bank],
-  ])('%s: her kategoriden 6 soru (2 kolay, 2 orta, 2 zor), toplam 42', (_, b) => {
+  ])('%s: her kategoriden 8 soru (3 kolay, 2 orta, 3 zor), toplam 40', (_, b) => {
     const qs = buildExam(mulberry32(3), b);
-    expect(qs).toHaveLength(CATEGORIES.length * 6);
+    expect(qs).toHaveLength(CATEGORIES.length * 8);
     for (const cat of CATEGORIES) {
       const ds = qs.filter((q) => categoryOf(q.skill) === cat).map((q) => q.difficulty).sort();
-      expect(ds).toHaveLength(6);
-      expect(ds.filter((d) => d <= 2)).toHaveLength(2);
+      expect(ds).toHaveLength(8);
+      expect(ds.filter((d) => d <= 2)).toHaveLength(3);
       expect(ds.filter((d) => d === 3)).toHaveLength(2);
-      expect(ds.filter((d) => d >= 4)).toHaveLength(2);
+      expect(ds.filter((d) => d >= 4)).toHaveLength(3);
     }
   });
 
@@ -66,9 +66,9 @@ describe('buildExam', () => {
       }
       const withBank = buildExam(mulberry32(seed), bank);
       const verbal = withBank.filter((q) => q.skill === 'verbal');
-      const n = CATEGORY_SKILLS.relation.length;
-      expect(verbal.length).toBeGreaterThanOrEqual(Math.floor(6 / n));
-      expect(verbal.length).toBeLessThanOrEqual(Math.ceil(6 / n));
+      const n = CATEGORY_SKILLS.verbalNumeric.length;
+      expect(verbal.length).toBeGreaterThanOrEqual(Math.floor(8 / n));
+      expect(verbal.length).toBeLessThanOrEqual(Math.ceil(8 / n));
       expect(new Set(verbal.map((q) => q.id)).size).toBe(verbal.length);
     }
   });

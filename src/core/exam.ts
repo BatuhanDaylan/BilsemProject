@@ -4,12 +4,11 @@ import { generateQuestion } from './generators';
 import { shuffle } from './random';
 import { BANK_SKILLS, PROCEDURAL_SKILLS, type ProceduralSkill, type Question, type Rng, type Skill } from './types';
 
-// Müfredat kategorisi başına 6 soru × 7 kategori = 42 soru → 30 dk, soru başına ~40 sn (bkz. DECISIONS.md).
+// Müfredat kategorisi başına 8 soru × 5 kategori = 40 soru → 30 dk, soru başına ~45 sn (bkz. DECISIONS.md).
 export const EXAM_SECONDS = 30 * 60;
 const LEVELS = [1, 2, 3, 4, 5];
-const PER_CATEGORY = 6;
-/** Kategori içi zorluk: 2 kolay (1-2), 2 orta (3), 2 zor (4-5). */
-const BANDS: readonly (readonly number[])[] = [[1, 2], [1, 2], [3], [3], [4, 5], [4, 5]];
+/** Kategori içi zorluk: 3 kolay (1-2), 2 orta (3), 3 zor (4-5). */
+const BANDS: readonly (readonly number[])[] = [[1, 2], [1, 2], [1, 2], [3], [3], [4, 5], [4, 5], [4, 5]];
 
 /** Gerçek saatten kalan saniye (arka planda geçen süre sayılır; 0..totalSeconds arası). */
 export function remainingSeconds(startMs: number, nowMs: number, totalSeconds: number): number {
@@ -18,9 +17,9 @@ export function remainingSeconds(startMs: number, nowMs: number, totalSeconds: n
 }
 
 /**
- * Deneme: her müfredat kategorisinden 6 soru (2 kolay, 2 orta, 2 zor); kategori içinde beceriler sırayla dönüşür
- * (karışık sırada başlar). Sözel, soru bankasında en az 5 farklı soru varsa "Benzetim ve Sınıflama" kategorisine
- * katılır. Toplam her zaman 42 soru; karışık sırada.
+ * Deneme: her müfredat kategorisinden 8 soru (3 kolay, 2 orta, 3 zor); kategori içinde beceriler sırayla dönüşür
+ * (karışık sırada başlar). Sözel, soru bankasında en az 5 farklı soru varsa "Sözel ve Sayısal" kategorisine
+ * katılır. Toplam her zaman 40 soru; karışık sırada.
  */
 export function buildExam(rng: Rng, bank: BankQuestion[] = []): Question[] {
   const useBank = bank.length >= LEVELS.length;
@@ -30,7 +29,7 @@ export function buildExam(rng: Rng, bank: BankQuestion[] = []): Question[] {
       rng,
       CATEGORY_SKILLS[cat].filter((s) => (s === 'verbal' ? useBank : (PROCEDURAL_SKILLS as readonly Skill[]).includes(s))),
     );
-    return BANDS.slice(0, PER_CATEGORY).map((band, i) => {
+    return BANDS.map((band, i) => {
       const skill = skills[i % skills.length];
       const d = band[Math.floor(rng() * band.length)];
       if ((BANK_SKILLS as readonly Skill[]).includes(skill)) {
