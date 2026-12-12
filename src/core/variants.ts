@@ -5,9 +5,9 @@ import type { Skill } from './types';
  * tipini `Question.variant` ile işaretler; kimlikler kısa ve kalıcıdır (DB `answers.variant`'a yazılır: değiştirme,
  * yalnızca ekle). Etiketler veli raporu ve çalışma ekranı için Türkçe.
  */
-export const VARIANTS: Record<Skill, Record<string, string>> = {
+export const VARIANTS: Partial<Record<Skill, Record<string, string>>> = {
   verbal: { genel: 'Sözel soru' },
-} as Record<Skill, Record<string, string>>;
+};
 
 export const variantLabel = (skill: Skill, variant: string | undefined): string =>
   (variant && VARIANTS[skill]?.[variant]) || 'Genel';
