@@ -93,7 +93,7 @@ test('simülasyon: zayıf beceriye sahip öğrenciyi motor tespit eder', () => {
 
 test('deneme: banka boşsa yalnızca prosedürel beceriler, hepsinden en az bir soru', () => {
   const exam = buildExam(mulberry32(5));
-  expect(exam).toHaveLength(40);
+  expect(exam).toHaveLength(49);
   PROCEDURAL_SKILLS.forEach((s) => expect(exam.some((q) => q.skill === s)).toBe(true));
 });
 
