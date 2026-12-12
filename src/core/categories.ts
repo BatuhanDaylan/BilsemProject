@@ -18,9 +18,9 @@ export const CATEGORY_LABELS: Record<Category, string> = {
 
 export const CATEGORY_SKILLS: Record<Category, readonly Skill[]> = {
   logic: ['pattern', 'matrix', 'analogy', 'odd', 'relation', 'balance'],
-  perception: ['complete', 'assemble', 'closure', 'puzzle', 'shadow', 'subgrid', 'hidden', 'count'],
-  spatial: ['rotation', 'mirror', 'cubes', 'fold'],
-  memory: ['memory', 'cipher'],
+  perception: ['complete', 'assemble', 'closure', 'puzzle', 'shadow', 'subgrid', 'hidden', 'count', 'difference', 'constancy', 'negative'],
+  spatial: ['rotation', 'mirror', 'cubes', 'fold', 'topview'],
+  memory: ['memory', 'cipher', 'span'],
   verbalNumeric: ['number', 'verbal'],
 };
 

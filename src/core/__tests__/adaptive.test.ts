@@ -70,15 +70,20 @@ test('simülasyon: zayıf beceriye sahip öğrenciyi motor tespit eder', () => {
     puzzle: 3.5,
     hidden: 3.5,
     count: 3.5,
+    topview: 3.5,
+    span: 3.5,
+    difference: 3.5,
+    constancy: 3.5,
+    negative: 3.5,
     verbal: 3.5,
   };
-  // Tek tohum şansa bağlı (22 beceride 120 soruyla eski düzen de ~%56 tutuyordu); 20 tohumda istatistiksel bak.
+  // Tek tohum şansa bağlı (22 beceride 120 soruyla eski düzen de ~%56 tutuyordu); 20 tohumda, beceri başına ~30 soruyla bak (büyük kategorideki seyrek beceriler gürültülü).
   let weakest = 0;
   let top3 = 0;
   for (let seed = 1; seed <= 20; seed++) {
     const rng = mulberry32(seed);
     let p = newProfile();
-    for (let i = 0; i < 400; i++) {
+    for (let i = 0; i < 30 * SKILLS.length; i++) {
       const skill = pickSkill(p, rng);
       const d = targetDifficulty(p[skill].ability);
       const correct = rng() < 1 / (1 + Math.exp(-(real[skill] - d)));

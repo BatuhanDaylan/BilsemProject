@@ -27,6 +27,7 @@ import { closureChoiceVisualKey, closureFits } from './solvers/closure';
 import { puzzleChoiceVisualKey, puzzleFits } from './solvers/puzzle';
 import { hiddenFits } from './solvers/hidden';
 import { countFits } from './solvers/count';
+import { constancyFits, differenceCount, negativeFits, scaledShapeKey, spanFits, topsVisible, topviewFits } from './solvers/newTypes';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -60,6 +61,8 @@ function choiceVisualKey(c: Choice): string {
   if (c.type === 'foldPaper') return foldChoiceVisualKey(c.paper);
   if (c.type === 'closureFigure') return closureChoiceVisualKey(c.figure);
   if (c.type === 'puzzlePiece') return puzzleChoiceVisualKey(c.piece);
+  if (c.type === 'spanGrid') return `span:${c.size}:${c.order.join(',')}`;
+  if (c.type === 'scaledShape') return scaledShapeKey(c);
   return `compound:${c.shape.layers.map((l) => `${l.piece}:${l.color}:${l.flipX ? 1 : 0}:${l.flipY ? 1 : 0}`).join('|')}`;
 }
 
@@ -391,6 +394,11 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'assemble' && choice.type === 'assembleGrid')
     return assembleFits(s.pieces, s.allowRotation, choice.grid);
   if (s.type === 'cubes' && choice.type === 'number') return cubesFits(s.heights, choice.value);
+  if (s.type === 'cubes' && choice.type === 'grid') return topsVisible(s.heights) && topviewFits(s, choice.grid);
+  if (s.type === 'span' && choice.type === 'spanGrid') return spanFits(s, choice);
+  if (s.type === 'difference' && choice.type === 'number') return differenceCount(s) === choice.value;
+  if (s.type === 'constancy' && choice.type === 'scaledShape') return constancyFits(s.cells, choice.cells);
+  if (s.type === 'negative' && choice.type === 'grid') return negativeFits(s.grid, choice.grid);
   if (s.type === 'emojiAnalogy' || s.type === 'emojiSequence') return relationFits(q, choice);
   if (s.type === 'balance' && choice.type === 'balancePan') return balanceFits(s, choice.items);
   if (s.type === 'fold' && choice.type === 'foldPaper') return foldFits(s, choice.paper);

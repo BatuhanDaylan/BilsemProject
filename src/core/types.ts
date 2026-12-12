@@ -20,6 +20,11 @@ export type Skill =
   | 'puzzle'
   | 'hidden'
   | 'count'
+  | 'topview'
+  | 'span'
+  | 'difference'
+  | 'constancy'
+  | 'negative'
   | 'verbal';
 
 export const SKILLS: Skill[] = [
@@ -44,6 +49,11 @@ export const SKILLS: Skill[] = [
   'puzzle',
   'hidden',
   'count',
+  'topview',
+  'span',
+  'difference',
+  'constancy',
+  'negative',
   'verbal',
 ];
 
@@ -75,6 +85,11 @@ export const SKILL_LABELS: Record<Skill, string> = {
   puzzle: 'Yapboz',
   hidden: 'Gizli Şifre',
   count: 'Şekil Sayma',
+  topview: 'Kuşbakışı',
+  span: 'Konum Hafızası',
+  difference: 'Fark Bulma',
+  constancy: 'Biçim Sabitliği',
+  negative: 'Negatif Şekil',
   verbal: 'Sözel Akıl Yürütme',
 };
 
@@ -221,6 +236,13 @@ export type HiddenGlyph = {
 export type CountTarget = 'square' | 'triangle';
 export type CountSegment = { x1: number; y1: number; x2: number; y2: number };
 
+/** Kuşbakışı: yapıya yukarıdan mı yandan mı bakılıyor (seçenekler ızgara). */
+export type CubeView = 'top' | 'side';
+/** Fark bulma hücresi: boş (null) ya da küçük şekil; scale 1 normal, 0.7 küçük. */
+export type DiffCell = { shape: ShapeKind; color: ColorKey; rotation: Rotation; scale: number } | null;
+/** Biçim sabitliği: [satır, sütun] kare hücreleri. */
+export type Cell = [number, number];
+
 export type Stimulus =
   | { type: 'sequence'; items: (Figure | null)[] }
   | { type: 'matrix'; cells: (Figure | null)[] } // 9 hücre, satır satır
@@ -244,7 +266,7 @@ export type Stimulus =
   | { type: 'odd' }
   | { type: 'shadow'; parts: ShadowSilhouettePart[]; mirrored?: boolean }
   | { type: 'assemble'; pieces: AssembleGrid[]; allowRotation: boolean }
-  | { type: 'cubes'; heights: number[][] }
+  | { type: 'cubes'; heights: number[][]; view?: CubeView } // view: kuşbakışı/yandan görünüş sorusu
   | { type: 'overlapAnalogy'; a: OverlapFigure; b: OverlapFigure; c: OverlapFigure }
   | { type: 'sliceMatrix'; cells: (SliceCircle | null)[] }
   | { type: 'emojiAnalogy'; a: EmojiItem; b: EmojiItem; c: EmojiItem }
@@ -254,7 +276,11 @@ export type Stimulus =
   | { type: 'closure'; figure: ClosureFigure; masks: ClosureMaskRect[] }
   | { type: 'puzzle'; regions: PuzzlePoint[][]; targetIndex: number }
   | { type: 'hidden'; code: string; glyphs: HiddenGlyph[]; bands: HiddenBand[]; blobs: HiddenBlob[] }
-  | { type: 'count'; target: CountTarget; width: number; height: number; segments: CountSegment[]; color: ColorKey };
+  | { type: 'count'; target: CountTarget; width: number; height: number; segments: CountSegment[]; color: ColorKey }
+  | { type: 'span'; size: number; order: number[]; memorizeMs: number } // order: hücre indeksleri yanma sırasıyla
+  | { type: 'difference'; rows: number; cols: number; left: DiffCell[]; right: DiffCell[] }
+  | { type: 'constancy'; cells: Cell[] }
+  | { type: 'negative'; grid: Grid };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
@@ -276,7 +302,9 @@ export type Choice =
   | { type: 'balancePan'; items: Figure[] }
   | { type: 'foldPaper'; paper: FoldPaper }
   | { type: 'closureFigure'; figure: ClosureFigure }
-  | { type: 'puzzlePiece'; piece: PuzzlePiece };
+  | { type: 'puzzlePiece'; piece: PuzzlePiece }
+  | { type: 'spanGrid'; size: number; order: number[] }
+  | { type: 'scaledShape'; cells: Cell[]; scale: number };
 
 export type Question = {
   id: string;
