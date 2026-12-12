@@ -59,7 +59,7 @@ function describeChoice(choice: Choice): string {
   return `${choice.grid.size}x${choice.grid.size} ızgara, ${choice.grid.lit.length} boyalı kutu`;
 }
 
-function ChoiceContent({
+export function ChoiceContent({
   choice,
   size,
   width,
