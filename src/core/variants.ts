@@ -126,6 +126,10 @@ export const VARIANTS: Record<Skill, Record<string, string>> = {
   negative: {
     'invert-grid': 'Renk tersleme',
   },
+  cubenet: {
+    'valid-net': 'Küp olan açınım',
+    opposite: 'Karşı yüz',
+  },
   verbal: { genel: 'Sözel soru' },
 };
 

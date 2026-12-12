@@ -25,6 +25,7 @@ export type Skill =
   | 'difference'
   | 'constancy'
   | 'negative'
+  | 'cubenet'
   | 'verbal';
 
 export const SKILLS: Skill[] = [
@@ -54,6 +55,7 @@ export const SKILLS: Skill[] = [
   'difference',
   'constancy',
   'negative',
+  'cubenet',
   'verbal',
 ];
 
@@ -90,6 +92,7 @@ export const SKILL_LABELS: Record<Skill, string> = {
   difference: 'Fark Bulma',
   constancy: 'Biçim Sabitliği',
   negative: 'Negatif Şekil',
+  cubenet: 'Küp Açınımı',
   verbal: 'Sözel Akıl Yürütme',
 };
 
@@ -242,6 +245,11 @@ export type CubeView = 'top' | 'side';
 export type DiffCell = { shape: ShapeKind; color: ColorKey; rotation: Rotation; scale: number } | null;
 /** Biçim sabitliği: [satır, sütun] kare hücreleri. */
 export type Cell = [number, number];
+/** Küp açınımı: 6 renk × 6 sembol yüzleri (rengi tek ayırt edici yapmaz). */
+export type CubeFaceColor = ColorKey | 'gray';
+export type CubeFaceSymbol = 'star' | 'circle' | 'triangle' | 'square' | 'plus' | 'heart';
+export type CubeNetFace = { color: CubeFaceColor; symbol: CubeFaceSymbol };
+export type CubeNetCell = { row: number; col: number; face: CubeNetFace };
 
 export type Stimulus =
   | { type: 'sequence'; items: (Figure | null)[] }
@@ -280,7 +288,9 @@ export type Stimulus =
   | { type: 'span'; size: number; order: number[]; memorizeMs: number } // order: hücre indeksleri yanma sırasıyla
   | { type: 'difference'; rows: number; cols: number; left: DiffCell[]; right: DiffCell[] }
   | { type: 'constancy'; cells: Cell[] }
-  | { type: 'negative'; grid: Grid };
+  | { type: 'negative'; grid: Grid }
+  | { type: 'cubeNet'; mode: 'valid' }
+  | { type: 'cubeNet'; mode: 'opposite'; cells: CubeNetCell[]; targetIndex: number };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
@@ -304,7 +314,8 @@ export type Choice =
   | { type: 'closureFigure'; figure: ClosureFigure }
   | { type: 'puzzlePiece'; piece: PuzzlePiece }
   | { type: 'spanGrid'; size: number; order: number[] }
-  | { type: 'scaledShape'; cells: Cell[]; scale: number };
+  | { type: 'scaledShape'; cells: Cell[]; scale: number }
+  | { type: 'cubeFace'; face: CubeNetFace };
 
 export type Question = {
   id: string;

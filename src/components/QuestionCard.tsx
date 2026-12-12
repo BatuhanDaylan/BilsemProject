@@ -31,6 +31,7 @@ import { CompletePieceView, describeCompletePiece } from './stimuli/CompleteView
 import { describePuzzlePiece, PuzzlePieceView } from './stimuli/PuzzleView';
 import { describeSubgridPatch, SubgridPatchView } from './stimuli/SubgridView';
 import { describeSpanGrid, ScaledShapeView, SpanGridView } from './stimuli/NewTypesView';
+import { CubeFaceView, describeCubeFace } from './stimuli/CubeNetView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 import { Button } from './ui';
 
@@ -56,6 +57,7 @@ function describeChoice(choice: Choice): string {
   if (choice.type === 'puzzlePiece') return describePuzzlePiece(choice.piece);
   if (choice.type === 'spanGrid') return describeSpanGrid(choice.size, choice.order);
   if (choice.type === 'scaledShape') return `${choice.cells.length} kareden şekil`;
+  if (choice.type === 'cubeFace') return describeCubeFace(choice.face);
   return `${choice.grid.size}x${choice.grid.size} ızgara, ${choice.grid.lit.length} boyalı kutu`;
 }
 
@@ -119,6 +121,7 @@ export function ChoiceContent({
   if (choice.type === 'puzzlePiece') return <PuzzlePieceView piece={choice.piece} size={size * 0.84} />;
   if (choice.type === 'spanGrid') return <SpanGridView size={choice.size} order={choice.order} px={size * 0.8} />;
   if (choice.type === 'scaledShape') return <ScaledShapeView cells={choice.cells} scale={choice.scale} px={size * 0.84} />;
+  if (choice.type === 'cubeFace') return <CubeFaceView face={choice.face} size={size * 0.8} />;
   return <GridView grid={choice.grid} size={size * 0.8} />;
 }
 
