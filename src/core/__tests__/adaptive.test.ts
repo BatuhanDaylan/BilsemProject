@@ -76,6 +76,7 @@ test('simülasyon: zayıf beceriye sahip öğrenciyi motor tespit eder', () => {
     constancy: 3.5,
     negative: 3.5,
     cubenet: 3.5,
+    path: 3.5,
     verbal: 3.5,
   };
   // Tek tohum şansa bağlı (22 beceride 120 soruyla eski düzen de ~%56 tutuyordu); 20 tohumda, beceri başına ~30 soruyla bak (büyük kategorideki seyrek beceriler gürültülü).

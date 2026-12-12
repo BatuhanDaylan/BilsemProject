@@ -26,6 +26,7 @@ export type Skill =
   | 'constancy'
   | 'negative'
   | 'cubenet'
+  | 'path'
   | 'verbal';
 
 export const SKILLS: Skill[] = [
@@ -56,6 +57,7 @@ export const SKILLS: Skill[] = [
   'constancy',
   'negative',
   'cubenet',
+  'path',
   'verbal',
 ];
 
@@ -93,6 +95,7 @@ export const SKILL_LABELS: Record<Skill, string> = {
   constancy: 'Biçim Sabitliği',
   negative: 'Negatif Şekil',
   cubenet: 'Küp Açınımı',
+  path: 'Yön Takibi',
   verbal: 'Sözel Akıl Yürütme',
 };
 
@@ -250,6 +253,10 @@ export type CubeFaceColor = ColorKey | 'gray';
 export type CubeFaceSymbol = 'star' | 'circle' | 'triangle' | 'square' | 'plus' | 'heart';
 export type CubeNetFace = { color: CubeFaceColor; symbol: CubeFaceSymbol };
 export type CubeNetCell = { row: number; col: number; face: CubeNetFace };
+/** Yön takibi: ok yönü, işaretçi biçimi ve tekrarlı adım. */
+export type PathDir = 'up' | 'right' | 'down' | 'left';
+export type PathMarker = 'circle' | 'star';
+export type PathStep = { dir: PathDir; count: number };
 
 export type Stimulus =
   | { type: 'sequence'; items: (Figure | null)[] }
@@ -290,7 +297,16 @@ export type Stimulus =
   | { type: 'constancy'; cells: Cell[] }
   | { type: 'negative'; grid: Grid }
   | { type: 'cubeNet'; mode: 'valid' }
-  | { type: 'cubeNet'; mode: 'opposite'; cells: CubeNetCell[]; targetIndex: number };
+  | { type: 'cubeNet'; mode: 'opposite'; cells: CubeNetCell[]; targetIndex: number }
+  | {
+      type: 'path';
+      size: number;
+      start: number;
+      steps: PathStep[];
+      mode: 'arrows' | 'repeat';
+      marker: PathMarker;
+      color: ColorKey;
+    };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
@@ -315,7 +331,8 @@ export type Choice =
   | { type: 'puzzlePiece'; piece: PuzzlePiece }
   | { type: 'spanGrid'; size: number; order: number[] }
   | { type: 'scaledShape'; cells: Cell[]; scale: number }
-  | { type: 'cubeFace'; face: CubeNetFace };
+  | { type: 'cubeFace'; face: CubeNetFace }
+  | { type: 'pathCell'; size: number; cell: number; marker: PathMarker; color: ColorKey };
 
 export type Question = {
   id: string;

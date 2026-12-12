@@ -130,6 +130,10 @@ export const VARIANTS: Record<Skill, Record<string, string>> = {
     'valid-net': 'Küp olan açınım',
     opposite: 'Karşı yüz',
   },
+  path: {
+    arrows: 'Ok takibi',
+    repeat: 'Tekrarlı kod',
+  },
   verbal: { genel: 'Sözel soru' },
 };
 

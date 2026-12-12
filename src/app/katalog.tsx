@@ -6,6 +6,7 @@ import { StimulusView } from '@/components/StimulusView';
 import { generateQuestion } from '@/core/generators';
 import { mulberry32 } from '@/core/random';
 import { PROCEDURAL_SKILLS, SKILL_LABELS, type ProceduralSkill, type Question } from '@/core/types';
+import { useLayout } from '@/components/theme';
 import { VARIANTS } from '@/core/variants';
 
 /**
@@ -27,6 +28,21 @@ export default function Katalog() {
   const { skill: raw, seed: rawSeed } = useLocalSearchParams<{ skill?: string; seed?: string }>();
   const skill = (PROCEDURAL_SKILLS as readonly string[]).includes(raw ?? '') ? (raw as ProceduralSkill) : null;
   const seed = Number(rawSeed) || 1;
+  // Seçenek boyutları QuestionCard'ın dikey telefon hesabıyla aynı (katalogu ~412 px pencerede aç).
+  const { width, unit } = useLayout();
+  const sizeOf = (q: Question) => {
+    const perRow = q.options.length > 4 ? 3 : 2;
+    const maxOpt = (width - 32 - (perRow === 3 ? 12 : 16) * (perRow - 1)) / perRow;
+    const opt = Math.max(64, Math.min(unit * 1.3, maxOpt));
+    const seq = q.options.some((o) => o.type === 'figures');
+    const digits = Math.max(1, ...q.options.map((o) => (o.type === 'number' ? String(o.value).length : 1)));
+    return {
+      opt,
+      w: seq ? Math.min(maxOpt, Math.max(opt, unit * 1.8)) : opt,
+      h: seq ? Math.max(68, Math.round(opt * 0.72)) : opt,
+      numScale: digits >= 4 ? 0.25 : digits === 3 ? 0.3 : digits === 2 ? 0.38 : 0.42,
+    };
+  };
   if (!skill) return <Text style={styles.h1}>?skill= {PROCEDURAL_SKILLS.join(', ')}</Text>;
   const shown = new Set<string>();
   return (
@@ -43,18 +59,21 @@ export default function Katalog() {
               if (!q || shown.has(q.id)) return null;
               shown.add(q.id);
               return (
-                <View key={d} style={styles.card}>
+                <View key={d} style={[styles.card, { width }]}>
                   <Text style={styles.meta}>
                     zorluk {q.difficulty} · {q.id}
                   </Text>
                   <Text style={styles.prompt}>{q.prompt}</Text>
                   <StimulusView stimulus={q.stimulus} />
                   <View style={styles.options}>
-                    {q.options.map((o, i) => (
-                      <View key={i} style={[styles.option, i === q.answerIndex && styles.correct]}>
-                        <ChoiceContent choice={o} size={96} width={110} height={110} numScale={1} />
-                      </View>
-                    ))}
+                    {q.options.map((o, i) => {
+                      const z = sizeOf(q);
+                      return (
+                        <View key={i} style={[styles.option, { width: z.w, height: z.h }, i === q.answerIndex && styles.correct]}>
+                          <ChoiceContent choice={o} size={z.opt} width={z.w} height={z.h} numScale={z.numScale} />
+                        </View>
+                      );
+                    })}
                   </View>
                 </View>
               );
@@ -67,15 +86,15 @@ export default function Katalog() {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 12, gap: 16, backgroundColor: '#fff' },
+  page: { padding: 0, gap: 16, backgroundColor: '#fff' },
   h1: { fontSize: 22, fontWeight: '800' },
   h2: { fontSize: 17, fontWeight: '700', marginBottom: 6 },
   variant: { borderTopWidth: 2, borderColor: '#ccc', paddingTop: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  card: { width: 400, padding: 8, borderWidth: 1, borderColor: '#ddd', borderRadius: 8, gap: 6, alignItems: 'center' },
+  card: { paddingVertical: 8, paddingHorizontal: 0, borderWidth: 1, borderColor: '#ddd', borderRadius: 8, gap: 6, alignItems: 'center' },
   meta: { fontSize: 11, color: '#888', alignSelf: 'flex-start' },
   prompt: { fontSize: 15, fontWeight: '600', textAlign: 'center' },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
-  option: { width: 116, height: 116, borderWidth: 2, borderColor: '#ddd', borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, justifyContent: 'center' },
+  option: { borderWidth: 2, borderColor: '#ddd', borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   correct: { borderColor: '#1a9e3f', borderWidth: 4 },
 });
