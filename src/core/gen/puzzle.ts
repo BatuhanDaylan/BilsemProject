@@ -258,10 +258,106 @@ function polygonsVisuallyDistinct(a: readonly PuzzlePoint[], b: readonly PuzzleP
   return xorArea >= 120 || (sizeDiff >= 6 && xorArea >= 80);
 }
 
+function isAxisAlignedRect(poly: readonly PuzzlePoint[]): boolean {
+  if (poly.length !== 4) return false;
+  for (let i = 0; i < 4; i++) {
+    const [x1, y1] = poly[i];
+    const [x2, y2] = poly[(i + 1) % 4];
+    if (Math.abs(x2 - x1) > EPS && Math.abs(y2 - y1) > EPS) return false;
+  }
+  return true;
+}
+
+function aspectRatio(poly: readonly PuzzlePoint[]): number {
+  const b = bounds(poly);
+  const w = Math.max(b.maxX - b.minX, EPS);
+  const h = Math.max(b.maxY - b.minY, EPS);
+  return w / h;
+}
+
+function aspectRatioDiff(a: readonly PuzzlePoint[], b: readonly PuzzlePoint[]): number {
+  const r1 = aspectRatio(a);
+  const r2 = aspectRatio(b);
+  return Math.max(r1 / r2, r2 / r1);
+}
+
+function hasClearDiagonalEdge(poly: readonly PuzzlePoint[]): boolean {
+  const minAngleRad = (10 * Math.PI) / 180;
+  for (let i = 0; i < poly.length; i++) {
+    const [x1, y1] = poly[i];
+    const [x2, y2] = poly[(i + 1) % poly.length];
+    const dx = Math.abs(x2 - x1);
+    const dy = Math.abs(y2 - y1);
+    if (dx >= 7 && dy >= 7) {
+      const ang = Math.atan2(Math.min(dx, dy), Math.max(dx, dy));
+      if (ang >= minAngleRad) return true;
+    }
+  }
+  return false;
+}
+
+function triangleEdgeAngles(tri: readonly PuzzlePoint[]): number[] {
+  const angles: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    const [x1, y1] = tri[i];
+    const [x2, y2] = tri[(i + 1) % 3];
+    let ang = Math.atan2(y2 - y1, x2 - x1);
+    if (ang < 0) ang += Math.PI * 2;
+    angles.push(ang);
+  }
+  return angles.sort((u, v) => u - v);
+}
+
+function circularAngleDiff(a: number, b: number): number {
+  const diff = Math.abs(a - b) % (Math.PI * 2);
+  return Math.min(diff, Math.PI * 2 - diff);
+}
+
+function trianglesDifferInAngleOrOrientation(a: readonly PuzzlePoint[], b: readonly PuzzlePoint[]): boolean {
+  if (a.length !== 3 || b.length !== 3) return false;
+  const aa = triangleEdgeAngles(a);
+  const bb = triangleEdgeAngles(b);
+  let bestMaxDiff = Infinity;
+  for (let shift = 0; shift < 3; shift++) {
+    let maxDiff = 0;
+    for (let i = 0; i < 3; i++) {
+      const diff = circularAngleDiff(aa[i], bb[(i + shift) % 3]);
+      if (diff > maxDiff) maxDiff = diff;
+    }
+    if (maxDiff < bestMaxDiff) bestMaxDiff = maxDiff;
+  }
+  return bestMaxDiff >= (8 * Math.PI) / 180;
+}
+
+function transformPolygon(
+  poly: readonly PuzzlePoint[],
+  kind: 'rot90' | 'rot180' | 'rot270' | 'flipX' | 'flipY',
+): PuzzlePoint[] {
+  const [cx, cy] = polygonCentroid(poly);
+  const raw: PuzzlePoint[] = poly.map(([x, y]) => {
+    const dx = x - cx;
+    const dy = y - cy;
+    switch (kind) {
+      case 'rot90':
+        return [cx - dy, cy + dx];
+      case 'rot180':
+        return [cx - dx, cy - dy];
+      case 'rot270':
+        return [cx + dy, cy - dx];
+      case 'flipX':
+        return [cx - dx, cy + dy];
+      case 'flipY':
+        return [cx + dx, cy - dy];
+    }
+  });
+  return normalizePolygon(raw);
+}
+
 function perturbOneVertex(
   target: readonly PuzzlePoint[],
   accepted: readonly PuzzlePoint[][],
   rng: Rng,
+  extraCheck?: (cand: PuzzlePoint[]) => boolean,
 ): PuzzlePoint[] | null {
   const norm = normalizePolygon(target);
   const dirs: readonly [number, number][] = [
@@ -274,7 +370,7 @@ function perturbOneVertex(
     [0.7, -0.7],
     [-0.7, -0.7],
   ];
-  const steps = [14, 18, 11];
+  const steps = isAxisAlignedRect(norm) ? [16, 20, 14] : [14, 18, 11];
   const indices = shuffle(
     rng,
     norm.map((_, i) => i),
@@ -292,6 +388,7 @@ function perturbOneVertex(
         const b = bounds(cand);
         if (b.maxX > 82 || b.maxY > 82) continue;
         if (polygonArea(cand) < 350 || minEdgeLength(cand) < 11 || inscribedRadius(cand) < 6.5) continue;
+        if (extraCheck && !extraCheck(cand)) continue;
         if (accepted.every((other) => polygonsVisuallyDistinct(cand, other))) {
           return cand;
         }
@@ -306,6 +403,7 @@ function buildOptionsFromRegions(
   d: number,
   rng: Rng,
 ): { targetIndex: number; correct: PuzzlePoint[]; distractors: PuzzlePoint[][] } | null {
+  const regionKeys = new Set(regions.map(polygonKey));
   const candidateTargets = shuffle(
     rng,
     regions.map((_, i) => i),
@@ -313,11 +411,96 @@ function buildOptionsFromRegions(
 
   for (const targetIndex of candidateTargets) {
     const correct = normalizePolygon(regions[targetIndex]);
+    const correctIsRect = isAxisAlignedRect(correct);
+    const triangleOnlyMode = d >= 5 && correct.length === 3;
+
     const accepted: PuzzlePoint[][] = [correct];
     const perturbedList: PuzzlePoint[][] = [];
     const otherRegionList: PuzzlePoint[][] = [];
 
-    const firstPerturbed = perturbOneVertex(correct, accepted, rng);
+    const isAcceptableDistractor = (cand: PuzzlePoint[]): boolean => {
+      if (triangleOnlyMode) {
+        if (cand.length !== 3) return false;
+        if (!trianglesDifferInAngleOrOrientation(correct, cand)) return false;
+      }
+      if (correctIsRect) {
+        if (isAxisAlignedRect(cand)) {
+          if (aspectRatioDiff(correct, cand) < 1.3) return false;
+          // Diğer dikdörtgen çeldiricilerle de belirgin en-boy farkı olsun.
+          for (const prev of accepted.slice(1)) {
+            if (isAxisAlignedRect(prev) && aspectRatioDiff(prev, cand) < 1.25) return false;
+          }
+        } else if (!hasClearDiagonalEdge(cand)) {
+          return false;
+        }
+      }
+      return accepted.every((p) => polygonsVisuallyDistinct(cand, p));
+    };
+
+    if (triangleOnlyMode) {
+      // d=5 üçgen boşluk: tüm çeldiriciler üçgen olmalı ve açı/yönelimle ayrışmalı.
+      const otherTriangles = shuffle(
+        rng,
+        regions
+          .filter((_, i) => i !== targetIndex)
+          .map(normalizePolygon)
+          .filter((p) => p.length === 3),
+      );
+      for (const reg of otherTriangles) {
+        if (otherRegionList.length >= 1) break;
+        if (isAcceptableDistractor(reg)) {
+          accepted.push(reg);
+          otherRegionList.push(reg);
+        }
+      }
+      if (otherRegionList.length === 0) continue;
+
+      const transforms = shuffle(rng, ['rot90', 'rot180', 'rot270', 'flipX', 'flipY'] as const);
+      for (const kind of transforms) {
+        if (accepted.length >= 4) break;
+        const cand = transformPolygon(correct, kind);
+        if (cand.length !== 3 || !isConvexSimple(cand)) continue;
+        const b = bounds(cand);
+        if (b.maxX > 82 || b.maxY > 82) continue;
+        if (regionKeys.has(polygonKey(cand))) continue;
+        if (isAcceptableDistractor(cand)) {
+          accepted.push(cand);
+          perturbedList.push(cand);
+        }
+      }
+
+      while (accepted.length < 4) {
+        const extra = perturbOneVertex(correct, accepted, rng, (cand) => {
+          if (regionKeys.has(polygonKey(cand))) return false;
+          return isAcceptableDistractor(cand);
+        });
+        if (!extra) break;
+        accepted.push(extra);
+        perturbedList.push(extra);
+      }
+
+      if (accepted.length < 4 && perturbedList.length >= 1) {
+        for (const reg of otherTriangles) {
+          if (accepted.length >= 4) break;
+          if (isAcceptableDistractor(reg)) {
+            accepted.push(reg);
+            otherRegionList.push(reg);
+          }
+        }
+      }
+
+      if (accepted.length === 4 && otherRegionList.length >= 1 && perturbedList.length >= 1) {
+        return { targetIndex, correct, distractors: [...perturbedList, ...otherRegionList].slice(0, 3) };
+      }
+      continue;
+    }
+
+    const perturbCheck = (cand: PuzzlePoint[]) => {
+      if (regionKeys.has(polygonKey(cand))) return false;
+      return isAcceptableDistractor(cand);
+    };
+
+    const firstPerturbed = perturbOneVertex(correct, accepted, rng, perturbCheck);
     if (!firstPerturbed) continue;
     accepted.push(firstPerturbed);
     perturbedList.push(firstPerturbed);
@@ -328,7 +511,7 @@ function buildOptionsFromRegions(
     );
     for (const reg of others) {
       if (otherRegionList.length >= 2) break;
-      if (accepted.every((p) => polygonsVisuallyDistinct(reg, p))) {
+      if (isAcceptableDistractor(reg)) {
         accepted.push(reg);
         otherRegionList.push(reg);
       }
@@ -337,7 +520,7 @@ function buildOptionsFromRegions(
     if (otherRegionList.length === 0) continue;
 
     while (accepted.length < 4) {
-      const extraPerturbed = perturbOneVertex(correct, accepted, rng);
+      const extraPerturbed = perturbOneVertex(correct, accepted, rng, perturbCheck);
       if (!extraPerturbed) break;
       accepted.push(extraPerturbed);
       perturbedList.push(extraPerturbed);
@@ -388,6 +571,7 @@ function tryGenerateRegions(rng: Rng, d: number): PuzzlePoint[][] | null {
 
   let regions: PuzzlePoint[][] = [base];
   let diagonalCount = 0;
+  let firstOrthoDeg: number | null = null;
 
   for (let step = 0; step < targetCount - 1; step++) {
     const remainingCuts = targetCount - 1 - step;
@@ -404,15 +588,31 @@ function tryGenerateRegions(rng: Rng, d: number): PuzzlePoint[][] | null {
 
     let splitDone = false;
     for (let cutTry = 0; cutTry < 16; cutTry++) {
-      const deg = pickCutAngleDeg(rng, wantDiagonal);
+      const deg: number =
+        !wantDiagonal && d <= 1 && step === 1 && firstOrthoDeg !== null
+          ? firstOrthoDeg === 0
+            ? 90
+            : 0
+          : pickCutAngleDeg(rng, wantDiagonal);
       const rad = (deg * Math.PI) / 180;
       const nx = Math.cos(rad);
       const ny = Math.sin(rad);
-      const t = 0.34 + rng() * 0.32;
+      // d1'de daha asimetrik (~30/70) kesimler; d2'de de belirgin oran çeşitliliği.
+      const t =
+        d <= 1
+          ? rng() < 0.5
+            ? 0.27 + rng() * 0.08
+            : 0.65 + rng() * 0.08
+          : d === 2
+            ? rng() < 0.5
+              ? 0.27 + rng() * 0.11
+              : 0.62 + rng() * 0.11
+            : 0.34 + rng() * 0.32;
       const res = splitConvexPolygon(chosen.poly, nx, ny, t);
       if (res) {
         regions = [...regions.slice(0, chosen.idx), res[0], res[1], ...regions.slice(chosen.idx + 1)];
         if (wantDiagonal) diagonalCount++;
+        else if (firstOrthoDeg === null) firstOrthoDeg = deg;
         splitDone = true;
         break;
       }
@@ -425,13 +625,13 @@ function tryGenerateRegions(rng: Rng, d: number): PuzzlePoint[][] | null {
 
 const FALLBACK_SPECS: Record<number, readonly { deg: number; t: number }[]> = {
   1: [
-    { deg: 90, t: 0.38 },
-    { deg: 0, t: 0.42 },
+    { deg: 90, t: 0.3 },
+    { deg: 0, t: 0.32 },
   ],
   2: [
-    { deg: 0, t: 0.4 },
-    { deg: 90, t: 0.38 },
-    { deg: 90, t: 0.56 },
+    { deg: 90, t: 0.25 },
+    { deg: 0, t: 0.3 },
+    { deg: 90, t: 0.36 },
   ],
   3: [
     { deg: 0, t: 0.4 },

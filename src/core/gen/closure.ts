@@ -273,60 +273,58 @@ function buildDistractors(
     return true;
   };
 
-  const visibleAll: readonly Attr[] = ['color', ...visibleSpatial];
+  // Tüm zorluklarda tüm seçenekler uyaranla AYNI ana renkte; fark yalnızca görünür uzamsal özniteliklerde.
+  const pushWithCount = (k: number) => {
+    const effK = Math.min(k, visibleSpatial.length);
+    for (let tries = 0; tries < 40; tries++) {
+      if (tryPush(mutateAttrs(rng, target, sample(rng, visibleSpatial, effK)))) return;
+    }
+  };
 
   if (d <= 1) {
-    const counts = [2, 3, 3];
-    for (let i = 0; i < 3; i++) {
-      const k = Math.min(counts[i], visibleAll.length);
-      for (let tries = 0; tries < 40; tries++) {
-        if (tryPush(mutateAttrs(rng, target, sample(rng, visibleAll, k)))) break;
-      }
-    }
+    // 3 görünür uzamsal öznitelikten 3, 3, 2 tanesini değiştir.
+    pushWithCount(3);
+    pushWithCount(3);
+    pushWithCount(2);
   } else if (d === 2) {
-    for (let i = 0; i < 3; i++) {
-      for (let tries = 0; tries < 40; tries++) {
-        if (tryPush(mutateAttrs(rng, target, sample(rng, visibleAll, 2)))) break;
-      }
-    }
+    // 3 görünür uzamsal öznitelikten 3, 2, 2 tanesini değiştir.
+    pushWithCount(3);
+    pushWithCount(2);
+    pushWithCount(2);
   } else if (d === 3) {
-    const singles = shuffle(rng, visibleAll).slice(0, 2);
-    for (const attr of singles) {
-      tryPush(mutateAttrs(rng, target, [attr]));
-    }
-    for (let tries = 0; tries < 40; tries++) {
-      if (tryPush(mutateAttrs(rng, target, sample(rng, visibleAll, 2)))) break;
-    }
+    // 2 görünür uzamsal öznitelikten 2, 2, 1 tanesini değiştir.
+    pushWithCount(2);
+    pushWithCount(2);
+    const singleAttr = pick(rng, visibleSpatial);
+    tryPush(mutateAttrs(rng, target, [singleAttr]));
   } else if (d === 4) {
-    for (const attr of shuffle(rng, visibleAll)) {
-      if (distractors.length >= 3) break;
-      tryPush(mutateAttrs(rng, target, [attr]));
-    }
-  } else {
-    // d === 5: tüm seçenekler aynı renkte; farklar yalnızca görünür 2 uzamsal öznitelikte.
+    // 2 görünür uzamsal öznitelikten 1, 1, 2 tanesini değiştir.
     const [a0, a1] = shuffle(rng, visibleSpatial);
     tryPush(mutateAttrs(rng, target, [a0]));
     tryPush(mutateAttrs(rng, target, [a1]));
-    const thirdPlans: readonly (readonly SpatialAttr[])[] = shuffle(rng, [[a0], [a1], [a0, a1]]);
-    for (const plan of thirdPlans) {
-      for (let tries = 0; tries < 20; tries++) {
-        if (tryPush(mutateAttrs(rng, target, plan))) break;
+    pushWithCount(2);
+  } else {
+    // d === 5: tüm çeldiriciler tek bir görünür uzamsal öznitelikte farklılaşır.
+    const [a0, a1] = shuffle(rng, visibleSpatial);
+    tryPush(mutateAttrs(rng, target, [a0]));
+    tryPush(mutateAttrs(rng, target, [a1]));
+    const thirdAttrs = shuffle(rng, [a0, a1]);
+    for (const attr of thirdAttrs) {
+      for (const val of shuffle(rng, ATTR_VALUES[attr])) {
+        if (distractors.length >= 3) break;
+        if (val === target[attr]) continue;
+        tryPush({ ...target, [attr]: val });
       }
-      if (distractors.length >= 3) break;
     }
   }
 
-  // Güvenli deterministik yedek (sabit RNG durumunda dahi tam 3 benzersiz çeldirici).
+  // Güvenli deterministik yedek (sabit RNG durumunda dahi ana rengi değiştirmeden tam 3 benzersiz çeldirici).
   for (const attr of visibleSpatial) {
     for (const val of ATTR_VALUES[attr]) {
       if (distractors.length >= 3) break;
       if (val === target[attr]) continue;
       tryPush({ ...target, [attr]: val });
     }
-  }
-  for (const color of COLORS) {
-    if (distractors.length >= 3) break;
-    if (color !== target.color) tryPush({ ...target, color });
   }
 
   return distractors.slice(0, 3);
