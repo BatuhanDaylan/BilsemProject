@@ -53,5 +53,5 @@ export function generateSpan(rng: Rng, d: number): Question {
   [...swaps, ...moves].forEach(add);
 
   return assemble(rng, 'span', d, 'Kutular hangi sırayla yanmıştı?',
-    { type: 'span', size, order, memorizeMs }, order, distractors, (o) => ({ type: 'spanGrid', size, order: o }));
+    { type: 'span', size, order, memorizeMs }, order, distractors, (o) => ({ type: 'spanGrid', size, order: o }), 'order-recall');
 }

@@ -315,7 +315,7 @@ export type Question = {
   options: Choice[];
   answerIndex: number;
   /** Alt başlık (skill) içindeki soru tipi; kimlik ve etiket `variants.ts`'te. Zayıf tipi pekiştirmek için. */
-  variant?: string;
+  variant: string;
 };
 
 export type Rng = () => number;

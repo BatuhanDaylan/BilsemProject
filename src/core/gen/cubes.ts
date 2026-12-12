@@ -174,5 +174,6 @@ export function generateCubes(rng: Rng, d: number): Question {
     stimulus: { type: 'cubes', heights },
     options: options.map((value): Choice => ({ type: 'number', value })),
     answerIndex: options.indexOf(total),
+    variant: 'stack-count',
   };
 }

@@ -61,7 +61,7 @@ function topQuestion(rng: Rng, d: number): Question {
     }
   }
   return assemble(rng, 'topview', d, 'Bu yapıya yukarıdan bakınca hangisini görürsün?',
-    { type: 'cubes', heights: h, view: 'top' }, correct, pool, (grid) => ({ type: 'grid', grid }));
+    { type: 'cubes', heights: h, view: 'top' }, correct, pool, (grid) => ({ type: 'grid', grid }), 'top');
 }
 
 function sideQuestion(rng: Rng, d: number): Question {
@@ -95,7 +95,7 @@ function sideQuestion(rng: Rng, d: number): Question {
     pool.push(g);
   }
   return assemble(rng, 'topview', d, 'Bu yapıya yandan bakınca hangisini görürsün?',
-    { type: 'cubes', heights: h, view: 'side' }, correct, pool, (grid) => ({ type: 'grid', grid }));
+    { type: 'cubes', heights: h, view: 'side' }, correct, pool, (grid) => ({ type: 'grid', grid }), 'side');
 }
 
 export function generateTopview(rng: Rng, d: number): Question {

@@ -768,6 +768,7 @@ function generateForTheme<C extends Record<string, string>>(
     stimulus: mirrored ? { type: 'shadow', parts: stimParts, mirrored: true } : { type: 'shadow', parts: stimParts },
     options: options.map((figure) => ({ type: 'shadowFigure', figure })),
     answerIndex: options.indexOf(targetFig),
+    variant: mirrored ? 'mirrored' : 'direct',
   };
 }
 

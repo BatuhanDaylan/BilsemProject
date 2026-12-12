@@ -57,6 +57,7 @@ test('relation çözücüsü analoji ve olay sıralamayı bağımsız doğrular'
       { type: 'emoji', item: { emoji: '🐒', label: 'Maymun' } },
     ],
     answerIndex: 0,
+    variant: 'analogy',
   };
   expect(qAnalogy.options.map((o) => relationFits(qAnalogy, o))).toEqual([true, false, false, false]);
 
@@ -76,6 +77,7 @@ test('relation çözücüsü analoji ve olay sıralamayı bağımsız doğrular'
       { type: 'emoji', item: { emoji: '⚽', label: 'Futbol topu' } },
     ],
     answerIndex: 2,
+    variant: 'sequence',
   };
   expect(qSeq.options.map((o) => relationFits(qSeq, o))).toEqual([false, false, true, false]);
 });

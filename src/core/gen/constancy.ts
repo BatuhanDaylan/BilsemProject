@@ -72,5 +72,6 @@ export function generateConstancy(rng: Rng, d: number): Question {
     pool.push(option);
   }
   return assemble(rng, 'constancy', d, 'Hangisi aynı şeklin büyütülmüş ya da döndürülmüş hâli?',
-    { type: 'constancy', cells: target }, correct, shuffle(rng, pool), (o) => ({ type: 'scaledShape', ...o }));
+    { type: 'constancy', cells: target }, correct, shuffle(rng, pool), (o) => ({ type: 'scaledShape', ...o }),
+    d <= 2 ? 'scale' : 'scale-rotate');
 }
