@@ -209,6 +209,13 @@ function buildFoldQuestion(
   const distractors = buildFoldDistractors(rng, size, folds, punches, correct);
   if (distractors.length !== 3) return null;
 
+  const variant =
+    folds.length === 1
+      ? 'single-fold'
+      : DIAG_MAIN_FOLDS.includes(folds[0]) || DIAG_ANTI_FOLDS.includes(folds[0])
+        ? 'diagonal-fold'
+        : 'double-fold';
+
   return assemble(
     rng,
     'fold',
@@ -218,6 +225,7 @@ function buildFoldQuestion(
     { size, holes: correct },
     distractors.map((holes) => ({ size, holes })),
     (paper) => ({ type: 'foldPaper', paper }),
+    variant,
   );
 }
 

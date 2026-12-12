@@ -202,6 +202,7 @@ function generateEmojiAnalogy(rng: Rng, d: number): Question {
         correct,
         distractors,
         (item) => ({ type: 'emoji', item }),
+        reverse ? 'reverse-analogy' : 'analogy',
       );
     }
   }
@@ -216,6 +217,7 @@ function generateEmojiAnalogy(rng: Rng, d: number): Question {
     fb.correct,
     [...fb.distractors],
     (item) => ({ type: 'emoji', item }),
+    d >= 5 ? 'reverse-analogy' : 'analogy',
   );
 }
 
@@ -254,6 +256,7 @@ function generateEmojiSequence(rng: Rng, d: number): Question {
     s2,
     [s0, s1, unrelated],
     (item) => ({ type: 'emoji', item }),
+    'sequence',
   );
 }
 

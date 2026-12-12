@@ -190,6 +190,7 @@ function fallbackSubgrid(rng: Rng, d: number, cfg: DifficultyConfig): Question {
     missing!,
     distractors,
     (patch) => ({ type: 'subgridPatch', cells: patch }),
+    cfg.symbolCount === 0 ? 'color-only' : 'symbol',
   );
 }
 
@@ -240,6 +241,7 @@ export function generateSubgrid(rng: Rng, d: number): Question {
       missing,
       distractors,
       (patch) => ({ type: 'subgridPatch', cells: patch }),
+      cfg.symbolCount === 0 ? 'color-only' : 'symbol',
     );
   }
 

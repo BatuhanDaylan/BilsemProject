@@ -30,5 +30,5 @@ export function generateNegative(rng: Rng, d: number): Question {
   add(flip(correct));
   for (const i of sample(rng, all, all.length)) add(toggle(correct, i));
   return assemble(rng, 'negative', d, 'Boyalı kutular boşalır, boş kutular boyanır. Hangisi olur?',
-    { type: 'negative', grid: original }, correct, pool, (grid) => ({ type: 'grid', grid }));
+    { type: 'negative', grid: original }, correct, pool, (grid) => ({ type: 'grid', grid }), 'invert-grid');
 }

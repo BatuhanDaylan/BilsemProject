@@ -84,6 +84,7 @@ export function assemble<T>(
   correct: T,
   distractors: T[],
   wrap: (v: T) => Choice,
+  variant: string,
 ): Question {
   const options = shuffle(rng, [correct, ...distractors]);
   return {
@@ -94,6 +95,7 @@ export function assemble<T>(
     stimulus,
     options: options.map(wrap),
     answerIndex: options.indexOf(correct),
+    variant,
   };
 }
 
@@ -194,6 +196,7 @@ function generateOverlapAnalogy(rng: Rng, d: number): Question {
     correct,
     distractors,
     (figure) => ({ type: 'overlapFigure', figure }),
+    'overlap',
   );
 }
 
@@ -207,8 +210,10 @@ export function generateAnalogy(rng: Rng, d: number): Question {
   let preferred: Figure[];
   let shapes: ShapeKind[] = PLAIN_SHAPES;
   let colors: ColorKey[] = COLORS;
+  let variant = 'compound';
 
   if (d <= 2 && rng() < 0.5) {
+    variant = 'color-swap';
     const [s1, s2] = sample(rng, SWAP_SHAPES, 2);
     const [c1, c2, c3, c4, c5] = shuffle(rng, COLORS);
     a = { shape: s1, color: c1, strokeColor: c2, rotation: 0 };
@@ -222,6 +227,7 @@ export function generateAnalogy(rng: Rng, d: number): Question {
     ];
     shapes = [...SWAP_SHAPES];
   } else if (d <= 1) {
+    variant = 'color';
     const [s1, s2, s3] = sample(rng, PLAIN_SHAPES, 3);
     const [c1, c2, c3] = sample(rng, COLORS, 3);
     a = { shape: s1, color: c1, rotation: 0 };
@@ -237,6 +243,7 @@ export function generateAnalogy(rng: Rng, d: number): Question {
       ]),
     ];
   } else if (d === 2) {
+    variant = 'shape';
     const [s1, s2, s3] = sample(rng, PLAIN_SHAPES, 3);
     const [c1, c2, c3] = sample(rng, COLORS, 3);
     a = { shape: s1, color: c1, rotation: 0 };
@@ -254,6 +261,7 @@ export function generateAnalogy(rng: Rng, d: number): Question {
   } else if (d === 3) {
     const roll = rng();
     if (roll < 1 / 3) {
+      variant = 'rotate';
       shapes = ROTATABLE;
       const [s1, s2] = shuffle(rng, ROTATABLE).slice(0, 2);
       const [c1, c2] = sample(rng, COLORS, 2);
@@ -354,6 +362,7 @@ export function generateAnalogy(rng: Rng, d: number): Question {
     correct,
     distractors,
     (figure) => ({ type: 'figure', figure }),
+    variant,
   );
 }
 
@@ -387,10 +396,11 @@ function makeBlockPattern(rng: Rng, d: number, template: BlockTemplate): Questio
     ...shapes.map((shape) => ({ shape, color: correct.color, rotation: 0 as Rotation })),
   ];
   const distractors = analogyDistractors(rng, correct, [...others, ...shuffle(rng, near)], shapes, colors);
+  const variant = template === 'AB' || template === 'ABC' ? 'cycle' : 'block';
   return assemble(rng, 'pattern', d, ASK_FIGURE, { type: 'sequence', items: shown }, correct, distractors, (figure) => ({
     type: 'figure',
     figure,
-  }));
+  }), variant);
 }
 
 function makeAsymmetricRotationPattern(rng: Rng, d: number): Question {
@@ -414,7 +424,7 @@ function makeAsymmetricRotationPattern(rng: Rng, d: number): Question {
   return assemble(rng, 'pattern', d, ASK_FIGURE, { type: 'sequence', items: shown }, correct, distractors, (figure) => ({
     type: 'figure',
     figure,
-  }));
+  }), 'rotate');
 }
 
 function makePartRemovalPattern(rng: Rng, d: number): Question {
@@ -497,6 +507,7 @@ function makePartRemovalPattern(rng: Rng, d: number): Question {
     correct,
     distractors,
     (strip) => ({ type: 'partStrip', strip }),
+    'part-removal',
   );
 }
 
@@ -546,8 +557,9 @@ export function generatePattern(rng: Rng, d: number): Question {
   const items = Array.from({ length: len }, (_, i) => at(i));
   const correct = items[missing];
   const shown = items.map((f, i) => (i === missing ? null : f));
+  const variant = d <= 2 ? 'cycle' : d === 4 ? 'rotate' : 'shape-color';
   return assemble(rng, 'pattern', d, ASK_FIGURE, { type: 'sequence', items: shown }, correct,
-    figureDistractors(rng, correct, shapes, colors), (figure) => ({ type: 'figure', figure }));
+    figureDistractors(rng, correct, shapes, colors), (figure) => ({ type: 'figure', figure }), variant);
 }
 
 // --- Matris tamamlama (3×3) ------------------------------------------------
@@ -627,6 +639,7 @@ function generateGridMatrix(rng: Rng, d: number, op: 'or' | 'xor'): Question | n
     correct,
     gridMatrixDistractors(rng, a2, b2, correct, opposite),
     (grid) => ({ type: 'grid', grid }),
+    op === 'xor' ? 'xor' : 'overlap',
   );
 }
 
@@ -667,6 +680,7 @@ function generateDotMatrix(rng: Rng, d: number): Question {
     correct,
     [wrongCorner1, wrongCorner2, wrongCount1, wrongCount2, tableRepeat],
     (cluster) => ({ type: 'dotCluster', cluster }),
+    'dots',
   );
 }
 
@@ -757,6 +771,7 @@ function generateSliceMatrix(rng: Rng, d: number): Question | null {
     mk(correctMask),
     [mk(leftMask), mk(andTrapMask), mk(xorMask), mk(miss1), mk(miss2)],
     (circle) => ({ type: 'sliceCircle', circle }),
+    'slice',
   );
 }
 
@@ -796,37 +811,44 @@ export function generateMatrix(rng: Rng, d: number): Question {
   const correct = cells[missing];
   const shown = cells.map((f, i) => (i === missing ? null : f));
   return assemble(rng, 'matrix', d, ASK_FIGURE, { type: 'matrix', cells: shown }, correct,
-    figureDistractors(rng, correct, S, C), (figure) => ({ type: 'figure', figure }));
+    figureDistractors(rng, correct, S, C), (figure) => ({ type: 'figure', figure }), d <= 2 ? 'row-col' : 'latin');
 }
 
 // --- Sayı örüntüsü ----------------------------------------------------------
 export function generateNumber(rng: Rng, d: number): Question {
   let items: number[];
+  let variant: string;
   if (d <= 1) {
     const k = randInt(rng, 1, 3), s = randInt(rng, 1, 10);
     items = Array.from({ length: 5 }, (_, i) => s + k * i);
+    variant = 'add';
   } else if (d === 2) {
     const k = randInt(rng, 2, 5) * (rng() < 0.5 ? -1 : 1), s = randInt(rng, 25, 40);
     items = Array.from({ length: 5 }, (_, i) => s + k * i);
+    variant = k < 0 ? 'sub' : 'add';
   } else if (d === 3) {
     const a = randInt(rng, 1, 5);
     let b = randInt(rng, 1, 5);
     if (b === a) b = a + 1;
     items = [randInt(rng, 1, 10)];
     for (let i = 1; i < 6; i++) items.push(items[i - 1] + (i % 2 ? a : b));
+    variant = 'alternating';
   } else if (d === 4) {
     if (rng() < 0.5) {
       const s = randInt(rng, 1, 3);
       items = Array.from({ length: 5 }, (_, i) => s * 2 ** i);
+      variant = 'double';
     } else {
       const d0 = randInt(rng, 1, 3);
       // Başlangıç ≥3: 2,3,5,8 (s=2,d0=1) Fibonacci'ye de uyar → iki doğru cevap olurdu.
       items = [randInt(rng, 3, 10)];
       for (let i = 1; i < 5; i++) items.push(items[i - 1] + d0 + i - 1);
+      variant = 'growing-step';
     }
   } else {
     items = [randInt(rng, 1, 4), randInt(rng, 1, 4)];
     for (let i = 2; i < 6; i++) items.push(items[i - 1] + items[i - 2]);
+    variant = 'fibonacci';
   }
 
   const missing = d >= 5 ? randInt(rng, 3, items.length - 1) : items.length - 1;
@@ -834,7 +856,7 @@ export function generateNumber(rng: Rng, d: number): Question {
   const pool = [...new Set([1, -1, 2, -2, 3, -3, 5, -5].map((x) => correct + x))].filter((x) => x > 0);
   const shown = items.map((n, i) => (i === missing ? null : n));
   return assemble(rng, 'number', d, 'Soru işaretinin yerine hangi sayı gelmeli?',
-    { type: 'numbers', items: shown }, correct, sample(rng, pool, 3), (value) => ({ type: 'number', value }));
+    { type: 'numbers', items: shown }, correct, sample(rng, pool, 3), (value) => ({ type: 'number', value }), variant);
 }
 
 // --- Görsel bellek ----------------------------------------------------------
@@ -855,7 +877,7 @@ export function generateMemory(rng: Rng, d: number): Question {
     if (!distractors.some((x) => sameGrid(x, g))) distractors.push(g);
   }
   return assemble(rng, 'memory', d, 'Az önce hangi kutular boyalıydı?',
-    { type: 'memory', grid: correct, memorizeMs }, correct, distractors, (grid) => ({ type: 'grid', grid }));
+    { type: 'memory', grid: correct, memorizeMs }, correct, distractors, (grid) => ({ type: 'grid', grid }), 'grid-recall');
 }
 
 // --- Ayna simetrisi ve zihinsel döndürme (şekil ızgarası) -------------------
@@ -974,6 +996,7 @@ function generateCompoundMirror(rng: Rng, d: number): Question {
     correct,
     distractors,
     (shape) => ({ type: 'compoundShape', shape }),
+    'compound',
   );
 }
 
@@ -994,7 +1017,7 @@ export function generateMirror(rng: Rng, d: number): Question {
   forbidden.delete(shapeKey(p));
   const distractors = shapeDistractors(rng, correct, forbidden, [p], () => nearMiss(rng, pick(rng, [correct, p])));
   return assemble(rng, 'mirror', d, 'Ayna sağ tarafta. Şeklin aynadaki görüntüsü hangisi?',
-    { type: 'shape', grid: p, mirrorLine: true }, correct, distractors, (grid) => ({ type: 'grid', grid }));
+    { type: 'shape', grid: p, mirrorLine: true }, correct, distractors, (grid) => ({ type: 'grid', grid }), 'grid');
 }
 
 export function generateRotation(rng: Rng, d: number): Question {
@@ -1015,7 +1038,7 @@ function rotationQuestion(rng: Rng, d: number, p: Grid, rotations: Set<string>, 
   const mirrors = d >= 3 ? [0, 1, 2, 3].map((k) => rotate(mirror(p), k)) : []; // zor: ayna görüntüsü tuzağı
   const distractors = shapeDistractors(rng, correct, rotations, mirrors, () => nearMiss(rng, correct));
   return assemble(rng, 'rotation', d, 'Hangisi bu şeklin döndürülmüş hali?',
-    { type: 'shape', grid: p }, correct, distractors, (grid) => ({ type: 'grid', grid }));
+    { type: 'shape', grid: p }, correct, distractors, (grid) => ({ type: 'grid', grid }), 'grid-rotate');
 }
 
 // --- Şifreleme (şekil-sayı anahtarı) ---------------------------------------
@@ -1210,6 +1233,7 @@ export function generateCipher(rng: Rng, d: number): Question {
       correct,
       distractors,
       (figures) => ({ type: 'figures', figures }),
+      'reverse',
     );
   }
 
@@ -1259,6 +1283,7 @@ export function generateCipher(rng: Rng, d: number): Question {
 
   const correct = digitsToNumber(seq.map((e) => e.digit));
   const distractors = cipherNumberDistractors(rng, key, seq, matchColor);
+  const variant = matchColor ? 'match-color' : prompt === ASK_CIPHER_IGNORE_COLOR ? 'ignore-color' : 'forward';
   return assemble(
     rng,
     'cipher',
@@ -1268,6 +1293,7 @@ export function generateCipher(rng: Rng, d: number): Question {
     correct,
     distractors,
     (value) => ({ type: 'number', value }),
+    variant,
   );
 }
 

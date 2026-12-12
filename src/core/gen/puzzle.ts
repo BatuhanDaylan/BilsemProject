@@ -516,6 +516,13 @@ export function generatePuzzle(rng: Rng, d: number): Question {
     color: palette[i + 1],
   }));
 
+  const hasAngledCut = chosenRegions.some((poly) =>
+    poly.some(([x1, y1], i) => {
+      const [x2, y2] = poly[(i + 1) % poly.length];
+      return Math.abs(x2 - x1) > EPS && Math.abs(y2 - y1) > EPS;
+    }),
+  );
+
   return assemble(
     rng,
     'puzzle',
@@ -525,5 +532,6 @@ export function generatePuzzle(rng: Rng, d: number): Question {
     correctPiece,
     distractorPieces,
     (piece) => ({ type: 'puzzlePiece', piece }),
+    hasAngledCut ? 'angled-cut' : 'rect-cut',
   );
 }

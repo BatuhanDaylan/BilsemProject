@@ -34,6 +34,7 @@ export function toQuestion(rng: Rng, q: BankQuestion): Question {
     stimulus: { type: 'text', text: q.content },
     options: order.map((i) => ({ type: 'text', value: q.options[i] })),
     answerIndex: order.indexOf(q.answerIndex),
+    variant: 'genel',
   };
 }
 

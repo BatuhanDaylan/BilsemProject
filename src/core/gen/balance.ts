@@ -310,6 +310,7 @@ function buildFromTemplate(rng: Rng, level: number, template: BalanceTemplate, q
     correct,
     distractorFigs,
     (items) => ({ type: 'balancePan', items }),
+    template.scales.length === 1 ? 'single-scale' : 'double-scale',
   );
 }
 

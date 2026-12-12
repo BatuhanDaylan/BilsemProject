@@ -25,6 +25,7 @@ function makeQuestion(
   stimulus: Question['stimulus'],
   correct: AssembleGrid,
   distractors: AssembleGrid[],
+  variant: string,
 ): Question {
   const options = shuffle(rng, [correct, ...distractors]);
   return {
@@ -35,6 +36,7 @@ function makeQuestion(
     stimulus,
     options: options.map((grid): Choice => ({ type: 'assembleGrid', grid })),
     answerIndex: options.indexOf(correct),
+    variant,
   };
 }
 
@@ -289,5 +291,6 @@ export function generateAssemble(rng: Rng, d: number): Question {
     { type: 'assemble', pieces, allowRotation },
     correct,
     distractors,
+    allowRotation ? 'rotated' : 'fixed',
   );
 }

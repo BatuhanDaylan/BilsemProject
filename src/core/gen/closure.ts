@@ -360,5 +360,6 @@ export function generateClosure(rng: Rng, d: number): Question {
     target,
     distractors,
     (figure) => ({ type: 'closureFigure', figure }),
+    'masked-figure',
   );
 }
