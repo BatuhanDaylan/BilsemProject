@@ -76,7 +76,7 @@ function ExamSession() {
     if (answeredIndex.current === index || finished.current) return;
     answeredIndex.current = index;
     const q = questions[index];
-    const a = { skill: q.skill, difficulty: q.difficulty, correct };
+    const a = { skill: q.skill, difficulty: q.difficulty, correct, variant: q.variant };
     record(a, 'exam');
     answers.current.push(a);
     if (index + 1 >= questions.length) finish();

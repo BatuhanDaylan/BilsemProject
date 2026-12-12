@@ -13,6 +13,7 @@ export type AnswerRow = {
   skill: Skill;
   difficulty: number;
   correct: boolean;
+  variant?: string | null; // soru tipi (variants.ts); eski kayıtlarda yok
   mode: 'study' | 'exam';
   answered_at: string;
 };
