@@ -51,7 +51,8 @@ export function generateConstancy(rng: Rng, d: number): Question {
     }
   }
   const turns = () => (d <= 2 ? 0 : pick(rng, [1, 2, 3]));
-  const scales = d <= 2 ? [0.6, 1.5] : [0.55, 0.75, 1.35, 1.6];
+  // Küçük ölçek kutunun ~%40'ından aşağı inmesin: ayna çeldiricisi küçük çizimde ayırt edilemiyordu.
+  const scales = d <= 2 ? [0.7, 1.55] : [0.7, 0.85, 1.35, 1.6];
   const targetKeys = new Set(rotKeys(target));
 
   const correct = { cells: norm(rotN(target, turns())), scale: pick(rng, scales) };
@@ -71,7 +72,11 @@ export function generateConstancy(rng: Rng, d: number): Question {
     seen.add(k);
     pool.push(option);
   }
-  return assemble(rng, 'constancy', d, 'Hangisi aynı şeklin büyütülmüş ya da döndürülmüş hâli?',
+  // Yönerge tipe göre: doğru seçenek küçültülmüş de olabilir; d≤2'de dönme yok.
+  const ask = d <= 2
+    ? 'Hangisi aynı şeklin büyütülmüş ya da küçültülmüş hâli?'
+    : 'Hangisi aynı şeklin büyütülmüş ya da küçültülmüş, döndürülmüş hâli?';
+  return assemble(rng, 'constancy', d, ask,
     { type: 'constancy', cells: target }, correct, shuffle(rng, pool), (o) => ({ type: 'scaledShape', ...o }),
     d <= 2 ? 'scale' : 'scale-rotate');
 }

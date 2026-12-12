@@ -94,7 +94,7 @@ function sideQuestion(rng: Rng, d: number): Question {
     seen.add(key(g));
     pool.push(g);
   }
-  return assemble(rng, 'topview', d, 'Bu yapıya yandan bakınca hangisini görürsün?',
+  return assemble(rng, 'topview', d, 'Bu yapıya yanlardan birinden bakınca hangisini görebilirsin?',
     { type: 'cubes', heights: h, view: 'side' }, correct, pool, (grid) => ({ type: 'grid', grid }), 'side');
 }
 

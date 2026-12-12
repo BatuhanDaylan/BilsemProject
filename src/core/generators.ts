@@ -375,8 +375,9 @@ const BLOCK_CONFIG: Record<BlockTemplate, { idx: number[]; len: number; missing:
   AB: { idx: [0, 1], len: 6, missing: 5 },
   ABC: { idx: [0, 1, 2], len: 6, missing: 5 },
   AABB: { idx: [0, 0, 1, 1], len: 7, missing: 6 },
-  AAABBB: { idx: [0, 0, 0, 1, 1, 1], len: 7, missing: 5 },
-  AABBCC: { idx: [0, 0, 1, 1, 2, 2], len: 7, missing: 5 },
+  // Boşluk, grup uzunlukları tam bir döngüyle kesinleştikten sonra gelir: AAABB?A hem "3A 3B" hem "3A 2B" okunabiliyordu.
+  AAABBB: { idx: [0, 0, 0, 1, 1, 1], len: 9, missing: 8 },
+  AABBCC: { idx: [0, 0, 1, 1, 2, 2], len: 9, missing: 8 },
 };
 
 function makeBlockPattern(rng: Rng, d: number, template: BlockTemplate): Question {
@@ -568,6 +569,8 @@ export function generatePattern(rng: Rng, d: number): Question {
 const GRID_MATRIX_SIZE = 3;
 const GRID_MATRIX_CELLS = Array.from({ length: GRID_MATRIX_SIZE * GRID_MATRIX_SIZE }, (_, i) => i);
 const ASK_GRID_MATRIX = 'Her satırda ilk iki kutu birleşince üçüncüsü oluşuyor. Soru işaretine hangisi gelmeli?';
+// XOR'da kural söylenmez (çocuk bulur) ama "birleşince" de denmez: OR'a yönlendirip yanlış seçeneği doğru gösteriyordu.
+const ASK_GRID_MATRIX_XOR = 'Her satırda üçüncü kutu, ilk iki kutudan bir kurala göre oluşuyor. Soru işaretine hangisi gelmeli?';
 
 function makeGridMatrixRow(rng: Rng, d: number, op: 'or' | 'xor'): [Grid, Grid, Grid] {
   const nBoth = op === 'or' && d <= 3 ? 1 : randInt(rng, 1, 2);
@@ -636,7 +639,7 @@ function generateGridMatrix(rng: Rng, d: number, op: 'or' | 'xor'): Question | n
     rng,
     'matrix',
     d,
-    ASK_GRID_MATRIX,
+    op === 'xor' ? ASK_GRID_MATRIX_XOR : ASK_GRID_MATRIX,
     { type: 'gridMatrix', cells },
     correct,
     gridMatrixDistractors(rng, a2, b2, correct, opposite),

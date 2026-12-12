@@ -19,7 +19,7 @@ export function SpanGridView({ size, order, px }: { size: number; order: number[
         return (
           <View key={i} style={{ width: cell, height: cell, padding: 2 }}>
             <View style={[styles.cell, n >= 0 && styles.cellLit]}>
-              {n >= 0 ? <Text style={[styles.num, { fontSize: cell * 0.45 }]}>{n + 1}</Text> : null}
+              {n >= 0 ? <Text style={[styles.num, { fontSize: cell * 0.55 }]}>{n + 1}</Text> : null}
             </View>
           </View>
         );
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cellLit: { backgroundColor: C.lit, borderColor: C.primaryDark },
-  num: { fontWeight: '800', color: C.text },
+  num: { fontWeight: '900', color: '#fff' }, // mor kutuda koyu rakam okunmuyordu
   panel: { borderWidth: 2, borderColor: C.border, borderRadius: R.md, backgroundColor: C.card },
   pair: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
   square: { position: 'absolute', backgroundColor: C.lit, borderWidth: 1.5, borderColor: C.primaryDark },

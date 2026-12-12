@@ -15,7 +15,7 @@ const DERANGEMENTS: readonly (readonly [number, number, number, number])[] = [
   [3, 2, 1, 0],
 ];
 
-const ASK_PLAIN = 'Parçalar birleşince hangisi olur?';
+const ASK_PLAIN = 'Parçaları döndürmeden birleştirince hangisi olur?';
 const ASK_ROTATED = 'Parçalar dönmüş olabilir. Birleşince hangisi olur?';
 
 function makeQuestion(

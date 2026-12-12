@@ -475,8 +475,8 @@ export const EMOJI_ODD_ITEMS: readonly EmojiOddEntry[] = [
   { item: { emoji: '🐐', label: 'Keçi' }, tags: ['animal', 'land', 'farm', 'color_brown', 'color_white'] },
 
   // --- Vahşi kara hayvanları ---
-  // Sarı-turuncu aslan
-  { item: { emoji: '🦁', label: 'Aslan' }, tags: ['animal', 'land', 'wild', 'color_yellow', 'color_orange'] },
+  // Gri gergedan (aslan 🦁 yalnızca yüz emojisi, diğerleri tam vücut)
+  { item: { emoji: '🦏', label: 'Gergedan' }, tags: ['animal', 'land', 'wild', 'color_gray'] },
   // Gri fil
   { item: { emoji: '🐘', label: 'Fil' }, tags: ['animal', 'land', 'wild', 'color_gray'] },
   // Sarı-kahverengi zürafa
@@ -484,7 +484,7 @@ export const EMOJI_ODD_ITEMS: readonly EmojiOddEntry[] = [
   // Siyah-beyaz zebra
   { item: { emoji: '🦓', label: 'Zebra' }, tags: ['animal', 'land', 'wild', 'color_black', 'color_white'] },
   // Turuncu kaplan
-  { item: { emoji: '🐯', label: 'Kaplan' }, tags: ['animal', 'land', 'wild', 'color_orange'] },
+  { item: { emoji: '🐅', label: 'Kaplan' }, tags: ['animal', 'land', 'wild', 'color_orange'] },
   // Kahverengi kanguru
   { item: { emoji: '🦘', label: 'Kanguru' }, tags: ['animal', 'land', 'wild', 'color_brown'] },
 
@@ -531,10 +531,13 @@ export const EMOJI_ODD_ITEMS: readonly EmojiOddEntry[] = [
   { item: { emoji: '👕', label: 'Tişört' }, tags: ['clothing', 'body_clothing', 'color_blue'] },
   // Kahverengi mont
   { item: { emoji: '🧥', label: 'Mont' }, tags: ['clothing', 'body_clothing', 'color_brown'] },
+  // Atkı ve eldiven aksesuar: "gövde giysisi" grubunda ikinci bir kural (aksesuar/kışlık) doğuruyordu.
   // Kırmızı atkı
-  { item: { emoji: '🧣', label: 'Atkı' }, tags: ['clothing', 'body_clothing', 'color_red'] },
+  { item: { emoji: '🧣', label: 'Atkı' }, tags: ['clothing', 'color_red'] },
   // Yeşil eldiven
-  { item: { emoji: '🧤', label: 'Eldiven' }, tags: ['clothing', 'body_clothing', 'color_green'] },
+  { item: { emoji: '🧤', label: 'Eldiven' }, tags: ['clothing', 'color_green'] },
+  // Mavi pantolon
+  { item: { emoji: '👖', label: 'Pantolon' }, tags: ['clothing', 'body_clothing', 'color_blue'] },
   // Pembe bluz
   { item: { emoji: '👚', label: 'Bluz' }, tags: ['clothing', 'body_clothing', 'color_pink'] },
   // Beyaz-kırmızı spor ayakkabı

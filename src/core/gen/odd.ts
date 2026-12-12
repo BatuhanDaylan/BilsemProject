@@ -34,8 +34,9 @@ const ADJACENT_POLYGONS: readonly [ShapeKind, ShapeKind][] = [
 
 const CLOSE_INNER_MISMATCH: Record<string, ShapeKind> = {
   triangle: 'square',
-  square: 'diamond',
-  diamond: 'square',
+  // Kare↔baklava kullanılmaz: baklava dönmüş karedir, çocuk ikisini "aynı şekil" sayabilir.
+  square: 'pentagon',
+  diamond: 'triangle',
   pentagon: 'hexagon',
   hexagon: 'pentagon',
 };
