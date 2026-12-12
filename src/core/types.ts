@@ -314,6 +314,8 @@ export type Question = {
   stimulus: Stimulus;
   options: Choice[];
   answerIndex: number;
+  /** Alt başlık (skill) içindeki soru tipi; kimlik ve etiket `variants.ts`'te. Zayıf tipi pekiştirmek için. */
+  variant?: string;
 };
 
 export type Rng = () => number;
