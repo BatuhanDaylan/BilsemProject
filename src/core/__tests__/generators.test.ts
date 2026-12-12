@@ -28,6 +28,7 @@ import { puzzleChoiceVisualKey, puzzleFits } from './solvers/puzzle';
 import { hiddenFits } from './solvers/hidden';
 import { countFits } from './solvers/count';
 import { constancyFits, differenceCount, negativeFits, scaledShapeKey, spanFits, topsVisible, topviewFits } from './solvers/newTypes';
+import { pathChoiceVisualKey, pathFits } from './solvers/path';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -63,6 +64,7 @@ function choiceVisualKey(c: Choice): string {
   if (c.type === 'puzzlePiece') return puzzleChoiceVisualKey(c.piece);
   if (c.type === 'spanGrid') return `span:${c.size}:${c.order.join(',')}`;
   if (c.type === 'scaledShape') return scaledShapeKey(c);
+  if (c.type === 'pathCell') return pathChoiceVisualKey(c);
   return `compound:${c.shape.layers.map((l) => `${l.piece}:${l.color}:${l.flipX ? 1 : 0}:${l.flipY ? 1 : 0}`).join('|')}`;
 }
 
@@ -406,6 +408,7 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'puzzle' && choice.type === 'puzzlePiece') return puzzleFits(s, choice.piece);
   if (s.type === 'hidden' && choice.type === 'text') return hiddenFits(s, choice.value);
   if (s.type === 'count' && choice.type === 'number') return countFits(s, choice.value);
+  if (s.type === 'path' && choice.type === 'pathCell') return pathFits(s, choice);
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 

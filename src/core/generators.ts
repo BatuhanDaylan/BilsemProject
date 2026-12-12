@@ -16,6 +16,7 @@ import { generateSpan } from './gen/span';
 import { generateDifference } from './gen/difference';
 import { generateConstancy } from './gen/constancy';
 import { generateNegative } from './gen/negative';
+import { generatePath } from './gen/path';
 import { allTransformKeys, mirror, nearMiss, randomPolyomino, rotate, shapeKey } from './gridShapes';
 import { pick, randInt, sample, shuffle } from './random';
 import type {
@@ -1324,6 +1325,7 @@ const GENERATORS: Record<ProceduralSkill, (rng: Rng, d: number) => Question> = {
   difference: generateDifference,
   constancy: generateConstancy,
   negative: generateNegative,
+  path: generatePath,
 };
 
 export const generateQuestion = (rng: Rng, skill: ProceduralSkill, difficulty: number) =>
