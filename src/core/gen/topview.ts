@@ -1,4 +1,4 @@
-import { pick, shuffle } from '../random';
+import { pick, randInt, shuffle } from '../random';
 import type { Grid, Question, Rng } from '../types';
 import { assemble } from '../generators';
 import { sampleCubeHeights } from './cubes';
@@ -6,7 +6,7 @@ import { sampleCubeHeights } from './cubes';
 /**
  * Kuşbakışı / yandan görünüş: izometrik küp yapısı; seçenekler ızgara. İzometrik çizimde "yukarı" ve "yan" yönü
  * yoruma açık olduğu için doğru seçenek döndürme/aynalamadan bağımsız tektir: çeldiriciler hiçbir yönden doğru değil.
- * d1-3: yukarıdan ayak izi; d4-5: yandan silüet.
+ * d1-3: yukarıdan ayak izi (tüm seçenekler aynı kare sayısında); d4-5: yandan silüet.
  */
 const key = (g: Grid) => `${g.size}:${[...g.lit].sort((a, b) => a - b).join(',')}`;
 
@@ -23,10 +23,115 @@ function d4Key(g: Grid): string {
   return keys.sort()[0];
 }
 
-const footprint = (h: number[][]): Grid => ({
-  size: h.length,
-  lit: h.flatMap((row, r) => row.flatMap((v, c) => (v > 0 ? [r * h.length + c] : []))),
-});
+/** Kaydırma + 8 simetri altında kanonik şekil anahtarı (aynı şeklin kaydırılmış kopyalarını ayırır). */
+function freeShapeKey(g: Grid): string {
+  const n = g.size;
+  const norm = (cells: [number, number][]) => {
+    const r0 = Math.min(...cells.map(([r]) => r));
+    const c0 = Math.min(...cells.map(([, c]) => c));
+    return cells
+      .map(([r, c]) => `${r - r0},${c - c0}`)
+      .sort()
+      .join(';');
+  };
+  const keys: string[] = [];
+  let cells = g.lit.map((i) => [Math.floor(i / n), i % n] as [number, number]);
+  for (let k = 0; k < 4; k++) {
+    cells = cells.map(([r, c]) => [c, n - 1 - r]);
+    keys.push(norm(cells));
+    keys.push(norm(cells.map(([r, c]) => [r, n - 1 - c])));
+  }
+  return keys.sort()[0];
+}
+
+function isConnected(lit: readonly number[], n: number): boolean {
+  if (lit.length === 0) return false;
+  const set = new Set(lit);
+  const visited = new Set<number>([lit[0]]);
+  const queue = [lit[0]];
+  while (queue.length > 0) {
+    const cur = queue.pop()!;
+    const r = Math.floor(cur / n);
+    const c = cur % n;
+    const neighbors = [
+      r > 0 ? (r - 1) * n + c : -1,
+      r + 1 < n ? (r + 1) * n + c : -1,
+      c > 0 ? r * n + (c - 1) : -1,
+      c + 1 < n ? r * n + (c + 1) : -1,
+    ];
+    for (const nb of neighbors) {
+      if (nb >= 0 && set.has(nb) && !visited.has(nb)) {
+        visited.add(nb);
+        queue.push(nb);
+      }
+    }
+  }
+  return visited.size === lit.length;
+}
+
+function spansFullBox(lit: readonly number[], n: number): boolean {
+  const rows = new Set(lit.map((i) => Math.floor(i / n)));
+  const cols = new Set(lit.map((i) => i % n));
+  return rows.size === n && cols.size === n;
+}
+
+/** 3×3 ızgarada k hücreli tüm 4-bağlantılı ayak izleri (modül yüklenirken bir kez hesaplanır). */
+const CONNECTED_3X3_BY_COUNT: Readonly<Record<number, readonly Grid[]>> = (() => {
+  const n = 3;
+  const out: Record<number, Grid[]> = { 4: [], 5: [], 6: [], 7: [] };
+  for (let mask = 1; mask < 1 << (n * n); mask++) {
+    const lit: number[] = [];
+    for (let i = 0; i < n * n; i++) if (mask & (1 << i)) lit.push(i);
+    if (lit.length < 4 || lit.length > 7) continue;
+    if (isConnected(lit, n)) out[lit.length].push({ size: n, lit });
+  }
+  return out;
+})();
+
+/** Verilen 3×3 ayak izine her üst yüzü görünür ve arka-çapraz yanılsamasız yükseklik atar. */
+function assignHeightsForFootprint(rng: Rng, footprintGrid: Grid, maxH: number): number[][] {
+  const n = footprintGrid.size;
+  const has: boolean[][] = Array.from({ length: n }, () => new Array<boolean>(n).fill(false));
+  for (const idx of footprintGrid.lit) has[Math.floor(idx / n)][idx % n] = true;
+
+  const cap: number[][] = Array.from({ length: n }, () => new Array<number>(n).fill(0));
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (!has[r][c]) continue;
+      if (r > 0 && c > 0 && !has[r - 1][c - 1]) {
+        cap[r][c] = 1;
+        continue;
+      }
+      let limit = maxH;
+      if (r > 0 && has[r - 1][c]) limit = Math.min(limit, cap[r - 1][c]);
+      if (c > 0 && has[r][c - 1]) limit = Math.min(limit, cap[r][c - 1]);
+      if (r > 0 && c > 0 && has[r - 1][c - 1]) limit = Math.min(limit, cap[r - 1][c - 1]);
+      cap[r][c] = Math.max(1, limit);
+    }
+  }
+
+  const h: number[][] = Array.from({ length: n }, () => new Array<number>(n).fill(0));
+  for (let r = n - 1; r >= 0; r--) {
+    for (let c = n - 1; c >= 0; c--) {
+      if (!has[r][c]) continue;
+      const frontR = r + 1 < n ? h[r + 1][c] : 0;
+      const frontC = c + 1 < n ? h[r][c + 1] : 0;
+      const diag1 = r + 1 < n && c + 1 < n ? h[r + 1][c + 1] : 0;
+      const diag2 = r + 2 < n && c + 2 < n ? h[r + 2][c + 2] : 0;
+      const minH = Math.max(1, frontR, frontC, diag1, diag2);
+      const upper = Math.max(minH, cap[r][c]);
+      h[r][c] = randInt(rng, minH, upper);
+    }
+  }
+  return h;
+}
+
+function symDiffCount(a: readonly number[], b: readonly number[]): number {
+  const setB = new Set(b);
+  let shared = 0;
+  for (const x of a) if (setB.has(x)) shared++;
+  return a.length + b.length - 2 * shared;
+}
 
 /** Sütun yükseklikleri → n×n ızgarada alttan dolan silüet. */
 const silhouette = (cols: number[], n: number): Grid => ({
@@ -35,31 +140,49 @@ const silhouette = (cols: number[], n: number): Grid => ({
 });
 
 function topQuestion(rng: Rng, d: number): Question {
-  const h = sampleCubeHeights(rng, d);
-  const correct = footprint(h);
-  const n = correct.size;
-  const target = d4Key(correct);
+  // 2×2 ızgarada aynı kare sayısında 4 farklı D4 sınıfı matematiksel olarak yoktur; d1-3 3×3 tabanda artar.
+  const count = d <= 1 ? 4 : d === 2 ? 5 : pick(rng, [6, 7] as const);
+  const maxH = d >= 3 ? 3 : 2;
+  const allOfCount = CONNECTED_3X3_BY_COUNT[count];
+  const targetPool = count >= 5 ? allOfCount.filter((g) => spansFullBox(g.lit, g.size)) : allOfCount;
+  const correct = pick(rng, targetPool);
+  const h = assignHeightsForFootprint(rng, correct, maxH);
+
+  const targetD4 = d4Key(correct);
+  const targetFree = freeShapeKey(correct);
+
+  // Doğruya 1 kare taşıma uzaklığındaki (simetrik fark = 2) çeldiriciler d2-3'te önceliklidir.
+  const near = shuffle(
+    rng,
+    allOfCount.filter((g) => symDiffCount(g.lit, correct.lit) === 2),
+  );
+  const rest = shuffle(
+    rng,
+    allOfCount.filter((g) => symDiffCount(g.lit, correct.lit) !== 2),
+  );
+  const candidates = d >= 2 ? [...near, ...rest] : shuffle(rng, [...allOfCount]);
+
   const pool: Grid[] = [];
-  const seen = new Set([key(correct)]);
-  const classes = new Set([target]);
-  const toggle = (lit: number[], i: number) => (lit.includes(i) ? lit.filter((x) => x !== i) : [...lit, i]);
-  const cells = Array.from({ length: n * n }, (_, i) => i);
-  // Önce tek hücre farkı, sonra iki hücre; aynı simetri sınıfından ikinci çeldirici alınmaz (mümkünse).
-  const candidates = [
-    ...shuffle(rng, cells).map((i) => toggle(correct.lit, i)),
-    ...shuffle(rng, cells).flatMap((i) => shuffle(rng, cells).filter((j) => j > i).map((j) => toggle(toggle(correct.lit, i), j))),
-  ];
-  for (const strict of [true, false]) {
-    for (const lit of candidates) {
+  const seenKeys = new Set([key(correct)]);
+  const seenD4 = new Set([targetD4]);
+  const seenFree = new Set([targetFree]);
+
+  // Önce kaydırma+D4 açısından tamamen farklı şekiller; gerekirse yalnızca D4 farklı olanlar.
+  for (const requireDistinctFree of [true, false]) {
+    for (const g of candidates) {
       if (pool.length === 3) break;
-      const g: Grid = { size: n, lit: [...lit].sort((a, b) => a - b) };
-      const k = d4Key(g);
-      if (!g.lit.length || seen.has(key(g)) || k === target || (strict && classes.has(k))) continue;
-      seen.add(key(g));
-      classes.add(k);
+      const gk = key(g);
+      const dk = d4Key(g);
+      const fk = freeShapeKey(g);
+      if (seenKeys.has(gk) || seenD4.has(dk)) continue;
+      if (requireDistinctFree && seenFree.has(fk)) continue;
+      seenKeys.add(gk);
+      seenD4.add(dk);
+      seenFree.add(fk);
       pool.push(g);
     }
   }
+
   return assemble(rng, 'topview', d, 'Bu yapıya yukarıdan bakınca hangisini görürsün?',
     { type: 'cubes', heights: h, view: 'top' }, correct, pool, (grid) => ({ type: 'grid', grid }), 'top');
 }
