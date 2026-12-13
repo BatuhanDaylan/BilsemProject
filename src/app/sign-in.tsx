@@ -1,17 +1,22 @@
 import { Image } from 'expo-image';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PasswordField } from '@/components/PasswordField';
+import { QuickLoginButton } from '@/components/QuickLoginButton';
 import { TextField } from '@/components/TextField';
 import { C, R, S, T, useLayout } from '@/components/theme';
-import { Badge, Button, Card, ScreenTitle } from '@/components/ui';
+import { Badge, Button, Card } from '@/components/ui';
+import { FEATURES, quickLoginMethods } from '@/config/features';
 import { authErrorMessage, CODE_LENGTH, isValidCode, normalizeCode } from '@/core/authCode';
 import { suggestEmail } from '@/core/emailSuggest';
+import { introRedirect, parseStartMode } from '@/core/intro';
 import { isStrongEnough, MIN_PASSWORD_LENGTH } from '@/core/password';
 import { resetPassword } from '@/core/passwordReset';
 import { supabase, supabaseConfigError } from '@/data/supabase';
+import { useIntro } from '@/state/intro';
 
 /**
  * in: giriş · up: kayıt · forgot: kod iste · reset: kod + yeni şifre · confirm: kayıt onay kodu.
@@ -47,10 +52,14 @@ function showNotice(title: string, message: string) {
 
 /** Veli girişi/kaydı/şifre sıfırlama. Başarılı oturumda kök düzen kendiliğinden yönlendirir. */
 export default function SignIn() {
-  const { landscape, width } = useLayout();
+  const { width } = useLayout();
   const narrow = width < 420;
   const tiny = width < 380;
-  const [mode, setMode] = useState<Mode>('in');
+  const { seen: introSeen } = useIntro();
+  // Tanıtımdan gelen veli: "Hadi başlayalım" → kayıt (up), "Zaten hesabım var" → giriş (in).
+  const params = useLocalSearchParams<{ mode?: string | string[] }>();
+  const startMode = parseStartMode(params.mode);
+  const [mode, setMode] = useState<Mode>(() => startMode ?? 'in');
   const [email, setEmail] = useState('');
   const [emailFocused, setEmailFocused] = useState(false);
   const [password, setPassword] = useState('');
@@ -196,38 +205,46 @@ export default function SignIn() {
   const newPassword = mode === 'up' || mode === 'reset';
   // Öneri yazarken değil, kutudan çıkınca gösterilir ("gmail.co" yazılırken çıkmasın).
   const emailSuggestion = showEmail && !emailFocused ? suggestEmail(email) : null;
+  // Kapalı hızlı giriş yöntemi hiç çizilmez (bugün liste boş). Açılınca bağlantı kodu buraya bağlanır.
+  const quickMethods = mode === 'in' || mode === 'up' ? quickLoginMethods(FEATURES) : [];
+
+  const introTarget = introRedirect({ screen: 'sign-in', introSeen, mode: startMode });
+  if (introTarget) return <Redirect href={introTarget} />;
 
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
-          contentContainerStyle={[
-            styles.page,
-            narrow && styles.pageNarrow,
-            landscape && styles.pageLandscape,
-          ]}
+          contentContainerStyle={[styles.page, narrow && styles.pageNarrow]}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={[styles.hero, landscape && styles.heroLandscape]}>
-            <Image
-              source={require('@/assets/images/maskot.png')}
-              contentFit="contain"
-              accessible
-              accessibilityLabel="Bilsem maskotu"
-              style={[
-                styles.mascot,
-                tiny && styles.mascotSmall,
-                landscape && styles.mascotLandscape,
-              ]}
-            />
-            <ScreenTitle
-              title="Bilsem Hazırlık"
-              subtitle="Çocuğunuzun ilerlemesi güvenle veli hesabınızda saklanır."
-              align="center"
-            />
-          </View>
-
           <Card style={styles.card}>
+            <View style={styles.hero}>
+              <Image
+                source={require('@/assets/images/maskot.png')}
+                contentFit="contain"
+                accessible
+                accessibilityLabel="Bilsem maskotu"
+                style={[styles.mascot, tiny && styles.mascotSmall]}
+              />
+              <Text style={styles.brand}>Bilsem Hazırlık</Text>
+            </View>
+
+            {quickMethods.length > 0 ? (
+              <>
+                <SectionLabel text="HIZLI GİRİŞ" />
+                {quickMethods.map((m) => (
+                  <QuickLoginButton
+                    key={m}
+                    method={m}
+                    disabled={busy}
+                    onPress={() => showNotice('Hızlı giriş', 'Bu giriş yöntemi henüz hazır değil.')}
+                  />
+                ))}
+                <SectionLabel text="E-POSTA İLE" />
+              </>
+            ) : undefined}
+
             <View style={styles.cardHeader}>
               <Badge label={BADGE[mode]} tone="primary" />
               <Text style={styles.cardLead}>{lead[mode]}</Text>
@@ -330,9 +347,27 @@ export default function SignIn() {
               Çocuğunuzun yalnızca takma adını ve sınıfını saklıyoruz; kişisel bilgi talep edilmez.
             </Text>
           </Card>
+          <Text style={styles.trust}>🔒 Reklam yok · sohbet yok</Text>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push({ pathname: '/welcome', params: { tekrar: '1' } })}
+            style={styles.replay}
+          >
+            <Text style={styles.replayText}>Uygulamayı tanıyın</Text>
+          </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+/** Kart içi bölüm başlığı + çizgi (Türkçe büyük harf metne elle yazılır; textTransform kullanılmaz). */
+function SectionLabel({ text }: { text: string }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionText}>{text}</Text>
+      <View style={styles.sectionLine} />
+    </View>
   );
 }
 
@@ -344,8 +379,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: S.lg,
     paddingBottom: S.xl,
-    gap: S.lg,
-    maxWidth: 1000,
+    gap: S.md,
     width: '100%',
     alignSelf: 'center',
   },
@@ -353,21 +387,9 @@ const styles = StyleSheet.create({
     padding: S.md,
     paddingBottom: S.xl,
   },
-  pageLandscape: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: S.xl,
-  },
   hero: {
     alignItems: 'center',
-    gap: S.sm,
-    maxWidth: 420,
-    width: '100%',
-  },
-  heroLandscape: {
-    flex: 1,
-    maxWidth: 360,
+    gap: S.xs,
   },
   mascot: {
     width: 112,
@@ -377,13 +399,43 @@ const styles = StyleSheet.create({
     width: 92,
     height: 92,
   },
-  mascotLandscape: {
-    width: 140,
-    height: 140,
+  brand: {
+    ...T.title,
+    color: C.primary,
+    textAlign: 'center',
   },
   card: {
     width: '100%',
     maxWidth: 460,
+  },
+  section: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: S.sm,
+    marginTop: S.xs,
+  },
+  sectionText: {
+    ...T.caption,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  sectionLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: C.border,
+  },
+  trust: {
+    ...T.caption,
+    textAlign: 'center',
+  },
+  replay: {
+    paddingVertical: S.xs,
+    paddingHorizontal: S.md,
+  },
+  replayText: {
+    ...T.label,
+    color: C.primary,
+    textDecorationLine: 'underline',
   },
   cardHeader: {
     alignItems: 'flex-start',
