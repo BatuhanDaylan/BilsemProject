@@ -265,7 +265,7 @@ export const EVENT_SEQUENCES: readonly EventSequence[] = [
       { emoji: '🤖', label: 'Robot' },
       { emoji: '👽', label: 'Uzaylı' },
       { emoji: '⛄', label: 'Kardan adam' },
-      { emoji: '👻', label: 'Hayalet' },
+      { emoji: '🧸', label: 'Oyuncak ayı' },
     ],
   },
   // Yumurta → tırtıl → kelebek
