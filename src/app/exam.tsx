@@ -7,7 +7,7 @@ import Svg, { Circle, Polyline } from 'react-native-svg';
 import { QuestionCard } from '@/components/QuestionCard';
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
 import { Button, LoadingState } from '@/components/ui';
-import { buildExam, EXAM_SECONDS, remainingSeconds } from '@/core/exam';
+import { buildExam, questionSeconds, remainingSeconds } from '@/core/exam';
 import { formatClock } from '@/core/format';
 import { mulberry32 } from '@/core/random';
 import { useBank } from '@/state/bank';
@@ -15,7 +15,7 @@ import { useProgress, type Answer } from '@/state/progress';
 import { useSession } from '@/state/session';
 import { useSoundSetting } from '@/state/sound';
 
-/** Deneme: her beceriden 5 soru, süreli, soru başına geri bildirim yok (gerçek sınav gibi). */
+/** Deneme: 49 soru, kolaydan zora, her sorunun kendi süresi, geri dönüş ve geri bildirim yok (gerçek sınav gibi). */
 export default function Exam() {
   // Cevaplar seçili çocuğun profiline işlenir; yeni seçilen çocuğun profili yüklenmeden başlama (study.tsx ile aynı).
   const { ready } = useProgress();
@@ -36,21 +36,26 @@ function ExamSession() {
   const bank = useBank();
   const [questions] = useState(() => buildExam(mulberry32(Date.now() >>> 0), bank));
   const [index, setIndex] = useState(0);
-  const [start] = useState(() => Date.now());
-  const [now, setNow] = useState(start);
-  const left = remainingSeconds(start, now, EXAM_SECONDS);
+  const [qStart, setQStart] = useState(() => Date.now());
+  const [now, setNow] = useState(qStart);
+  const left = remainingSeconds(qStart, now, questionSeconds(questions[index]));
   const answers = useRef<Answer[]>([]);
   const finished = useRef(false);
 
-  const finish = (timedOut = false) => {
+  const finish = () => {
     if (finished.current) return;
     finished.current = true;
-    setLastSession({ mode: 'exam', answers: answers.current, timedOut });
+    setLastSession({ mode: 'exam', answers: answers.current, timedOut: false });
     router.replace('/results');
   };
 
+  const checkTimeout = useRef<(nowMs: number) => void>(() => {});
   useEffect(() => {
-    const tick = () => setNow(Date.now());
+    const tick = () => {
+      const t = Date.now();
+      setNow(t);
+      checkTimeout.current(t);
+    };
     const t = setInterval(tick, 1000);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') tick();
@@ -65,22 +70,32 @@ function ExamSession() {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => sub.remove();
   }, []);
-  useEffect(() => {
-    if (left <= 0) finish(true);
-  });
-
+  // Süre biten soru boş (yanlış) sayılır ve sıradakine geçilir; aynı soru iki kez kaydedilmesin.
+  const answeredIndex = useRef(-1);
   const onDone = (correct: boolean) => {
+    if (answeredIndex.current === index || finished.current) return;
+    answeredIndex.current = index;
     const q = questions[index];
-    const a = { skill: q.skill, difficulty: q.difficulty, correct };
+    const a = { skill: q.skill, difficulty: q.difficulty, correct, variant: q.variant };
     record(a, 'exam');
     answers.current.push(a);
     if (index + 1 >= questions.length) finish();
-    else setIndex(index + 1);
+    else {
+      setIndex(index + 1);
+      setQStart(Date.now());
+    }
   };
+
+  // Saat tikinde son durumu görsün diye her render'da güncellenir (interval kapanışı eski kalır).
+  useEffect(() => {
+    checkTimeout.current = (nowMs: number) => {
+      if (remainingSeconds(qStart, nowMs, questionSeconds(questions[index])) <= 0) onDone(false);
+    };
+  });
 
   const { width } = useLayout();
   const narrow = width < 400;
-  const lowTime = left <= 60;
+  const lowTime = left <= 10;
 
   return (
     <SafeAreaView style={styles.page}>

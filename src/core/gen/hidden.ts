@@ -193,5 +193,6 @@ export function generateHidden(rng: Rng, d: number): Question {
     },
     options: options.map((value): Choice => ({ type: 'text', value })),
     answerIndex: options.indexOf(code),
+    variant: spec.digitsOnly ? 'digits' : 'mixed',
   };
 }

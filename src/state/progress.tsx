@@ -3,17 +3,20 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import { newProfile, update, type Profile } from '@/core/adaptive';
 import { syncProfile } from '@/core/profileSync';
-import { loadProfile, saveProfile } from '@/core/storage';
+import { loadProfile, loadVariants, saveProfile, saveVariants } from '@/core/storage';
 import type { Skill } from '@/core/types';
+import { mergeVariantStats, recordVariant, type VariantStats } from '@/core/variantStats';
 import { outboxFor } from '@/data/outbox';
-import { fetchProfile } from '@/data/remote';
+import { fetchProfile, fetchVariantStats } from '@/data/remote';
 
-export type Answer = { skill: Skill; difficulty: number; correct: boolean };
+export type Answer = { skill: Skill; difficulty: number; correct: boolean; variant?: string };
 export type Mode = 'study' | 'exam';
 export type Session = { mode: Mode; answers: Answer[]; timedOut?: boolean };
 
 type Ctx = {
   profile: Profile;
+  /** Soru tipi başarısı (pekiştirme için next.ts'e verilir). */
+  variants: VariantStats;
   ready: boolean;
   /** Cevabı işler, kaydeder ve güncel profili döner (sıradaki soru seçimi için). */
   record: (a: Answer, mode: Mode) => Profile;
@@ -39,6 +42,8 @@ export function ProgressProvider({
   const [lastSession, setLastSession] = useState<Session | null>(null);
   // Aynı karede art arda gelen cevaplarda eski state'i okumamak için ref.
   const ref = useRef(profile);
+  const [variants, setVariants] = useState<VariantStats>({});
+  const variantsRef = useRef(variants);
 
   useEffect(() => {
     if (!childId || !userId) return;
@@ -55,6 +60,20 @@ export function ProgressProvider({
       { loadLocal: loadProfile, saveLocal: saveProfile, flush: () => outbox.flush(), fetchRemote: fetchProfile },
       { current: () => ref.current, apply, onLocalLoaded: () => setLoadedFor(childId), cancelled: () => cancelled },
     ).catch(() => {}); // önbellek okuma/yazma hatası: eldeki profille devam
+    // Tip istatistiği: önce önbellek, sonra sunucu günlüğüyle birleştir (anahtar başına çok denenen kazanır).
+    const applyVariants = (v: VariantStats) => {
+      if (cancelled) return;
+      variantsRef.current = v;
+      setVariants(v);
+      saveVariants(childId, v);
+    };
+    variantsRef.current = {};
+    loadVariants(childId)
+      .then((local) => applyVariants(mergeVariantStats(variantsRef.current, local)))
+      .then(() => outbox.flush())
+      .then(() => fetchVariantStats(childId))
+      .then((remote) => applyVariants(mergeVariantStats(variantsRef.current, remote)))
+      .catch(() => {}); // çevrimdışı: önbellekle devam
     return () => {
       cancelled = true;
     };
@@ -64,16 +83,20 @@ export function ProgressProvider({
     const p = update(ref.current, a.skill, a.difficulty, a.correct);
     ref.current = p;
     setProfile(p);
+    const v = recordVariant(variantsRef.current, a.skill, a.variant, a.correct);
+    variantsRef.current = v;
+    setVariants(v);
     if (childId && userId) {
       const outbox = outboxFor(userId);
       saveProfile(childId, p);
+      saveVariants(childId, v);
       const row = { id: Crypto.randomUUID(), child_id: childId, mode, answered_at: new Date().toISOString(), ...a };
       outbox.enqueue(row, p).then(outbox.flush);
     }
     return p;
   };
 
-  const value: Ctx = { profile, ready, record, lastSession, setLastSession };
+  const value: Ctx = { profile, variants, ready, record, lastSession, setLastSession };
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;
 }
 

@@ -297,6 +297,7 @@ type HouseConfig = {
   leftSide: 'none' | 'garage' | 'tree' | 'pine' | 'fence';
   rightSide: 'none' | 'garage' | 'tree' | 'pine' | 'fence';
   base: 'none' | 'steps' | 'wideBase' | 'leftStep' | 'rightStep';
+  dormer: 'none' | 'box' | 'flag';
 };
 
 const HOUSE_SLOTS: {
@@ -307,6 +308,7 @@ const HOUSE_SLOTS: {
   leftSide: { values: ['none', 'garage', 'tree', 'pine', 'fence'], defaultVal: 'none' },
   rightSide: { values: ['none', 'garage', 'tree', 'pine', 'fence'], defaultVal: 'none' },
   base: { values: ['none', 'steps', 'wideBase', 'leftStep', 'rightStep'], defaultVal: 'none' },
+  dormer: { values: ['none', 'box', 'flag'], defaultVal: 'none' },
 };
 
 const HOUSE_SUBTLE: Partial<Record<keyof HouseConfig, Partial<Record<string, readonly string[]>>>> = {
@@ -343,6 +345,11 @@ const HOUSE_SUBTLE: Partial<Record<keyof HouseConfig, Partial<Record<string, rea
     leftStep: ['rightStep', 'steps', 'none'],
     rightStep: ['leftStep', 'steps', 'none'],
     none: ['leftStep', 'rightStep', 'steps'],
+  },
+  dormer: {
+    none: ['box', 'flag'],
+    box: ['none', 'flag'],
+    flag: ['none', 'box'],
   },
 };
 
@@ -423,6 +430,23 @@ function buildHouse(cfg: HouseConfig, [cWall, cRoof, cAcc]: ThemePalette): Shado
     });
   }
 
+  const roofTopY =
+    cfg.roof === 'tall' ? 12 : cfg.roof === 'pointed' ? 20 : cfg.roof === 'trapezoid' ? 26 : 36;
+  if (cfg.dormer === 'box') {
+    parts.push({ kind: 'rect', x: 42, y: roofTopY - 7, w: 16, h: 14, rx: 2, color: cWall });
+  } else if (cfg.dormer === 'flag') {
+    parts.push({ kind: 'rect', x: 48, y: roofTopY - 10, w: 4, h: 13, color: cAcc });
+    parts.push({
+      kind: 'polygon',
+      points: [
+        [52, roofTopY - 10],
+        [64, roofTopY - 6],
+        [52, roofTopY - 2],
+      ],
+      color: cAcc,
+    });
+  }
+
   pushHouseSide(parts, cfg.leftSide, true, cWall, cAcc);
   pushHouseSide(parts, cfg.rightSide, false, cWall, cAcc);
 
@@ -436,6 +460,9 @@ function buildHouse(cfg: HouseConfig, [cWall, cRoof, cAcc]: ThemePalette): Shado
     { kind: 'rect', x: 30, y: 54, w: 10, h: 10, rx: 1.5, fill: '#DFF4F6' },
     { kind: 'rect', x: 60, y: 54, w: 10, h: 10, rx: 1.5, fill: '#DFF4F6' },
   ];
+  if (cfg.dormer === 'box') {
+    details.push({ kind: 'rect', x: 46, y: roofTopY - 4, w: 8, h: 7, rx: 1, fill: '#DFF4F6' });
+  }
 
   return { theme: 'house', parts, details };
 }
@@ -610,6 +637,8 @@ function buildVehicle(cfg: VehicleConfig, [cBody, cCab, cAcc]: ThemePalette): Sh
 type ThemeSpec<C extends Record<string, string>> = {
   slots: { [K in keyof C]: { values: readonly C[K][]; defaultVal: C[K] } };
   subtle: Partial<Record<keyof C, Partial<Record<string, readonly string[]>>>>;
+  /** d5'te ana silüet korunurken yalnızca bu ince ayrıntı yuvaları değiştirilir. */
+  d5DetailSlots?: readonly (keyof C)[];
   build: (cfg: C, palette: ThemePalette) => ShadowFigure;
   asymmetricFallback: C;
 };
@@ -634,6 +663,7 @@ const THEME_SPECS: {
   house: {
     slots: HOUSE_SLOTS,
     subtle: HOUSE_SUBTLE,
+    d5DetailSlots: ['chimney', 'base', 'dormer'],
     build: buildHouse,
     asymmetricFallback: {
       roof: 'pointed',
@@ -641,6 +671,7 @@ const THEME_SPECS: {
       leftSide: 'tree',
       rightSide: 'garage',
       base: 'leftStep',
+      dormer: 'box',
     },
   },
   vehicle: {
@@ -707,10 +738,11 @@ function generateForTheme<C extends Record<string, string>>(
   const targetMask = silhouetteMask(stripColors(targetFig.parts), false);
 
   const keys = Object.keys(spec.slots) as (keyof C)[];
+  const candidateKeys = d >= 5 && spec.d5DetailSlots?.length ? spec.d5DetailSlots : keys;
   const subtleCands: C[] = [];
   const otherCands: C[] = [];
 
-  for (const k of keys) {
+  for (const k of candidateKeys) {
     const curVal = targetCfg[k];
     const subtleVals = new Set(spec.subtle[k]?.[curVal] ?? []);
     for (const val of spec.slots[k].values) {
@@ -768,6 +800,7 @@ function generateForTheme<C extends Record<string, string>>(
     stimulus: mirrored ? { type: 'shadow', parts: stimParts, mirrored: true } : { type: 'shadow', parts: stimParts },
     options: options.map((figure) => ({ type: 'shadowFigure', figure })),
     answerIndex: options.indexOf(targetFig),
+    variant: mirrored ? 'mirrored' : 'direct',
   };
 }
 

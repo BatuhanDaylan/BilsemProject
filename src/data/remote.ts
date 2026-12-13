@@ -2,6 +2,7 @@ import { sanitizeProfile, type Profile } from '@/core/adaptive';
 import type { BankQuestion } from '@/core/bank';
 import { validateBankItem } from '@/core/bankValidation';
 import type { RawReport } from '@/core/report';
+import { fromRows, type VariantStats } from '@/core/variantStats';
 import type { AnswerRow } from './outboxCore';
 import { supabase } from './supabase';
 
@@ -51,10 +52,19 @@ export async function fetchProfile(childId: string): Promise<Profile> {
   return sanitizeProfile(Object.fromEntries(data.map(({ skill, ...stat }) => [skill, stat])));
 }
 
+/** Beceri+tip bazında başarı, cevap günlüğünden (variant_stats SQL fonksiyonu). */
+export async function fetchVariantStats(childId: string): Promise<VariantStats> {
+  const { data, error } = await supabase.rpc('variant_stats', { cid: childId });
+  if (error) throw error;
+  return fromRows(Array.isArray(data) ? data : []);
+}
+
 /** Tekrar gönderimde çift kayıt olmaz: id istemcide üretilir, çakışma yok sayılır. */
 export async function pushAnswers(rows: AnswerRow[]): Promise<void> {
   if (!rows.length) return;
-  const { error } = await supabase.from('answers').upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
+  // Kuyrukta tipi olmayan eski satırlar da olabilir: toplu eklemede sütunlar aynı olsun diye boşu null yap.
+  const normalized = rows.map((r) => ({ ...r, variant: r.variant ?? null }));
+  const { error } = await supabase.from('answers').upsert(normalized, { onConflict: 'id', ignoreDuplicates: true });
   if (error) throw error;
 }
 

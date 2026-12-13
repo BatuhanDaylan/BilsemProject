@@ -1,32 +1,27 @@
 import type { Skill } from './types';
 
 /**
- * Müfredat kategorileri. MEB tablet sınavının resmî kategori/dağılım listesi yayımlanmıyor (2026-2027 kılavuzu);
- * gruplama, MEB okul sitesinde yayımlanan 1. sınıf BİLSEM kitabının 7 alanına (İlişkilendirme, Örüntü, Benzetim,
- * Hafıza, 3 Boyut, Şifreleme, Şekil Tamamlama) ve yayıncıların ortak türlerine dayanır. Bkz. DECISIONS.md.
+ * Müfredat kategorileri: MEB Grup Tarama Uygulayıcı Kılavuzu'ndaki soru türlerinin hazırlık literatüründe toplandığı
+ * 5 ana başlık (docs/bilsem-sinav-kapsami.md). MEB resmî kategori/dağılım listesi yayımlamıyor. Bkz. DECISIONS.md #5.
  */
-export type Category = 'pattern' | 'relation' | 'matrix' | 'completion' | 'spatial' | 'memory' | 'cipher';
+export type Category = 'logic' | 'perception' | 'spatial' | 'memory' | 'verbalNumeric';
 
-export const CATEGORIES: readonly Category[] = ['pattern', 'relation', 'matrix', 'completion', 'spatial', 'memory', 'cipher'];
+export const CATEGORIES: readonly Category[] = ['logic', 'perception', 'spatial', 'memory', 'verbalNumeric'];
 
 export const CATEGORY_LABELS: Record<Category, string> = {
-  pattern: 'Örüntü',
-  relation: 'Benzetim ve Sınıflama',
-  matrix: 'Matris ve Akıl Yürütme',
-  completion: 'Şekil Tamamlama',
-  spatial: '3 Boyut ve Uzamsal',
-  memory: 'Hafıza ve Dikkat',
-  cipher: 'Şifreleme',
+  logic: 'Mantıksal Akıl Yürütme',
+  perception: 'Görsel Algı ve Dikkat',
+  spatial: 'Uzamsal Düşünme',
+  memory: 'Bellek ve Kodlama',
+  verbalNumeric: 'Sözel ve Sayısal',
 };
 
 export const CATEGORY_SKILLS: Record<Category, readonly Skill[]> = {
-  pattern: ['pattern', 'number'],
-  relation: ['analogy', 'odd', 'relation', 'verbal'],
-  matrix: ['matrix', 'balance'],
-  completion: ['complete', 'assemble', 'closure', 'puzzle'],
-  spatial: ['rotation', 'mirror', 'cubes', 'shadow', 'fold'],
-  memory: ['memory', 'subgrid', 'hidden', 'count'],
-  cipher: ['cipher'],
+  logic: ['pattern', 'matrix', 'analogy', 'odd', 'relation', 'balance'],
+  perception: ['complete', 'assemble', 'closure', 'puzzle', 'shadow', 'subgrid', 'hidden', 'count', 'difference', 'constancy', 'negative'],
+  spatial: ['rotation', 'mirror', 'cubes', 'fold', 'topview', 'cubenet'],
+  memory: ['memory', 'cipher', 'span', 'path'],
+  verbalNumeric: ['number', 'verbal'],
 };
 
 const OF = Object.fromEntries(

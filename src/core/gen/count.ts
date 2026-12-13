@@ -408,5 +408,6 @@ export function generateCount(rng: Rng, d: number): Question {
     },
     options: options.map((value): Choice => ({ type: 'number', value })),
     answerIndex: options.indexOf(fig.count),
+    variant: fig.target,
   };
 }

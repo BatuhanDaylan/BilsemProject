@@ -2,11 +2,31 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { newProfile, sanitizeProfile, type Profile } from './adaptive';
 import type { IntroStore } from './intro';
+import { sanitizeVariantStats, type VariantStats } from './variantStats';
 
 /** Çocuk başına cihaz önbelleği; asıl kayıt Supabase'te. */
 const key = (childId: string) => `bilsem.profile.v1.${childId}`;
 /** Ses aç/kapa ayarı: cihazda çocuk başına, testler arasında kalır. */
 const soundKey = (childId: string) => `bilsem.sound.v1.${childId}`;
+/** Soru tipi başarısı (variantStats.ts): cihaz önbelleği, asıl kaynak sunucudaki cevap günlüğü. */
+const variantsKey = (childId: string) => `bilsem.variants.v1.${childId}`;
+
+export async function loadVariants(childId: string): Promise<VariantStats> {
+  try {
+    const raw = await AsyncStorage.getItem(variantsKey(childId));
+    return raw ? sanitizeVariantStats(JSON.parse(raw)) : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function saveVariants(childId: string, stats: VariantStats): Promise<void> {
+  try {
+    await AsyncStorage.setItem(variantsKey(childId), JSON.stringify(stats));
+  } catch {
+    // Önbellek yazılamazsa sunucudan yeniden hesaplanır.
+  }
+}
 
 export async function loadProfile(childId: string): Promise<Profile> {
   try {
@@ -20,7 +40,7 @@ export async function loadProfile(childId: string): Promise<Profile> {
 /** Silinen çocuğun cihazdaki önbelleği de kalmasın. */
 export async function clearProfile(childId: string): Promise<void> {
   try {
-    await AsyncStorage.multiRemove([key(childId), soundKey(childId)]);
+    await AsyncStorage.multiRemove([key(childId), soundKey(childId), variantsKey(childId)]);
   } catch {
     // Silinemezse zararsız: çocuk kimliği bir daha kullanılmaz.
   }
@@ -30,7 +50,7 @@ export async function clearProfile(childId: string): Promise<void> {
 export async function clearAllProfiles(): Promise<void> {
   try {
     const keys = (await AsyncStorage.getAllKeys()).filter(
-      (k) => k.startsWith(key('')) || k.startsWith(soundKey('')),
+      (k) => k.startsWith(key('')) || k.startsWith(soundKey('')) || k.startsWith(variantsKey('')),
     );
     await AsyncStorage.multiRemove(keys);
   } catch {

@@ -44,6 +44,10 @@ uyarlanan çalışma öncelikli. Yol haritası: `ROADMAP.md`. Expo kuralları: `
 - Yeni tablo eklerken `grant ... to authenticated` yaz: bu projede tablolar API rollerine otomatik açılmıyor
   ("permission denied for table" = GRANT eksik; RLS reddi "row-level security" der).
 - Yeni beceri eklemek: `types.ts` (SKILLS/etiket) + üreteç + test çözücüsü + DB `skill` CHECK kısıtları (migration).
+- Soru denetimi: `/katalog?skill=<beceri>` (yalnız `__DEV__`) her tipin zorluk 1/3/5 örneğini doğru cevap yeşil
+  çerçeveli çizer. Ekran görüntüsünü **412 px genişlikte** al (çizimler pencere genişliğine göre boyutlanır; geniş
+  pencerede taşar, web'de `adjustsFontSizeToFit` çalışmaz → sayı kesik görünür: bunlar katalog yanılsaması).
+- Örüntüde boşluk, grup uzunlukları tekrarla kesinleşmeden gelmemeli (AAABB?A iki türlü okunur): `patternAmbiguity.test.ts`.
 - Şekil sorularında karşılaştırma `shapeKey` ile (kaydırmadan bağımsız); kaydırılmış doğru şekil de "doğru" görünür.
 - `bankValidation.ts` Node script'i tarafından da doğrudan içe aktarılır (Node 24 TS çalıştırır): yalnızca
   `import type`, path alias yok, enum yok.

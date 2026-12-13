@@ -152,6 +152,11 @@ function pickDistractors(rng: Rng, total: number, visible: number, d: number): n
   return [start, start + 1, start + 2, start + 3].filter((v) => v !== total);
 }
 
+/** Kuşbakışı da aynı yapıları kullanır: izleyiciden uzaklaştıkça yükseklik azalmaz, her üst yüz görünür. */
+export function sampleCubeHeights(rng: Rng, level: number): number[][] {
+  return sampleHeights(rng, SPECS[Math.max(1, Math.min(5, Math.round(level)))]);
+}
+
 export function generateCubes(rng: Rng, d: number): Question {
   const level = Math.max(1, Math.min(5, Math.round(d)));
   const spec = SPECS[level];
@@ -169,5 +174,6 @@ export function generateCubes(rng: Rng, d: number): Question {
     stimulus: { type: 'cubes', heights },
     options: options.map((value): Choice => ({ type: 'number', value })),
     answerIndex: options.indexOf(total),
+    variant: 'stack-count',
   };
 }

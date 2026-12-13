@@ -30,6 +30,9 @@ import { GridView, Rows, StimulusView } from './StimulusView';
 import { CompletePieceView, describeCompletePiece } from './stimuli/CompleteView';
 import { describePuzzlePiece, PuzzlePieceView } from './stimuli/PuzzleView';
 import { describeSubgridPatch, SubgridPatchView } from './stimuli/SubgridView';
+import { describeSpanGrid, ScaledShapeView, SpanGridView } from './stimuli/NewTypesView';
+import { CubeFaceView, describeCubeFace } from './stimuli/CubeNetView';
+import { describePathCell, PathGridView } from './stimuli/PathView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 import { Button } from './ui';
 
@@ -53,10 +56,14 @@ function describeChoice(choice: Choice): string {
   if (choice.type === 'foldPaper') return describeFoldPaper(choice.paper);
   if (choice.type === 'closureFigure') return describeClosureFigure(choice.figure);
   if (choice.type === 'puzzlePiece') return describePuzzlePiece(choice.piece);
+  if (choice.type === 'spanGrid') return describeSpanGrid(choice.size, choice.order);
+  if (choice.type === 'scaledShape') return `${choice.cells.length} kareden şekil`;
+  if (choice.type === 'cubeFace') return describeCubeFace(choice.face);
+  if (choice.type === 'pathCell') return describePathCell(choice.size, choice.cell);
   return `${choice.grid.size}x${choice.grid.size} ızgara, ${choice.grid.lit.length} boyalı kutu`;
 }
 
-function ChoiceContent({
+export function ChoiceContent({
   choice,
   size,
   width,
@@ -114,6 +121,19 @@ function ChoiceContent({
   if (choice.type === 'foldPaper') return <FoldPaperView paper={choice.paper} size={size * 0.84} />;
   if (choice.type === 'closureFigure') return <ClosureFigureView figure={choice.figure} size={size * 0.84} />;
   if (choice.type === 'puzzlePiece') return <PuzzlePieceView piece={choice.piece} size={size * 0.84} />;
+  if (choice.type === 'spanGrid') return <SpanGridView size={choice.size} order={choice.order} px={size * 0.8} />;
+  if (choice.type === 'scaledShape') return <ScaledShapeView cells={choice.cells} scale={choice.scale} px={size * 0.84} />;
+  if (choice.type === 'cubeFace') return <CubeFaceView face={choice.face} size={size * 0.8} />;
+  if (choice.type === 'pathCell')
+    return (
+      <PathGridView
+        size={choice.size}
+        cell={choice.cell}
+        marker={choice.marker}
+        color={choice.color}
+        px={size * 0.82}
+      />
+    );
   return <GridView grid={choice.grid} size={size * 0.8} />;
 }
 
@@ -138,7 +158,7 @@ export function QuestionCard({
   const { width, landscape, unit } = useLayout();
   const speechText = questionSpeechText(question);
   const s = question.stimulus;
-  const memorizeMs = s.type === 'memory' ? s.memorizeMs : 0;
+  const memorizeMs = 'memorizeMs' in s ? s.memorizeMs : 0;
   const [memorizing, setMemorizing] = useState(memorizeMs > 0);
   const [remainingMs, setRemainingMs] = useState(memorizeMs);
   const [selected, setSelected] = useState<number | null>(null);
@@ -192,7 +212,7 @@ export function QuestionCard({
     );
   }
 
-  const hasStimulus = s.type !== 'memory' && s.type !== 'odd';
+  const hasStimulus = !('memorizeMs' in s) && s.type !== 'odd';
   const twoCol = landscape && hasStimulus;
   const perRow = question.options.length > 4 ? 3 : 2;
   const optGap = perRow === 3 ? 12 : 16;

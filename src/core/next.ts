@@ -2,9 +2,27 @@ import { pickSkill, targetDifficulty, type Profile } from './adaptive';
 import type { Category } from './categories';
 import { bankId, pickBankQuestion, type BankQuestion } from './bank';
 import { generateQuestion } from './generators';
+import { mulberry32 } from './random';
+import { weakestVariant, type VariantStats } from './variantStats';
 import { BANK_SKILLS, PROCEDURAL_SKILLS, SKILLS, type ProceduralSkill, type Question, type Rng, type Skill } from './types';
 
 const RECENT_LIMIT = 30;
+/** Seçilen beceride zayıf tipi hedefleme olasılığı; kalan sorular tipten bağımsız (çeşitlilik). */
+const VARIANT_FOCUS = 0.6;
+const VARIANT_TRIES = 40;
+
+/** Bu zorlukta üretecin gerçekten çıkardığı tipler (bazı tipler yalnız belirli zorluklarda). Sabit tohumla, önbellekli. */
+const reachable = new Map<string, string[]>();
+export function reachableVariants(skill: ProceduralSkill, d: number): string[] {
+  const k = `${skill}:${d}`;
+  let v = reachable.get(k);
+  if (!v) {
+    const rng = mulberry32(d * 7919);
+    v = [...new Set(Array.from({ length: 80 }, () => generateQuestion(rng, skill, d).variant).filter((x): x is string => !!x))];
+    reachable.set(k, v);
+  }
+  return v;
+}
 
 /** Geçerli sabit zorluk seviyesi (1-5 tam sayı); aralık dışı veya geçersizse undefined. */
 export function parseLevel(raw: unknown): number | undefined {
@@ -22,6 +40,7 @@ export function parseLevel(raw: unknown): number | undefined {
  * `recent`: yakın zamanda gösterilen banka soruları (tekrarı azaltır); fonksiyon günceller.
  * `level`: verilirse (1-5) zorluk sabit kalır; verilmezse uyarlama motoru belirler.
  * `category`: verilirse sorular yalnızca o müfredat kategorisinden gelir.
+ * `variantStats`: verilirse seçilen becerinin en zayıf (veya az denenmiş) tipi çoğunlukla hedeflenir (pekiştirme).
  */
 export function nextQuestion(
   rng: Rng,
@@ -31,6 +50,7 @@ export function nextQuestion(
   focus?: Skill,
   level?: number,
   category?: Category,
+  variantStats?: VariantStats,
 ): Question {
   const available = bank.length ? SKILLS : PROCEDURAL_SKILLS;
   const skill = pickSkill(profile, rng, focus, available, category);
@@ -47,5 +67,11 @@ export function nextQuestion(
     while (recent.length > Math.max(0, Math.min(RECENT_LIMIT, bank.length - 1))) recent.shift();
     return q;
   }
-  return generateQuestion(rng, skill as ProceduralSkill, difficulty);
+  const proc = skill as ProceduralSkill;
+  const target =
+    variantStats && rng() < VARIANT_FOCUS ? weakestVariant(variantStats, proc, rng, reachableVariants(proc, difficulty)) : null;
+  let q = generateQuestion(rng, proc, difficulty);
+  // Üreteç tip parametresi almıyor: hedef tip gelene kadar yeniden üret (sınırlı; gelmezse son soru kullanılır).
+  for (let i = 0; target && q.variant !== target && i < VARIANT_TRIES; i++) q = generateQuestion(rng, proc, difficulty);
+  return q;
 }

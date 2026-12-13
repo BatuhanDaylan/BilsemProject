@@ -77,6 +77,7 @@ describe('questionSpeechText', () => {
         { type: 'text', value: 'Muz' },
       ],
       answerIndex: 2,
+      variant: 'genel',
     };
 
     const text = questionSpeechText(verbal);
@@ -100,6 +101,7 @@ describe('questionSpeechText', () => {
         { type: 'number', value: 7 },
       ],
       answerIndex: 1,
+      variant: 'genel',
     };
 
     expect(questionSpeechText(mixed)).toBe('Doğru sayıyı bul. İki ile üçün toplamı kaçtır?');

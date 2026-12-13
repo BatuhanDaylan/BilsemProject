@@ -70,22 +70,37 @@ test('simülasyon: zayıf beceriye sahip öğrenciyi motor tespit eder', () => {
     puzzle: 3.5,
     hidden: 3.5,
     count: 3.5,
+    topview: 3.5,
+    span: 3.5,
+    difference: 3.5,
+    constancy: 3.5,
+    negative: 3.5,
+    cubenet: 3.5,
+    path: 3.5,
     verbal: 3.5,
   };
-  const rng = mulberry32(9);
-  let p = newProfile();
-  for (let i = 0; i < 120; i++) {
-    const skill = pickSkill(p, rng);
-    const d = targetDifficulty(p[skill].ability);
-    const correct = rng() < 1 / (1 + Math.exp(-(real[skill] - d)));
-    p = update(p, skill, d, correct);
+  // Tek tohum şansa bağlı (22 beceride 120 soruyla eski düzen de ~%56 tutuyordu); 20 tohumda, beceri başına ~30 soruyla bak (büyük kategorideki seyrek beceriler gürültülü).
+  let weakest = 0;
+  let top3 = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const rng = mulberry32(seed);
+    let p = newProfile();
+    for (let i = 0; i < 30 * SKILLS.length; i++) {
+      const skill = pickSkill(p, rng);
+      const d = targetDifficulty(p[skill].ability);
+      const correct = rng() < 1 / (1 + Math.exp(-(real[skill] - d)));
+      p = update(p, skill, d, correct);
+    }
+    if (weakestSkill(p) === 'memory') weakest++;
+    if (SKILLS.filter((s) => p[s].ability < p.memory.ability).length <= 2) top3++;
   }
-  expect(weakestSkill(p)).toBe('memory');
+  expect(weakest).toBeGreaterThanOrEqual(14);
+  expect(top3).toBeGreaterThanOrEqual(18);
 });
 
 test('deneme: banka boşsa yalnızca prosedürel beceriler, hepsinden en az bir soru', () => {
   const exam = buildExam(mulberry32(5));
-  expect(exam).toHaveLength(42);
+  expect(exam).toHaveLength(49);
   PROCEDURAL_SKILLS.forEach((s) => expect(exam.some((q) => q.skill === s)).toBe(true));
 });
 

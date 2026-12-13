@@ -17,7 +17,9 @@ import { buildReport, type RawReport, type Trend } from '@/core/report';
 import { clearAllProfiles, clearProfile } from '@/core/storage';
 import { SKILL_LABELS } from '@/core/types';
 import { forgetOutbox, purgeChildFromOutbox } from '@/data/outbox';
-import { deleteChild, deleteMyAccount, endLocalSession, fetchProfile, fetchReport, listChildren, type Child } from '@/data/remote';
+import { deleteChild, deleteMyAccount, endLocalSession, fetchProfile, fetchReport, fetchVariantStats, listChildren, type Child } from '@/data/remote';
+import { weakVariants, type VariantStats } from '@/core/variantStats';
+import { variantLabel } from '@/core/variants';
 import { useBank } from '@/state/bank';
 import { useSession } from '@/state/session';
 
@@ -44,7 +46,7 @@ export default function Parent() {
   const [children, setChildren] = useState<Child[] | null>(null);
   const [childId, setChildId] = useState<string | null>(active?.id ?? null);
   // Ham veri saklanır; rapor render'da kurulur → banka sonradan yüklenince odak da güncellenir.
-  const [report, setReport] = useState<{ id: string; raw: RawReport; profile: Profile } | null>(null);
+  const [report, setReport] = useState<{ id: string; raw: RawReport; profile: Profile; variants: VariantStats } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [verified, setVerified] = useState(() => isParentVerified(Date.now()));
@@ -79,8 +81,9 @@ export default function Parent() {
     if (!verified || !childId) return;
     let cancelled = false;
     // Beceri puanları (skill_stats) odak önerisi için: ana ekranla aynı kural (weakestSkill).
-    Promise.all([fetchReport(childId), fetchProfile(childId)])
-      .then(([raw, profile]) => !cancelled && setReport({ id: childId, raw, profile }))
+    // Tip istatistiği ek bilgi: alınamazsa rapor yine gösterilir.
+    Promise.all([fetchReport(childId), fetchProfile(childId), fetchVariantStats(childId).catch(() => ({}))])
+      .then(([raw, profile, variants]) => !cancelled && setReport({ id: childId, raw, profile, variants }))
       .catch(() => !cancelled && setError('Rapor yüklenemedi. İnternet bağlantınızı kontrol edin.'));
     return () => {
       cancelled = true;
@@ -105,6 +108,8 @@ export default function Parent() {
           isSkillVisible(s.skill, bank.length, Math.max(s.attempts, activeReport.profile[s.skill].attempts)),
         )
       : [];
+  // Alt başlık içinde zorlandığı soru tipleri (en zayıf 3): pekiştirme önerisini somutlaştırır.
+  const weakTypes = activeReport ? weakVariants(activeReport.variants).slice(0, 3) : [];
   const hasAnyProgress =
     !!data &&
     !!activeReport &&
@@ -277,6 +282,13 @@ export default function Parent() {
                       <Text style={styles.bold}>{SKILL_LABELS[data.focus]}</Text> sorularında zorlanıyor. Kısa ve
                       düzenli tekrarlar bu alanda belirgin ilerleme sağlar.
                     </Text>
+                    {weakTypes.length ? (
+                      <Text style={styles.body}>
+                        Zorlandığı soru tipleri:{' '}
+                        {weakTypes.map((w) => `${variantLabel(w.skill, w.variant)} (${SKILL_LABELS[w.skill]})`).join(', ')}. Çalışmada bu tipler
+                        daha sık gelir.
+                      </Text>
+                    ) : null}
                     <Button title={`${SKILL_LABELS[data.focus]} çalıştır`} disabled={deleting} onPress={studyFocus} />
                   </>
                 ) : !hasAnyProgress ? (
