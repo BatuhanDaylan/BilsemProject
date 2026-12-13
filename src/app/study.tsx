@@ -52,17 +52,18 @@ function StudySession() {
   const { child } = useSession();
   const sound = useSoundSetting(child?.id, child?.grade);
   const soundOn = sound.loaded && sound.on;
-  const { profile, record, setLastSession } = useProgress();
+  const { profile, variants, record, setLastSession } = useProgress();
   const [rng] = useState(() => mulberry32(Date.now() >>> 0));
 
   const bank = useBank();
   const [recent] = useState<string[]>(() => []); // yakın zamanda gösterilen banka soruları
-  const next = (p: Profile) => nextQuestion(rng, p, bank, recent, focus, level, category);
+  // Tip istatistiği bir cevap geriden gelebilir (state); pekiştirme için önemsiz.
+  const next = (p: Profile) => nextQuestion(rng, p, bank, recent, focus, level, category, variants);
   const [question, setQuestion] = useState(() => next(profile));
   const [answers, setAnswers] = useState<Answer[]>([]);
 
   const onDone = (correct: boolean) => {
-    const a = { skill: question.skill, difficulty: question.difficulty, correct };
+    const a = { skill: question.skill, difficulty: question.difficulty, correct, variant: question.variant };
     const updated = record(a, 'study');
     setAnswers((prev) => [...prev, a]);
     setQuestion(next(updated));

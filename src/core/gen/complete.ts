@@ -424,6 +424,7 @@ function buildQuestionFromCutout(
     correct,
     distractors,
     (piece) => ({ type: 'completePiece', piece }),
+    'missing-piece',
   );
 }
 

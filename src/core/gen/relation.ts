@@ -5,6 +5,7 @@ import {
   EVENT_SEQUENCES,
   RELATION_AVOID_DISTRACTORS,
   RELATION_GROUPS,
+  RELATION_VISUAL_OVERLAP_PAIRS,
   SEQUENCE_UNRELATED_POOL,
   type EventSequence,
   type RelationGroupId,
@@ -12,7 +13,13 @@ import {
 
 const PROMPT_ANALOGY = 'Üstteki iki resim arasındaki ilişkiyi bul. Alttaki resim için aynısını seç.';
 const PROMPT_SEQUENCE = 'Sırada hangisi var?';
+const PROMPT_SEQUENCE_MIDDLE = 'Eksik adım hangisi?';
 const MAX_TRIES = 200;
+
+const VISUAL_OVERLAP_SET = new Set(
+  RELATION_VISUAL_OVERLAP_PAIRS.flatMap(([x, y]) => [`${x}|${y}`, `${y}|${x}`]),
+);
+const isVisualOverlap = (x: string, y: string) => VISUAL_OVERLAP_SET.has(`${x}|${y}`);
 
 const GROUP_MAP = new Map(RELATION_GROUPS.map((g) => [g.id, g]));
 
@@ -107,10 +114,10 @@ const FALLBACK_ANALOGIES: Record<number, FallbackAnalogySpec> = {
     a: { emoji: '👮', label: 'Polis' },
     b: { emoji: '🚓', label: 'Polis arabası' },
     c: { emoji: '🧑‍⚕️', label: 'Doktor' },
-    correct: { emoji: '🩺', label: 'Stetoskop' },
+    correct: { emoji: '🚑', label: 'Ambulans' },
     distractors: [
       { emoji: '🚓', label: 'Polis arabası' },
-      { emoji: '🍳', label: 'Tava' },
+      { emoji: '🚜', label: 'Traktör' },
       { emoji: '👮', label: 'Polis' },
     ],
   },
@@ -144,7 +151,10 @@ function generateEmojiAnalogy(rng: Rng, d: number): Question {
     const group = GROUP_MAP.get(groupId);
     if (!group || group.pairs.length < 2) continue;
 
-    const [p1, p2] = sample(rng, group.pairs, 2);
+    const validPairs = group.pairs.filter((p) => !isVisualOverlap(p.left.emoji, p.right.emoji));
+    if (validPairs.length < 2) continue;
+
+    const [p1, p2] = sample(rng, validPairs, 2);
     const a = reverse ? p1.right : p1.left;
     const b = reverse ? p1.left : p1.right;
     const c = reverse ? p2.right : p2.left;
@@ -202,6 +212,7 @@ function generateEmojiAnalogy(rng: Rng, d: number): Question {
         correct,
         distractors,
         (item) => ({ type: 'emoji', item }),
+        reverse ? 'reverse-analogy' : 'analogy',
       );
     }
   }
@@ -216,6 +227,7 @@ function generateEmojiAnalogy(rng: Rng, d: number): Question {
     fb.correct,
     [...fb.distractors],
     (item) => ({ type: 'emoji', item }),
+    d >= 5 ? 'reverse-analogy' : 'analogy',
   );
 }
 
@@ -228,32 +240,52 @@ function generateEmojiSequence(rng: Rng, d: number): Question {
         : EVENT_SEQUENCES;
 
   const seq = pick(rng, pool);
-  const [s0, s1, s2] = seq.steps;
+  const missing: 1 | 2 = d >= 5 ? 1 : 2;
+  const correct = seq.steps[missing];
+  const shownItems = seq.steps.map((step, idx) => (idx === missing ? null : step));
 
-  // Dizinin diğer adımları + hiçbir diziyle çakışmayan ilgisiz bir emoji
-  const matchingNexts = new Set(
-    EVENT_SEQUENCES.filter((other) => other.steps[0].emoji === s0.emoji && other.steps[1].emoji === s1.emoji).map(
-      (other) => other.steps[2].emoji,
-    ),
+  // Uyarandaki adımlar ve başka bir diziyi geçerli kılan emojiler çeldirici olamaz.
+  const forbidden = new Set<string>(seq.steps.map((s) => s.emoji));
+  for (const other of EVENT_SEQUENCES) {
+    const matchesShown = shownItems.every((it, idx) => it === null || other.steps[idx].emoji === it.emoji);
+    if (matchesShown) forbidden.add(other.steps[missing].emoji);
+  }
+
+  const rawTheme = missing === 1 && seq.middleDistractors ? seq.middleDistractors : seq.distractors;
+  const themePool = shuffle(
+    rng,
+    rawTheme.filter((item) => !forbidden.has(item.emoji)),
   );
-  const unrelatedPool = SEQUENCE_UNRELATED_POOL.filter(
-    (item) =>
-      item.emoji !== s0.emoji &&
-      item.emoji !== s1.emoji &&
-      item.emoji !== s2.emoji &&
-      !matchingNexts.has(item.emoji),
+  const unrelatedPool = shuffle(
+    rng,
+    SEQUENCE_UNRELATED_POOL.filter((item) => !forbidden.has(item.emoji)),
   );
-  const unrelated = pick(rng, unrelatedPool.length ? unrelatedPool : SEQUENCE_UNRELATED_POOL);
+
+  // d2: 2 tema çeldiricisi + 1 ilgisiz; d3-5: 3 tema çeldiricisi (ilgisiz en fazla 1).
+  const distractors: EmojiItem[] = [];
+  const used = new Set<string>(forbidden);
+  const tryAdd = (item: EmojiItem) => {
+    if (distractors.length >= 3 || used.has(item.emoji)) return;
+    used.add(item.emoji);
+    distractors.push(item);
+  };
+
+  const themeQuota = d <= 2 ? 2 : 3;
+  themePool.slice(0, themeQuota).forEach(tryAdd);
+  if (d <= 2 && unrelatedPool.length > 0) tryAdd(unrelatedPool[0]);
+  themePool.forEach(tryAdd);
+  unrelatedPool.forEach(tryAdd);
 
   return assemble(
     rng,
     'relation',
     d,
-    PROMPT_SEQUENCE,
-    { type: 'emojiSequence', items: [s0, s1, null] },
-    s2,
-    [s0, s1, unrelated],
+    missing === 1 ? PROMPT_SEQUENCE_MIDDLE : PROMPT_SEQUENCE,
+    { type: 'emojiSequence', items: shownItems },
+    correct,
+    distractors,
     (item) => ({ type: 'emoji', item }),
+    'sequence',
   );
 }
 

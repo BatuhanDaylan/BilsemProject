@@ -31,6 +31,8 @@ import { PuzzleStimulusView } from './stimuli/PuzzleView';
 import { DifferenceStimulusView, ScaledShapeView, SpanGridView } from './stimuli/NewTypesView';
 import { HiddenStimulusView } from './stimuli/HiddenView';
 import { CountStimulusView } from './stimuli/CountView';
+import { CubeNetStimulusView } from './stimuli/CubeNetView';
+import { PathStimulusView } from './stimuli/PathView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 
 function Cell({ size, children }: { size: number; children?: ReactNode }) {
@@ -457,6 +459,8 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
   if (stimulus.type === 'difference') return <DifferenceStimulusView {...stimulus} />;
   if (stimulus.type === 'constancy') return <ScaledShapeView cells={stimulus.cells} scale={1} px={Math.min(stimW, unit * 2.8)} />;
   if (stimulus.type === 'span') return <SpanGridView size={stimulus.size} order={stimulus.order} px={Math.min(stimW, unit * 3.2)} />;
+  if (stimulus.type === 'cubeNet') return <CubeNetStimulusView stimulus={stimulus} />;
+  if (stimulus.type === 'path') return <PathStimulusView stimulus={stimulus} />;
   const size = Math.min(stimW, unit * (stimulus.type === 'memory' ? 3.2 : 2.8));
   if ((stimulus.type === 'shape' || stimulus.type === 'compoundShape') && stimulus.mirrorLine) {
     // Izgara + boşluk + ayna çizgisi + "ayna" etiketi stimW'ye sığmalı (telefonda etiket kenardan taşıyordu).

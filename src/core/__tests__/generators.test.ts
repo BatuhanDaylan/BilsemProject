@@ -28,6 +28,8 @@ import { puzzleChoiceVisualKey, puzzleFits } from './solvers/puzzle';
 import { hiddenFits } from './solvers/hidden';
 import { countFits } from './solvers/count';
 import { constancyFits, differenceCount, negativeFits, scaledShapeKey, spanFits, topsVisible, topviewFits } from './solvers/newTypes';
+import { cubeFaceVisualKey, cubenetFits } from './solvers/cubenet';
+import { pathChoiceVisualKey, pathFits } from './solvers/path';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -63,6 +65,8 @@ function choiceVisualKey(c: Choice): string {
   if (c.type === 'puzzlePiece') return puzzleChoiceVisualKey(c.piece);
   if (c.type === 'spanGrid') return `span:${c.size}:${c.order.join(',')}`;
   if (c.type === 'scaledShape') return scaledShapeKey(c);
+  if (c.type === 'cubeFace') return cubeFaceVisualKey(c.face);
+  if (c.type === 'pathCell') return pathChoiceVisualKey(c);
   return `compound:${c.shape.layers.map((l) => `${l.piece}:${l.color}:${l.flipX ? 1 : 0}:${l.flipY ? 1 : 0}`).join('|')}`;
 }
 
@@ -125,11 +129,18 @@ function partSequenceFits(items: PartStrip[]): boolean {
   return delta !== 0 && removed.every((val, i) => i === 0 || val - removed[i - 1] === delta);
 }
 
-// 3×3 çift kurallı nokta matrisi: sayı ve köşe satır+sütun boyunca doğrusal/mod 4 ilerler.
+// 3×3 nokta matrisi: sayı ve köşe satır+sütun boyunca doğrusal/mod 4 ilerler; renk sabit, satır/sütun sabit ya da latin kare.
 function dotMatrixFits(cells: DotCluster[]): boolean {
   if (cells.length !== 9) return false;
-  const color = cells[0].color;
-  if (!cells.every((c) => c.color === color)) return false;
+  const rows = [0, 1, 2].map((r) => cells.slice(r * 3, r * 3 + 3));
+  const cols = [0, 1, 2].map((c) => [cells[c], cells[c + 3], cells[c + 6]]);
+  const allSameColor = cells.every((c) => c.color === cells[0].color);
+  const rowConstColor = rows.every((g) => g.every((x) => x.color === g[0].color));
+  const colConstColor = cols.every((g) => g.every((x) => x.color === g[0].color));
+  const latinColor =
+    rows.every((g) => new Set(g.map((x) => x.color)).size === 3) &&
+    cols.every((g) => new Set(g.map((x) => x.color)).size === 3);
+  if (!allSameColor && !rowConstColor && !colConstColor && !latinColor) return false;
   const at = (r: number, c: number) => cells[r * 3 + c];
   const drCount = at(1, 0).count - at(0, 0).count;
   const dcCount = at(0, 1).count - at(0, 0).count;
@@ -406,6 +417,8 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'puzzle' && choice.type === 'puzzlePiece') return puzzleFits(s, choice.piece);
   if (s.type === 'hidden' && choice.type === 'text') return hiddenFits(s, choice.value);
   if (s.type === 'count' && choice.type === 'number') return countFits(s, choice.value);
+  if (s.type === 'cubeNet') return cubenetFits(s, choice);
+  if (s.type === 'path' && choice.type === 'pathCell') return pathFits(s, choice);
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 
@@ -853,22 +866,31 @@ test('analoji kesişim/dolgu terslemesi varyantı: d>=2 üretilir, 4 çokgen ve 
       expect(a.fill).toBe('diff');
       expect(b.fill).toBe('intersect');
       expect(b.shape).toBe(a.shape);
-      expect(b.color).toBe(a.color);
       expect(c.fill).toBe('diff');
       expect(c.shape).not.toBe(a.shape);
-      expect(c.color).not.toBe(a.color);
 
       const figs = q.options.map((o) => {
         if (o.type !== 'overlapFigure') throw new Error('overlapAnalogy seçeneği overlapFigure olmalı');
         return o.figure;
       });
       const correct = figs[q.answerIndex];
-      expect(correct).toEqual({ shape: c.shape, color: c.color, fill: 'intersect' });
-
       const distractors = figs.filter((_, i) => i !== q.answerIndex);
-      expect(distractors.some((f) => f.shape === c.shape && f.color === c.color && f.fill === 'diff')).toBe(true);
-      expect(distractors.some((f) => f.shape === c.shape && f.color !== c.color && f.fill === 'intersect')).toBe(true);
-      expect(distractors.some((f) => f.shape === a.shape && f.color === c.color && f.fill === 'intersect')).toBe(true);
+
+      if (d >= 5) {
+        expect(b.color).not.toBe(a.color);
+        expect(c.color).toBe(a.color);
+        expect(correct).toEqual({ shape: c.shape, color: b.color, fill: 'intersect' });
+        expect(distractors.some((f) => f.shape === c.shape && f.color === b.color && f.fill === 'diff')).toBe(true);
+        expect(distractors.some((f) => f.shape === c.shape && f.color === c.color && f.fill === 'intersect')).toBe(true);
+        expect(distractors.some((f) => f.shape === a.shape && f.color === b.color && f.fill === 'intersect')).toBe(true);
+      } else {
+        expect(b.color).toBe(a.color);
+        expect(c.color).not.toBe(a.color);
+        expect(correct).toEqual({ shape: c.shape, color: c.color, fill: 'intersect' });
+        expect(distractors.some((f) => f.shape === c.shape && f.color === c.color && f.fill === 'diff')).toBe(true);
+        expect(distractors.some((f) => f.shape === c.shape && f.color !== c.color && f.fill === 'intersect')).toBe(true);
+        expect(distractors.some((f) => f.shape === a.shape && f.color === c.color && f.fill === 'intersect')).toBe(true);
+      }
     }
   }
 

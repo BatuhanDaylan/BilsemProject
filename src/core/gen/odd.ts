@@ -34,8 +34,9 @@ const ADJACENT_POLYGONS: readonly [ShapeKind, ShapeKind][] = [
 
 const CLOSE_INNER_MISMATCH: Record<string, ShapeKind> = {
   triangle: 'square',
-  square: 'diamond',
-  diamond: 'square',
+  // Kare↔baklava kullanılmaz: baklava dönmüş karedir, çocuk ikisini "aynı şekil" sayabilir.
+  square: 'pentagon',
+  diamond: 'triangle',
   pentagon: 'hexagon',
   hexagon: 'pentagon',
 };
@@ -51,7 +52,7 @@ export const ODD_POLYGON_SIDES: Partial<Record<OddShapeKind, number>> = {
 
 const PROMPT_ODD = 'Hangisi diğerlerinden farklı?';
 
-function assembleOdd(rng: Rng, difficulty: number, correct: OddItem, distractors: OddItem[]): Question {
+function assembleOdd(rng: Rng, difficulty: number, correct: OddItem, distractors: OddItem[], variant: string): Question {
   const options = shuffle(rng, [correct, ...distractors]);
   return {
     id: `odd-${difficulty}-${Math.floor(rng() * 1e9)}`,
@@ -61,6 +62,7 @@ function assembleOdd(rng: Rng, difficulty: number, correct: OddItem, distractors
     stimulus: { type: 'odd' },
     options: options.map((item) => ({ type: 'oddItem', item })),
     answerIndex: options.indexOf(correct),
+    variant,
   };
 }
 
@@ -74,6 +76,7 @@ function assembleEmojiOdd(rng: Rng, difficulty: number, correct: EmojiItem, dist
     stimulus: { type: 'odd' },
     options: options.map((item) => ({ type: 'emoji', item })),
     answerIndex: options.indexOf(correct),
+    variant: 'emoji',
   };
 }
 
@@ -149,13 +152,14 @@ function generateEmojiOdd(rng: Rng, d: number): Question {
   return assembleEmojiOdd(rng, d, fbOdd, fbCommon);
 }
 
-function makeD1(rng: Rng): { odd: OddItem; rest: OddItem[] } {
+function makeD1(rng: Rng): { odd: OddItem; rest: OddItem[]; variant: string } {
   if (rng() < 0.5) {
     const [mainShape, oddShape] = sample(rng, BASIC_SHAPES, 2);
     const [c0, c1, c2, c3] = sample(rng, COLORS, 4);
     return {
       rest: [c0, c1, c2].map((color) => ({ shape: mainShape, color, rotation: 0, mirrored: false, dots: 0 })),
       odd: { shape: oddShape, color: c3, rotation: 0, mirrored: false, dots: 0 },
+      variant: 'shape',
     };
   }
   const shapes = shuffle(rng, POLYGONS);
@@ -163,10 +167,11 @@ function makeD1(rng: Rng): { odd: OddItem; rest: OddItem[] } {
   return {
     rest: shapes.slice(0, 3).map((shape) => ({ shape, color: mainColor, rotation: 0, mirrored: false, dots: 0 })),
     odd: { shape: shapes[3], color: oddColor, rotation: 0, mirrored: false, dots: 0 },
+    variant: 'color',
   };
 }
 
-function makeD2(rng: Rng): { odd: OddItem; rest: OddItem[] } {
+function makeD2(rng: Rng): { odd: OddItem; rest: OddItem[]; variant: string } {
   const colors = sample(rng, COLORS, 4);
   if (rng() < 0.5) {
     const shape = pick(rng, DOT_SHAPES);
@@ -175,16 +180,18 @@ function makeD2(rng: Rng): { odd: OddItem; rest: OddItem[] } {
     return {
       rest: colors.slice(0, 3).map((color) => ({ shape, color, rotation: 0, mirrored: false, dots: mainDots })),
       odd: { shape, color: colors[3], rotation: 0, mirrored: false, dots: oddDots },
+      variant: 'dots',
     };
   }
   const [mainShape, oddShape] = pick(rng, ADJACENT_POLYGONS);
   return {
     rest: colors.slice(0, 3).map((color) => ({ shape: mainShape, color, rotation: 0, mirrored: false, dots: 0 })),
     odd: { shape: oddShape, color: colors[3], rotation: 0, mirrored: false, dots: 0 },
+    variant: 'shape',
   };
 }
 
-function makeD3(rng: Rng): { odd: OddItem; rest: OddItem[] } {
+function makeD3(rng: Rng): { odd: OddItem; rest: OddItem[]; variant: string } {
   const shape = pick(rng, ODD_CHIRAL_SHAPES);
   const color = pick(rng, COLORS);
   const rots = shuffle(rng, ROTATIONS);
@@ -192,10 +199,11 @@ function makeD3(rng: Rng): { odd: OddItem; rest: OddItem[] } {
   return {
     rest: rots.slice(0, 3).map((rotation) => ({ shape, color, rotation, mirrored: baseMirrored, dots: 0 })),
     odd: { shape, color, rotation: rots[3], mirrored: !baseMirrored, dots: 0 },
+    variant: 'mirror',
   };
 }
 
-function makeD4(rng: Rng): { odd: OddItem; rest: OddItem[] } {
+function makeD4(rng: Rng): { odd: OddItem; rest: OddItem[]; variant: string } {
   const shapes = shuffle(rng, POLYGONS);
   const colors = sample(rng, COLORS, 4);
   if (rng() < 0.5) {
@@ -214,6 +222,7 @@ function makeD4(rng: Rng): { odd: OddItem; rest: OddItem[] } {
         dots: ODD_POLYGON_SIDES[shape]!,
       })),
       odd: { shape: oddShape, color: colors[3], rotation: 0, mirrored: false, dots: oddDots },
+      variant: 'sides-dots',
     };
   }
   const oddShape = shapes[3];
@@ -231,10 +240,11 @@ function makeD4(rng: Rng): { odd: OddItem; rest: OddItem[] } {
       innerShape: shape,
     })),
     odd: { shape: oddShape, color: colors[3], rotation: 0, mirrored: false, dots: 0, innerShape: wrongInner },
+    variant: 'inner-shape',
   };
 }
 
-function makeD5(rng: Rng): { odd: OddItem; rest: OddItem[] } {
+function makeD5(rng: Rng): { odd: OddItem; rest: OddItem[]; variant: string } {
   const roll = rng();
   const colors = shuffle(rng, COLORS);
   if (roll < 1 / 3) {
@@ -251,6 +261,7 @@ function makeD5(rng: Rng): { odd: OddItem; rest: OddItem[] } {
         dots: ODD_POLYGON_SIDES[shape]!,
       })),
       odd: { shape: oddShape, color: colors[4], rotation: 0, mirrored: false, dots: oddDots },
+      variant: 'sides-dots',
     };
   }
   if (roll < 2 / 3) {
@@ -272,7 +283,7 @@ function makeD5(rng: Rng): { odd: OddItem; rest: OddItem[] } {
         rest.push({ shape, color: colors[i], rotation: 0, mirrored: false, dots: 0, innerShape: shape });
       }
     });
-    return { odd, rest };
+    return { odd, rest, variant: 'inner-shape' };
   }
   const shape = pick(rng, ODD_CHIRAL_SHAPES);
   const baseMirrored = rng() < 0.5;
@@ -292,13 +303,14 @@ function makeD5(rng: Rng): { odd: OddItem; rest: OddItem[] } {
       mirrored: !baseMirrored,
       dots: 0,
     },
+    variant: 'mirror',
   };
 }
 
 export function generateOdd(rng: Rng, d: number): Question {
   const emojiProb = d === 3 ? 0.3 : 0.4;
   if (rng() < emojiProb) return generateEmojiOdd(rng, d);
-  const { odd, rest } =
+  const { odd, rest, variant } =
     d <= 1 ? makeD1(rng) : d === 2 ? makeD2(rng) : d === 3 ? makeD3(rng) : d === 4 ? makeD4(rng) : makeD5(rng);
-  return assembleOdd(rng, d, odd, rest);
+  return assembleOdd(rng, d, odd, rest, variant);
 }

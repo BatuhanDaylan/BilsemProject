@@ -16,6 +16,8 @@ import { generateSpan } from './gen/span';
 import { generateDifference } from './gen/difference';
 import { generateConstancy } from './gen/constancy';
 import { generateNegative } from './gen/negative';
+import { generateCubenet } from './gen/cubenet';
+import { generatePath } from './gen/path';
 import { allTransformKeys, mirror, nearMiss, randomPolyomino, rotate, shapeKey } from './gridShapes';
 import { pick, randInt, sample, shuffle } from './random';
 import type {
@@ -84,6 +86,7 @@ export function assemble<T>(
   correct: T,
   distractors: T[],
   wrap: (v: T) => Choice,
+  variant: string,
 ): Question {
   const options = shuffle(rng, [correct, ...distractors]);
   return {
@@ -94,6 +97,7 @@ export function assemble<T>(
     stimulus,
     options: options.map(wrap),
     answerIndex: options.indexOf(correct),
+    variant,
   };
 }
 
@@ -176,6 +180,28 @@ const OVERLAP_POLYGONS: readonly OverlapPolygon[] = ['diamond', 'rect', 'hexagon
 function generateOverlapAnalogy(rng: Rng, d: number): Question {
   const [s1, s2] = sample(rng, OVERLAP_POLYGONS, 2);
   const [c1, c2, c3] = sample(rng, COLORS, 3);
+  if (d >= 5) {
+    const a: OverlapFigure = { shape: s1, color: c1, fill: 'diff' };
+    const b: OverlapFigure = { shape: s1, color: c2, fill: 'intersect' };
+    const c: OverlapFigure = { shape: s2, color: c1, fill: 'diff' };
+    const correct: OverlapFigure = { shape: s2, color: c2, fill: 'intersect' };
+    const distractors: OverlapFigure[] = [
+      { shape: s2, color: c1, fill: 'intersect' },
+      { shape: s2, color: c2, fill: 'diff' },
+      { shape: s1, color: c2, fill: 'intersect' },
+    ];
+    return assemble(
+      rng,
+      'analogy',
+      d,
+      ASK_ANALOGY,
+      { type: 'overlapAnalogy', a, b, c },
+      correct,
+      distractors,
+      (figure) => ({ type: 'overlapFigure', figure }),
+      'overlap',
+    );
+  }
   const a: OverlapFigure = { shape: s1, color: c1, fill: 'diff' };
   const b: OverlapFigure = { shape: s1, color: c1, fill: 'intersect' };
   const c: OverlapFigure = { shape: s2, color: c2, fill: 'diff' };
@@ -194,6 +220,7 @@ function generateOverlapAnalogy(rng: Rng, d: number): Question {
     correct,
     distractors,
     (figure) => ({ type: 'overlapFigure', figure }),
+    'overlap',
   );
 }
 
@@ -207,8 +234,10 @@ export function generateAnalogy(rng: Rng, d: number): Question {
   let preferred: Figure[];
   let shapes: ShapeKind[] = PLAIN_SHAPES;
   let colors: ColorKey[] = COLORS;
+  let variant = 'compound';
 
   if (d <= 2 && rng() < 0.5) {
+    variant = 'color-swap';
     const [s1, s2] = sample(rng, SWAP_SHAPES, 2);
     const [c1, c2, c3, c4, c5] = shuffle(rng, COLORS);
     a = { shape: s1, color: c1, strokeColor: c2, rotation: 0 };
@@ -222,6 +251,7 @@ export function generateAnalogy(rng: Rng, d: number): Question {
     ];
     shapes = [...SWAP_SHAPES];
   } else if (d <= 1) {
+    variant = 'color';
     const [s1, s2, s3] = sample(rng, PLAIN_SHAPES, 3);
     const [c1, c2, c3] = sample(rng, COLORS, 3);
     a = { shape: s1, color: c1, rotation: 0 };
@@ -237,6 +267,7 @@ export function generateAnalogy(rng: Rng, d: number): Question {
       ]),
     ];
   } else if (d === 2) {
+    variant = 'shape';
     const [s1, s2, s3] = sample(rng, PLAIN_SHAPES, 3);
     const [c1, c2, c3] = sample(rng, COLORS, 3);
     a = { shape: s1, color: c1, rotation: 0 };
@@ -254,6 +285,7 @@ export function generateAnalogy(rng: Rng, d: number): Question {
   } else if (d === 3) {
     const roll = rng();
     if (roll < 1 / 3) {
+      variant = 'rotate';
       shapes = ROTATABLE;
       const [s1, s2] = shuffle(rng, ROTATABLE).slice(0, 2);
       const [c1, c2] = sample(rng, COLORS, 2);
@@ -354,18 +386,22 @@ export function generateAnalogy(rng: Rng, d: number): Question {
     correct,
     distractors,
     (figure) => ({ type: 'figure', figure }),
+    variant,
   );
 }
 
 // --- Şekil örüntüsü -------------------------------------------------------
-type BlockTemplate = 'AB' | 'ABC' | 'AABB' | 'AAABBB' | 'AABBCC';
+type BlockTemplate = 'AB' | 'ABC' | 'AABB' | 'AAB' | 'ABB' | 'AAABBB' | 'AABBCC';
 
 const BLOCK_CONFIG: Record<BlockTemplate, { idx: number[]; len: number; missing: number }> = {
   AB: { idx: [0, 1], len: 6, missing: 5 },
   ABC: { idx: [0, 1, 2], len: 6, missing: 5 },
   AABB: { idx: [0, 0, 1, 1], len: 7, missing: 6 },
-  AAABBB: { idx: [0, 0, 0, 1, 1, 1], len: 7, missing: 5 },
-  AABBCC: { idx: [0, 0, 1, 1, 2, 2], len: 7, missing: 5 },
+  AAB: { idx: [0, 0, 1], len: 8, missing: 7 },
+  ABB: { idx: [0, 1, 1], len: 8, missing: 7 },
+  // Boşluk, grup uzunlukları tam bir döngüyle kesinleştikten sonra gelir: AAABB?A hem "3A 3B" hem "3A 2B" okunabiliyordu.
+  AAABBB: { idx: [0, 0, 0, 1, 1, 1], len: 9, missing: 8 },
+  AABBCC: { idx: [0, 0, 1, 1, 2, 2], len: 9, missing: 8 },
 };
 
 function makeBlockPattern(rng: Rng, d: number, template: BlockTemplate): Question {
@@ -387,10 +423,11 @@ function makeBlockPattern(rng: Rng, d: number, template: BlockTemplate): Questio
     ...shapes.map((shape) => ({ shape, color: correct.color, rotation: 0 as Rotation })),
   ];
   const distractors = analogyDistractors(rng, correct, [...others, ...shuffle(rng, near)], shapes, colors);
+  const variant = template === 'AB' || template === 'ABC' ? 'cycle' : 'block';
   return assemble(rng, 'pattern', d, ASK_FIGURE, { type: 'sequence', items: shown }, correct, distractors, (figure) => ({
     type: 'figure',
     figure,
-  }));
+  }), variant);
 }
 
 function makeAsymmetricRotationPattern(rng: Rng, d: number): Question {
@@ -398,11 +435,12 @@ function makeAsymmetricRotationPattern(rng: Rng, d: number): Question {
   const color = pick(rng, COLORS);
   const start = randInt(rng, 0, 3);
   const len = 5;
+  const step = d === 3 ? 3 : 1; // d2: +90° saat yönü, d3: -90° saat yönünün tersi, d4+: ortada ?
   const missing = d >= 4 ? randInt(rng, 2, 4) : 4;
   const items = Array.from({ length: len }, (_, i) => ({
     shape,
     color,
-    rotation: ROTATIONS[(start + i) % 4],
+    rotation: ROTATIONS[(start + i * step) % 4],
   }));
   const correct = items[missing];
   const shown = items.map((f, i) => (i === missing ? null : f));
@@ -414,7 +452,7 @@ function makeAsymmetricRotationPattern(rng: Rng, d: number): Question {
   return assemble(rng, 'pattern', d, ASK_FIGURE, { type: 'sequence', items: shown }, correct, distractors, (figure) => ({
     type: 'figure',
     figure,
-  }));
+  }), 'rotate');
 }
 
 function makePartRemovalPattern(rng: Rng, d: number): Question {
@@ -497,6 +535,7 @@ function makePartRemovalPattern(rng: Rng, d: number): Question {
     correct,
     distractors,
     (strip) => ({ type: 'partStrip', strip }),
+    'part-removal',
   );
 }
 
@@ -508,7 +547,11 @@ export function generatePattern(rng: Rng, d: number): Question {
     if (roll < 2 / 3) return makeAsymmetricRotationPattern(rng, d);
   } else if (d === 3) {
     const roll = rng();
-    if (roll < 0.25) return makeBlockPattern(rng, d, rng() < 0.5 ? 'ABC' : 'AABB');
+    if (roll < 0.25) {
+      const t = rng();
+      const tmpl: BlockTemplate = t < 0.35 ? 'ABC' : t < 0.65 ? 'AAB' : t < 0.9 ? 'ABB' : 'AAABBB';
+      return makeBlockPattern(rng, d, tmpl);
+    }
     if (roll < 0.5) return makeAsymmetricRotationPattern(rng, d);
     if (roll < 0.75) return makePartRemovalPattern(rng, d);
   } else if (d === 4) {
@@ -546,14 +589,17 @@ export function generatePattern(rng: Rng, d: number): Question {
   const items = Array.from({ length: len }, (_, i) => at(i));
   const correct = items[missing];
   const shown = items.map((f, i) => (i === missing ? null : f));
+  const variant = d <= 2 ? 'cycle' : d === 4 ? 'rotate' : 'shape-color';
   return assemble(rng, 'pattern', d, ASK_FIGURE, { type: 'sequence', items: shown }, correct,
-    figureDistractors(rng, correct, shapes, colors), (figure) => ({ type: 'figure', figure }));
+    figureDistractors(rng, correct, shapes, colors), (figure) => ({ type: 'figure', figure }), variant);
 }
 
 // --- Matris tamamlama (3×3) ------------------------------------------------
 const GRID_MATRIX_SIZE = 3;
 const GRID_MATRIX_CELLS = Array.from({ length: GRID_MATRIX_SIZE * GRID_MATRIX_SIZE }, (_, i) => i);
 const ASK_GRID_MATRIX = 'Her satırda ilk iki kutu birleşince üçüncüsü oluşuyor. Soru işaretine hangisi gelmeli?';
+// XOR'da kural söylenmez (çocuk bulur) ama "birleşince" de denmez: OR'a yönlendirip yanlış seçeneği doğru gösteriyordu.
+const ASK_GRID_MATRIX_XOR = 'Her satırda üçüncü kutu, ilk iki kutudan bir kurala göre oluşuyor. Soru işaretine hangisi gelmeli?';
 
 function makeGridMatrixRow(rng: Rng, d: number, op: 'or' | 'xor'): [Grid, Grid, Grid] {
   const nBoth = op === 'or' && d <= 3 ? 1 : randInt(rng, 1, 2);
@@ -622,16 +668,53 @@ function generateGridMatrix(rng: Rng, d: number, op: 'or' | 'xor'): Question | n
     rng,
     'matrix',
     d,
-    ASK_GRID_MATRIX,
+    op === 'xor' ? ASK_GRID_MATRIX_XOR : ASK_GRID_MATRIX,
     { type: 'gridMatrix', cells },
     correct,
     gridMatrixDistractors(rng, a2, b2, correct, opposite),
     (grid) => ({ type: 'grid', grid }),
+    op === 'xor' ? 'xor' : 'overlap',
   );
 }
 
 function generateDotMatrix(rng: Rng, d: number): Question {
   const startCorner = randInt(rng, 0, 3) as Corner;
+  if (d >= 5) {
+    const palette = sample(rng, COLORS, 3);
+    const drCorner = pick(rng, [1, 3] as const);
+    const cells: DotCluster[] = Array.from({ length: 9 }, (_, i) => {
+      const r = Math.floor(i / 3);
+      const c = i % 3;
+      return {
+        count: 1 + r + c,
+        corner: ((startCorner + r * drCorner + c) % 4) as Corner,
+        color: palette[(r + c) % 3],
+      };
+    });
+    const missing = 8;
+    const correct = cells[missing];
+    const shown = cells.map((cell, i) => (i === missing ? null : cell));
+    const wrongColor1: DotCluster = { count: correct.count, corner: correct.corner, color: palette[0] };
+    const wrongColor2: DotCluster = { count: correct.count, corner: correct.corner, color: palette[2] };
+    const wrongCorner: DotCluster = {
+      count: correct.count,
+      corner: ((correct.corner + 1) % 4) as Corner,
+      color: correct.color,
+    };
+    const wrongCount: DotCluster = { count: 4, corner: correct.corner, color: correct.color };
+    const tableRepeat = pick(rng, [cells[7], cells[5], cells[4]]);
+    return assemble(
+      rng,
+      'matrix',
+      d,
+      ASK_FIGURE,
+      { type: 'dotMatrix', cells: shown },
+      correct,
+      [wrongColor1, wrongColor2, wrongCorner, wrongCount, tableRepeat],
+      (cluster) => ({ type: 'dotCluster', cluster }),
+      'dots',
+    );
+  }
   const color = pick(rng, COLORS);
   const cells: DotCluster[] = Array.from({ length: 9 }, (_, i) => {
     const r = Math.floor(i / 3);
@@ -667,6 +750,7 @@ function generateDotMatrix(rng: Rng, d: number): Question {
     correct,
     [wrongCorner1, wrongCorner2, wrongCount1, wrongCount2, tableRepeat],
     (cluster) => ({ type: 'dotCluster', cluster }),
+    'dots',
   );
 }
 
@@ -757,6 +841,7 @@ function generateSliceMatrix(rng: Rng, d: number): Question | null {
     mk(correctMask),
     [mk(leftMask), mk(andTrapMask), mk(xorMask), mk(miss1), mk(miss2)],
     (circle) => ({ type: 'sliceCircle', circle }),
+    'slice',
   );
 }
 
@@ -796,45 +881,86 @@ export function generateMatrix(rng: Rng, d: number): Question {
   const correct = cells[missing];
   const shown = cells.map((f, i) => (i === missing ? null : f));
   return assemble(rng, 'matrix', d, ASK_FIGURE, { type: 'matrix', cells: shown }, correct,
-    figureDistractors(rng, correct, S, C), (figure) => ({ type: 'figure', figure }));
+    figureDistractors(rng, correct, S, C), (figure) => ({ type: 'figure', figure }), d <= 2 ? 'row-col' : 'latin');
 }
 
 // --- Sayı örüntüsü ----------------------------------------------------------
 export function generateNumber(rng: Rng, d: number): Question {
   let items: number[];
+  let variant: string;
   if (d <= 1) {
     const k = randInt(rng, 1, 3), s = randInt(rng, 1, 10);
     items = Array.from({ length: 5 }, (_, i) => s + k * i);
+    variant = 'add';
   } else if (d === 2) {
     const k = randInt(rng, 2, 5) * (rng() < 0.5 ? -1 : 1), s = randInt(rng, 25, 40);
     items = Array.from({ length: 5 }, (_, i) => s + k * i);
+    variant = k < 0 ? 'sub' : 'add';
   } else if (d === 3) {
     const a = randInt(rng, 1, 5);
     let b = randInt(rng, 1, 5);
     if (b === a) b = a + 1;
     items = [randInt(rng, 1, 10)];
     for (let i = 1; i < 6; i++) items.push(items[i - 1] + (i % 2 ? a : b));
+    variant = 'alternating';
   } else if (d === 4) {
     if (rng() < 0.5) {
       const s = randInt(rng, 1, 3);
       items = Array.from({ length: 5 }, (_, i) => s * 2 ** i);
+      variant = 'double';
     } else {
       const d0 = randInt(rng, 1, 3);
       // Başlangıç ≥3: 2,3,5,8 (s=2,d0=1) Fibonacci'ye de uyar → iki doğru cevap olurdu.
       items = [randInt(rng, 3, 10)];
       for (let i = 1; i < 5; i++) items.push(items[i - 1] + d0 + i - 1);
+      variant = 'growing-step';
     }
   } else {
     items = [randInt(rng, 1, 4), randInt(rng, 1, 4)];
     for (let i = 2; i < 6; i++) items.push(items[i - 1] + items[i - 2]);
+    variant = 'fibonacci';
   }
 
   const missing = d >= 5 ? randInt(rng, 3, items.length - 1) : items.length - 1;
   const correct = items[missing];
-  const pool = [...new Set([1, -1, 2, -2, 3, -3, 5, -5].map((x) => correct + x))].filter((x) => x > 0);
   const shown = items.map((n, i) => (i === missing ? null : n));
+  const shownSet = new Set(shown.filter((n): n is number => n !== null));
+  const prev = items[missing - 1];
+  const next = missing < items.length - 1 ? items[missing + 1] : null;
+  const increasing = correct > prev;
+  const prevDiff = items[missing - 1] - items[missing - 2];
+
+  const smartRaw: number[] = [];
+  if (variant === 'add' || variant === 'sub') {
+    const k = items[1] - items[0];
+    smartRaw.push(prev + k + 1, prev + k - 1, prev + k + 2, prev + k - 2, prev + 2 * k);
+  } else if (variant === 'alternating' || variant === 'double' || variant === 'growing-step') {
+    smartRaw.push(prev + prevDiff, correct + 1, correct - 1, correct + 2, correct - 2, correct + 3, correct - 3);
+  } else {
+    smartRaw.push(prev + prevDiff, prev * 2, correct + 1, correct - 1, correct + 2, correct - 2, correct + 3, correct - 3);
+  }
+
+  const isValidDir = (v: number) =>
+    v > 0 && v !== correct && !shownSet.has(v) && (increasing ? v > prev : v < prev);
+
+  const distractors: number[] = [];
+  const tryAdd = (v: number) => {
+    if (distractors.length < 3 && isValidDir(v) && !distractors.includes(v)) distractors.push(v);
+  };
+
+  const fallbackOffsets = [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8, 9, 10, 11, 12];
+  const candidates = [...shuffle(rng, smartRaw), ...fallbackOffsets.map((dx) => correct + dx)];
+
+  if (next !== null) {
+    candidates.filter((v) => v < next).forEach(tryAdd);
+  }
+  candidates.forEach(tryAdd);
+  for (let step = 1; distractors.length < 3 && step <= 30; step++) {
+    tryAdd(increasing ? prev + step : prev - step);
+  }
+
   return assemble(rng, 'number', d, 'Soru işaretinin yerine hangi sayı gelmeli?',
-    { type: 'numbers', items: shown }, correct, sample(rng, pool, 3), (value) => ({ type: 'number', value }));
+    { type: 'numbers', items: shown }, correct, distractors, (value) => ({ type: 'number', value }), variant);
 }
 
 // --- Görsel bellek ----------------------------------------------------------
@@ -855,7 +981,7 @@ export function generateMemory(rng: Rng, d: number): Question {
     if (!distractors.some((x) => sameGrid(x, g))) distractors.push(g);
   }
   return assemble(rng, 'memory', d, 'Az önce hangi kutular boyalıydı?',
-    { type: 'memory', grid: correct, memorizeMs }, correct, distractors, (grid) => ({ type: 'grid', grid }));
+    { type: 'memory', grid: correct, memorizeMs }, correct, distractors, (grid) => ({ type: 'grid', grid }), 'grid-recall');
 }
 
 // --- Ayna simetrisi ve zihinsel döndürme (şekil ızgarası) -------------------
@@ -888,6 +1014,58 @@ function allNearMisses(g: Grid): Grid[] {
   return out;
 }
 
+function isConnected(g: Grid): boolean {
+  if (g.lit.length <= 1) return true;
+  const n = g.size;
+  const set = new Set(g.lit);
+  const seen = new Set<number>([g.lit[0]]);
+  const stack = [g.lit[0]];
+  while (stack.length > 0) {
+    const cur = stack.pop()!;
+    const r = Math.floor(cur / n);
+    const c = cur % n;
+    for (const [nr, nc] of [
+      [r - 1, c],
+      [r + 1, c],
+      [r, c - 1],
+      [r, c + 1],
+    ]) {
+      if (nr >= 0 && nr < n && nc >= 0 && nc < n) {
+        const idx = nr * n + nc;
+        if (set.has(idx) && !seen.has(idx)) {
+          seen.add(idx);
+          stack.push(idx);
+        }
+      }
+    }
+  }
+  return seen.size === g.lit.length;
+}
+
+function hasDegreeThree(g: Grid): boolean {
+  const n = g.size;
+  const set = new Set(g.lit);
+  for (const idx of g.lit) {
+    const r = Math.floor(idx / n);
+    const c = idx % n;
+    let deg = 0;
+    if (r > 0 && set.has((r - 1) * n + c)) deg++;
+    if (r + 1 < n && set.has((r + 1) * n + c)) deg++;
+    if (c > 0 && set.has(r * n + c - 1)) deg++;
+    if (c + 1 < n && set.has(r * n + c + 1)) deg++;
+    if (deg >= 3) return true;
+  }
+  return false;
+}
+
+function isSquare2x2(g: Grid): boolean {
+  if (g.lit.length !== 4) return false;
+  const n = g.size;
+  const rows = g.lit.map((i) => Math.floor(i / n));
+  const cols = g.lit.map((i) => i % n);
+  return Math.max(...rows) - Math.min(...rows) === 1 && Math.max(...cols) - Math.min(...cols) === 1;
+}
+
 /** Sabit veya şanssız RNG durumunda deterministik asimetrik L-polimino üretir. */
 function fallbackAsymmetricPolyomino(size: number, count: number): Grid {
   const cells: number[] = [];
@@ -901,21 +1079,37 @@ function fallbackAsymmetricPolyomino(size: number, count: number): Grid {
   return { size, lit: cells.sort((a, b) => a - b) };
 }
 
+/** Sabit veya şanssız RNG durumunda deterministik kiral L-polimino üretir (iki kol uzunluğu farklı). */
+function fallbackChiralPolyomino(size: number, count: number): Grid {
+  const cells: number[] = [];
+  for (let r = 0; r < size; r++) cells.push(r * size);
+  for (let c = 1; c < size && cells.length < count; c++) cells.push((size - 1) * size + c);
+  return { size, lit: cells.sort((a, b) => a - b) };
+}
+
 /**
  * Şekil çeldiricileri: konumdan bağımsız (shapeKey) hepsi farklı, hiçbiri `forbidden` içinde değil.
  * `forbidden` = doğru sayılabilecek şekiller (ör. başka bir döndürme açısı).
  */
-function shapeDistractors(rng: Rng, correct: Grid, forbidden: Set<string>, preferred: Grid[], fallback: () => Grid): Grid[] {
+function shapeDistractors(
+  rng: Rng,
+  correct: Grid,
+  forbidden: Set<string>,
+  preferred: Grid[],
+  fallback: () => Grid,
+  requireConnected = false,
+): Grid[] {
   const out: Grid[] = [];
   const seen = new Set([shapeKey(correct), ...forbidden]);
   const tryAdd = (g: Grid) => {
     const k = shapeKey(g);
     if (out.length >= 3 || seen.has(k)) return;
+    if (requireConnected && (!isConnected(g) || g.lit.length !== correct.lit.length)) return;
     seen.add(k);
     out.push(g);
   };
   shuffle(rng, preferred).forEach(tryAdd);
-  for (let guard = 0; out.length < 3 && guard < 500; guard++) tryAdd(fallback());
+  for (let guard = 0; out.length < 3 && guard < 200; guard++) tryAdd(fallback());
   if (out.length < 3) {
     for (const seed of [correct, ...preferred]) {
       for (const cand of allNearMisses(seed)) {
@@ -958,10 +1152,11 @@ function generateCompoundMirror(rng: Rng, d: number): Question {
   if (layerCount === 2) {
     distractors = [partialH(base, [0]), partialH(base, [1]), flipV(base)];
   } else {
-    const [k1, k2] = sample(rng, [0, 1, 2], 2);
+    // d5: üst (ve alt) katman doğru yansıtılmış ama orta katman yansıtılmamış çeldirici mutlaka bulunur;
+    // ikinci kısmi çeldiricide de 2 katman doğru, 1 katman yanlış olur.
     distractors = [
-      partialH(base, [k1]),
-      partialH(base, [0, 1, 2].filter((i) => i !== k2)),
+      partialH(base, [0, 2]),
+      rng() < 0.5 ? partialH(base, [0, 1]) : partialH(base, [1, 2]),
       flipV(base),
     ];
   }
@@ -974,6 +1169,7 @@ function generateCompoundMirror(rng: Rng, d: number): Question {
     correct,
     distractors,
     (shape) => ({ type: 'compoundShape', shape }),
+    'compound',
   );
 }
 
@@ -992,30 +1188,98 @@ export function generateMirror(rng: Rng, d: number): Question {
   // Şeklin kendisi iyi bir çeldirici; ama döndürülmüş/başka eksende yansımış halleri tartışmalı olur.
   const forbidden = allTransformKeys(p);
   forbidden.delete(shapeKey(p));
-  const distractors = shapeDistractors(rng, correct, forbidden, [p], () => nearMiss(rng, pick(rng, [correct, p])));
+  const origKey = shapeKey(p);
+
+  const nearAll = allNearMisses(correct);
+  const nearConnected = shuffle(rng, nearAll.filter(isConnected));
+  const nearRest = shuffle(rng, nearAll.filter((g) => !isConnected(g)));
+
+  const distractors: Grid[] = [];
+  const seen = new Set([shapeKey(correct), ...forbidden]);
+  const tryAddNear = (g: Grid) => {
+    const k = shapeKey(g);
+    if (distractors.length >= 2 || seen.has(k) || k === origKey) return;
+    seen.add(k);
+    distractors.push(g);
+  };
+  nearConnected.forEach(tryAddNear);
+  nearRest.forEach(tryAddNear);
+
+  // 3. çeldirici: en fazla 1 adet yansıtılmamış orijinal (d>=4'te yarı olasılıkla 3. de doğruya yakın)
+  const wantOriginal = d <= 3 || rng() < 0.5;
+  const tryAddAny = (g: Grid) => {
+    const k = shapeKey(g);
+    if (distractors.length >= 3 || seen.has(k)) return;
+    seen.add(k);
+    distractors.push(g);
+  };
+  if (wantOriginal) tryAddAny(p);
+  nearConnected.forEach(tryAddAny);
+  nearRest.forEach(tryAddAny);
+  if (!wantOriginal) tryAddAny(p);
+  for (let guard = 0; distractors.length < 3 && guard < 200; guard++) {
+    tryAddAny(nearMiss(rng, correct));
+  }
+  if (distractors.length < 3) {
+    for (const cand of allNearMisses(p)) {
+      tryAddAny(cand);
+      if (distractors.length >= 3) break;
+    }
+  }
+  if (distractors.length < 3) throw new Error('Yeterli ayna çeldiricisi üretilemedi');
+
   return assemble(rng, 'mirror', d, 'Ayna sağ tarafta. Şeklin aynadaki görüntüsü hangisi?',
-    { type: 'shape', grid: p, mirrorLine: true }, correct, distractors, (grid) => ({ type: 'grid', grid }));
+    { type: 'shape', grid: p, mirrorLine: true }, correct, distractors, (grid) => ({ type: 'grid', grid }), 'grid');
 }
 
 export function generateRotation(rng: Rng, d: number): Question {
   // 3 hücreli şekiller (I, L) hep aynalı-simetrik → en az 4 hücre.
+  const size = shapeSize(d);
   const count = Math.max(4, shapeCount(d));
-  for (;;) {
-    const p = randomPolyomino(rng, shapeSize(d), count);
+  for (let tries = 0; tries < 200; tries++) {
+    const p = randomPolyomino(rng, size, count);
     const rotations = new Set([0, 1, 2, 3].map((k) => shapeKey(rotate(p, k))));
     const turns = [1, 2, 3].filter((k) => shapeKey(rotate(p, k)) !== shapeKey(p));
     // Aynalı hali bir döndürmeye eşitse (simetrik şekil) aynalı çeldirici de "doğru" olurdu.
     const chiral = [0, 1, 2, 3].every((k) => !rotations.has(shapeKey(rotate(mirror(p), k))));
     if (chiral && turns.length) return rotationQuestion(rng, d, p, rotations, turns);
   }
+  const p = fallbackChiralPolyomino(size, count);
+  const rotations = new Set([0, 1, 2, 3].map((k) => shapeKey(rotate(p, k))));
+  const turns = [1, 2, 3].filter((k) => shapeKey(rotate(p, k)) !== shapeKey(p));
+  return rotationQuestion(rng, d, p, rotations, turns);
 }
 
 function rotationQuestion(rng: Rng, d: number, p: Grid, rotations: Set<string>, turns: number[]): Question {
   const correct = rotate(p, pick(rng, turns));
-  const mirrors = d >= 3 ? [0, 1, 2, 3].map((k) => rotate(mirror(p), k)) : []; // zor: ayna görüntüsü tuzağı
-  const distractors = shapeDistractors(rng, correct, rotations, mirrors, () => nearMiss(rng, correct));
+  const mirrors = [0, 1, 2, 3].map((k) => rotate(mirror(p), k));
+  const connectedNear = allNearMisses(correct).filter(isConnected);
+  const cleanNear = connectedNear.filter((g) => !hasDegreeThree(g) && !isSquare2x2(g));
+
+  const distractors: Grid[] = [];
+  const seen = new Set([shapeKey(correct), ...rotations]);
+  const tryAdd = (g: Grid) => {
+    if (distractors.length >= 3) return;
+    if (g.lit.length !== correct.lit.length || !isConnected(g)) return;
+    const k = shapeKey(g);
+    if (seen.has(k)) return;
+    seen.add(k);
+    distractors.push(g);
+  };
+
+  shuffle(rng, mirrors).forEach(tryAdd);
+  shuffle(rng, cleanNear).forEach(tryAdd);
+  shuffle(rng, connectedNear).forEach(tryAdd);
+  for (let guard = 0; distractors.length < 3 && guard < 200; guard++) {
+    tryAdd(randomPolyomino(rng, p.size, p.lit.length));
+  }
+  if (distractors.length < 3) {
+    const rest = shapeDistractors(rng, correct, seen, [], () => randomPolyomino(rng, p.size, p.lit.length), true);
+    rest.forEach(tryAdd);
+  }
+
   return assemble(rng, 'rotation', d, 'Hangisi bu şeklin döndürülmüş hali?',
-    { type: 'shape', grid: p }, correct, distractors, (grid) => ({ type: 'grid', grid }));
+    { type: 'shape', grid: p }, correct, distractors, (grid) => ({ type: 'grid', grid }), 'grid-rotate');
 }
 
 // --- Şifreleme (şekil-sayı anahtarı) ---------------------------------------
@@ -1210,6 +1474,7 @@ export function generateCipher(rng: Rng, d: number): Question {
       correct,
       distractors,
       (figures) => ({ type: 'figures', figures }),
+      'reverse',
     );
   }
 
@@ -1259,6 +1524,7 @@ export function generateCipher(rng: Rng, d: number): Question {
 
   const correct = digitsToNumber(seq.map((e) => e.digit));
   const distractors = cipherNumberDistractors(rng, key, seq, matchColor);
+  const variant = matchColor ? 'match-color' : prompt === ASK_CIPHER_IGNORE_COLOR ? 'ignore-color' : 'forward';
   return assemble(
     rng,
     'cipher',
@@ -1268,6 +1534,7 @@ export function generateCipher(rng: Rng, d: number): Question {
     correct,
     distractors,
     (value) => ({ type: 'number', value }),
+    variant,
   );
 }
 
@@ -1298,6 +1565,8 @@ const GENERATORS: Record<ProceduralSkill, (rng: Rng, d: number) => Question> = {
   difference: generateDifference,
   constancy: generateConstancy,
   negative: generateNegative,
+  cubenet: generateCubenet,
+  path: generatePath,
 };
 
 export const generateQuestion = (rng: Rng, skill: ProceduralSkill, difficulty: number) =>

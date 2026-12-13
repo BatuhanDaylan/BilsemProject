@@ -15,7 +15,7 @@ const DERANGEMENTS: readonly (readonly [number, number, number, number])[] = [
   [3, 2, 1, 0],
 ];
 
-const ASK_PLAIN = 'Parçalar birleşince hangisi olur?';
+const ASK_PLAIN = 'Parçaları döndürmeden birleştirince hangisi olur?';
 const ASK_ROTATED = 'Parçalar dönmüş olabilir. Birleşince hangisi olur?';
 
 function makeQuestion(
@@ -25,6 +25,7 @@ function makeQuestion(
   stimulus: Question['stimulus'],
   correct: AssembleGrid,
   distractors: AssembleGrid[],
+  variant: string,
 ): Question {
   const options = shuffle(rng, [correct, ...distractors]);
   return {
@@ -35,6 +36,7 @@ function makeQuestion(
     stimulus,
     options: options.map((grid): Choice => ({ type: 'assembleGrid', grid })),
     answerIndex: options.indexOf(correct),
+    variant,
   };
 }
 
@@ -176,8 +178,8 @@ function buildDistractors(
   correct: AssembleGrid,
 ): AssembleGrid[] {
   const palette = [...new Set(quadrants.flatMap((q) => q.cells).filter((c): c is ColorKey => c !== null))];
-  const extraColors = COLORS.filter((c) => !palette.includes(c));
-  const valuePool: (ColorKey | null)[] = [...palette, null, ...extraColors];
+  // Yalnızca uyaran parçalarında bulunan renkler (ve boş hücre) kullanılabilir; yabancı renk eklenmez.
+  const valuePool: (ColorKey | null)[] = [...palette, null];
   const preferred: AssembleGrid[][] = [];
 
   if (d <= 1) {
@@ -241,18 +243,14 @@ function buildDistractors(
     out.push(merged);
   };
 
-  if (d <= 1) {
-    shuffle(rng, preferred.slice(0, 60)).forEach(tryAdd);
-  } else {
-    shuffle(rng, preferred).forEach(tryAdd);
-  }
+  shuffle(rng, preferred).forEach(tryAdd);
   if (out.length < 3) {
     shuffle(rng, singleMutations).forEach(tryAdd);
   }
 
-  // Deterministik son çare: sabit RNG'de bile her zaman 3 benzersiz çeldirici bul.
+  // Deterministik son çare: sabit RNG'de bile yalnızca uyaran paletinden 3 benzersiz çeldirici bul.
   if (out.length < 3) {
-    for (const val of [...COLORS, null] as (ColorKey | null)[]) {
+    for (const val of [...palette, null] as (ColorKey | null)[]) {
       for (let qIdx = 0; qIdx < 4 && out.length < 3; qIdx++) {
         for (let cellIdx = 0; cellIdx < 4 && out.length < 3; cellIdx++) {
           if (quadrants[qIdx].cells[cellIdx] === val) continue;
@@ -289,5 +287,6 @@ export function generateAssemble(rng: Rng, d: number): Question {
     { type: 'assemble', pieces, allowRotation },
     correct,
     distractors,
+    allowRotation ? 'rotated' : 'fixed',
   );
 }

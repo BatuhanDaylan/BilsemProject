@@ -102,24 +102,20 @@ export const RELATION_GROUPS: readonly RelationGroup[] = [
     pairs: [
       // Polis polis arabası kullanır
       { left: { emoji: '👮', label: 'Polis' }, right: { emoji: '🚓', label: 'Polis arabası' } },
-      // İtfaiyeci itfaiye aracı kullanır
-      { left: { emoji: '🧑‍🚒', label: 'İtfaiyeci' }, right: { emoji: '🚒', label: 'İtfaiye aracı' } },
-      // Doktor stetoskop kullanır
-      { left: { emoji: '🧑‍⚕️', label: 'Doktor' }, right: { emoji: '🩺', label: 'Stetoskop' } },
-      // Aşçı tava kullanır
-      { left: { emoji: '🧑‍🍳', label: 'Aşçı' }, right: { emoji: '🍳', label: 'Tava' } },
-      // Ressam boya paleti kullanır
-      { left: { emoji: '🧑‍🎨', label: 'Ressam' }, right: { emoji: '🎨', label: 'Boya paleti' } },
+      // İtfaiyeci yangın söndürücü kullanır
+      { left: { emoji: '🧑‍🚒', label: 'İtfaiyeci' }, right: { emoji: '🧯', label: 'Yangın söndürücü' } },
+      // Doktor ambulans kullanır
+      { left: { emoji: '🧑‍⚕️', label: 'Doktor' }, right: { emoji: '🚑', label: 'Ambulans' } },
       // Astronot roket kullanır
       { left: { emoji: '🧑‍🚀', label: 'Astronot' }, right: { emoji: '🚀', label: 'Roket' } },
       // Çiftçi traktör kullanır
       { left: { emoji: '🧑‍🌾', label: 'Çiftçi' }, right: { emoji: '🚜', label: 'Traktör' } },
-      // Pilot uçak kullanır
-      { left: { emoji: '🧑‍✈️', label: 'Pilot' }, right: { emoji: '✈️', label: 'Uçak' } },
       // İnşaat işçisi çekiç kullanır
       { left: { emoji: '👷', label: 'İnşaat işçisi' }, right: { emoji: '🔨', label: 'Çekiç' } },
-      // Dedektif büyüteç kullanır
-      { left: { emoji: '🕵️', label: 'Dedektif' }, right: { emoji: '🔍', label: 'Büyüteç' } },
+      // Öğretmen kitap kullanır
+      { left: { emoji: '🧑‍🏫', label: 'Öğretmen' }, right: { emoji: '📚', label: 'Kitaplar' } },
+      // Şarkıcı gitar çalar
+      { left: { emoji: '🧑‍🎤', label: 'Şarkıcı' }, right: { emoji: '🎸', label: 'Gitar' } },
     ],
   },
   {
@@ -133,8 +129,6 @@ export const RELATION_GROUPS: readonly RelationGroup[] = [
       { left: { emoji: '🪥', label: 'Diş fırçası' }, right: { emoji: '🦷', label: 'Diş' } },
       // İngiliz anahtarı cıvatayı sıkar
       { left: { emoji: '🔧', label: 'İngiliz anahtarı' }, right: { emoji: '🔩', label: 'Cıvata' } },
-      // Kaşık çorba kâsesiyle kullanılır
-      { left: { emoji: '🥄', label: 'Kaşık' }, right: { emoji: '🥣', label: 'Çorba kâsesi' } },
       // Şemsiye yağmurda kullanılır
       { left: { emoji: '☂️', label: 'Şemsiye' }, right: { emoji: '🌧️', label: 'Yağmur' } },
       // Teleskop yıldızlara bakmak için kullanılır
@@ -199,10 +193,29 @@ export const RELATION_AVOID_DISTRACTORS: Readonly<Record<string, readonly string
   '🐧': ['🌊'],
 };
 
+/**
+ * Bir emojinin diğer nesneyi görsel olarak zaten gösterdiği çiftler (ör. dedektif elinde büyüteç).
+ * İlişki kurmadan doğrudan görsel eşlemeyi önlemek için analoji sorularında kullanılmaz.
+ */
+export const RELATION_VISUAL_OVERLAP_PAIRS: readonly (readonly [string, string])[] = [
+  ['🕵️', '🔍'],
+  ['🕵️', '🔎'],
+  ['🧑‍🍳', '🍳'],
+  ['🧑‍🎨', '🎨'],
+  ['🧑‍⚕️', '🩺'],
+  ['🥄', '🥣'],
+  ['🧑‍🚒', '🚒'],
+  ['🧑‍✈️', '✈️'],
+];
+
 export type EventSequence = {
   id: string;
   tier: 'concrete' | 'abstract';
   steps: readonly [EmojiItem, EmojiItem, EmojiItem];
+  /** Son adım sorulurken kullanılan aynı temadan, sıraya uymayan çeldiriciler. */
+  distractors: readonly EmojiItem[];
+  /** Orta adım sorulurken (d5) kategori uyumu için tercih edilen tema çeldiricileri. */
+  middleDistractors?: readonly EmojiItem[];
 };
 
 /** 3 adımlı olay sıralama dizileri (ilk iki adım benzersiz). */
@@ -216,6 +229,12 @@ export const EVENT_SEQUENCES: readonly EventSequence[] = [
       { emoji: '🐣', label: 'Çatlayan yumurta' },
       { emoji: '🐔', label: 'Tavuk' },
     ],
+    distractors: [
+      { emoji: '🐑', label: 'Koyun' },
+      { emoji: '🐄', label: 'İnek' },
+      { emoji: '🐇', label: 'Tavşan' },
+      { emoji: '🐐', label: 'Keçi' },
+    ],
   },
   // Filiz → fidan → ağaç
   {
@@ -225,6 +244,12 @@ export const EVENT_SEQUENCES: readonly EventSequence[] = [
       { emoji: '🌱', label: 'Filiz' },
       { emoji: '🌿', label: 'Fidan' },
       { emoji: '🌳', label: 'Ağaç' },
+    ],
+    distractors: [
+      { emoji: '🌵', label: 'Kaktüs' },
+      { emoji: '🍄', label: 'Mantar' },
+      { emoji: '🍁', label: 'Sonbahar yaprağı' },
+      { emoji: '🍀', label: 'Yonca' },
     ],
   },
   // Bebek → çocuk → dede
@@ -236,6 +261,12 @@ export const EVENT_SEQUENCES: readonly EventSequence[] = [
       { emoji: '🧒', label: 'Çocuk' },
       { emoji: '👴', label: 'Dede' },
     ],
+    distractors: [
+      { emoji: '🤖', label: 'Robot' },
+      { emoji: '👽', label: 'Uzaylı' },
+      { emoji: '⛄', label: 'Kardan adam' },
+      { emoji: '🧸', label: 'Oyuncak ayı' },
+    ],
   },
   // Yumurta → tırtıl → kelebek
   {
@@ -245,6 +276,12 @@ export const EVENT_SEQUENCES: readonly EventSequence[] = [
       { emoji: '🥚', label: 'Yumurta' },
       { emoji: '🐛', label: 'Tırtıl' },
       { emoji: '🦋', label: 'Kelebek' },
+    ],
+    distractors: [
+      { emoji: '🐝', label: 'Arı' },
+      { emoji: '🐞', label: 'Uğur böceği' },
+      { emoji: '🐜', label: 'Karınca' },
+      { emoji: '🐌', label: 'Salyangoz' },
     ],
   },
   // İnek → süt → peynir
@@ -256,6 +293,12 @@ export const EVENT_SEQUENCES: readonly EventSequence[] = [
       { emoji: '🥛', label: 'Süt' },
       { emoji: '🧀', label: 'Peynir' },
     ],
+    distractors: [
+      { emoji: '🍎', label: 'Elma' },
+      { emoji: '🍞', label: 'Ekmek' },
+      { emoji: '🍯', label: 'Bal' },
+      { emoji: '🥕', label: 'Havuç' },
+    ],
   },
   // Çiçek → arı → bal
   {
@@ -265,6 +308,18 @@ export const EVENT_SEQUENCES: readonly EventSequence[] = [
       { emoji: '🌸', label: 'Çiçek' },
       { emoji: '🐝', label: 'Arı' },
       { emoji: '🍯', label: 'Bal' },
+    ],
+    distractors: [
+      { emoji: '🧀', label: 'Peynir' },
+      { emoji: '🥛', label: 'Süt' },
+      { emoji: '🍓', label: 'Çilek' },
+      { emoji: '🍞', label: 'Ekmek' },
+    ],
+    middleDistractors: [
+      { emoji: '🐞', label: 'Uğur böceği' },
+      { emoji: '🦋', label: 'Kelebek' },
+      { emoji: '🐜', label: 'Karınca' },
+      { emoji: '🐌', label: 'Salyangoz' },
     ],
   },
   // Bulut → yağmur → gökkuşağı
@@ -276,6 +331,12 @@ export const EVENT_SEQUENCES: readonly EventSequence[] = [
       { emoji: '🌧️', label: 'Yağmur' },
       { emoji: '🌈', label: 'Gökkuşağı' },
     ],
+    distractors: [
+      { emoji: '❄️', label: 'Kar' },
+      { emoji: '🌙', label: 'Ay' },
+      { emoji: '⭐', label: 'Yıldız' },
+      { emoji: '⛄', label: 'Kardan adam' },
+    ],
   },
   // Yeni ay → yarım ay → dolunay
   {
@@ -285,6 +346,12 @@ export const EVENT_SEQUENCES: readonly EventSequence[] = [
       { emoji: '🌑', label: 'Yeni ay' },
       { emoji: '🌓', label: 'Yarım ay' },
       { emoji: '🌕', label: 'Dolunay' },
+    ],
+    distractors: [
+      { emoji: '☀️', label: 'Güneş' },
+      { emoji: '⭐', label: 'Yıldız' },
+      { emoji: '☁️', label: 'Bulut' },
+      { emoji: '🌍', label: 'Dünya' },
     ],
   },
   // Buğday → ekmek → sandviç
@@ -296,6 +363,12 @@ export const EVENT_SEQUENCES: readonly EventSequence[] = [
       { emoji: '🍞', label: 'Ekmek' },
       { emoji: '🥪', label: 'Sandviç' },
     ],
+    distractors: [
+      { emoji: '🍎', label: 'Elma' },
+      { emoji: '🍉', label: 'Karpuz' },
+      { emoji: '🍌', label: 'Muz' },
+      { emoji: '🍓', label: 'Çilek' },
+    ],
   },
   // Koyun → yün yumağı → atkı
   {
@@ -305,6 +378,18 @@ export const EVENT_SEQUENCES: readonly EventSequence[] = [
       { emoji: '🐑', label: 'Koyun' },
       { emoji: '🧶', label: 'Yün yumağı' },
       { emoji: '🧣', label: 'Atkı' },
+    ],
+    distractors: [
+      { emoji: '👓', label: 'Gözlük' },
+      { emoji: '👢', label: 'Çizme' },
+      { emoji: '👜', label: 'Çanta' },
+      { emoji: '👑', label: 'Taç' },
+    ],
+    middleDistractors: [
+      { emoji: '🪵', label: 'Odun' },
+      { emoji: '🧱', label: 'Tuğla' },
+      { emoji: '📄', label: 'Sayfa' },
+      { emoji: '🎨', label: 'Boya paleti' },
     ],
   },
   // Gün doğumu → güneş → ay
@@ -316,6 +401,12 @@ export const EVENT_SEQUENCES: readonly EventSequence[] = [
       { emoji: '☀️', label: 'Güneş' },
       { emoji: '🌙', label: 'Ay' },
     ],
+    distractors: [
+      { emoji: '☁️', label: 'Bulut' },
+      { emoji: '🌈', label: 'Gökkuşağı' },
+      { emoji: '❄️', label: 'Kar' },
+      { emoji: '🌧️', label: 'Yağmur' },
+    ],
   },
   // Çam ağacı → odun → sandalye
   {
@@ -325,6 +416,18 @@ export const EVENT_SEQUENCES: readonly EventSequence[] = [
       { emoji: '🌲', label: 'Çam ağacı' },
       { emoji: '🪵', label: 'Odun' },
       { emoji: '🪑', label: 'Sandalye' },
+    ],
+    distractors: [
+      { emoji: '📺', label: 'Televizyon' },
+      { emoji: '💡', label: 'Ampul' },
+      { emoji: '🛁', label: 'Küvet' },
+      { emoji: '☎️', label: 'Telefon' },
+    ],
+    middleDistractors: [
+      { emoji: '🧱', label: 'Tuğla' },
+      { emoji: '🧶', label: 'Yün yumağı' },
+      { emoji: '🍄', label: 'Mantar' },
+      { emoji: '🌸', label: 'Çiçek' },
     ],
   },
 ];
@@ -475,8 +578,8 @@ export const EMOJI_ODD_ITEMS: readonly EmojiOddEntry[] = [
   { item: { emoji: '🐐', label: 'Keçi' }, tags: ['animal', 'land', 'farm', 'color_brown', 'color_white'] },
 
   // --- Vahşi kara hayvanları ---
-  // Sarı-turuncu aslan
-  { item: { emoji: '🦁', label: 'Aslan' }, tags: ['animal', 'land', 'wild', 'color_yellow', 'color_orange'] },
+  // Gri gergedan (aslan 🦁 yalnızca yüz emojisi, diğerleri tam vücut)
+  { item: { emoji: '🦏', label: 'Gergedan' }, tags: ['animal', 'land', 'wild', 'color_gray'] },
   // Gri fil
   { item: { emoji: '🐘', label: 'Fil' }, tags: ['animal', 'land', 'wild', 'color_gray'] },
   // Sarı-kahverengi zürafa
@@ -484,7 +587,7 @@ export const EMOJI_ODD_ITEMS: readonly EmojiOddEntry[] = [
   // Siyah-beyaz zebra
   { item: { emoji: '🦓', label: 'Zebra' }, tags: ['animal', 'land', 'wild', 'color_black', 'color_white'] },
   // Turuncu kaplan
-  { item: { emoji: '🐯', label: 'Kaplan' }, tags: ['animal', 'land', 'wild', 'color_orange'] },
+  { item: { emoji: '🐅', label: 'Kaplan' }, tags: ['animal', 'land', 'wild', 'color_orange'] },
   // Kahverengi kanguru
   { item: { emoji: '🦘', label: 'Kanguru' }, tags: ['animal', 'land', 'wild', 'color_brown'] },
 
@@ -531,10 +634,13 @@ export const EMOJI_ODD_ITEMS: readonly EmojiOddEntry[] = [
   { item: { emoji: '👕', label: 'Tişört' }, tags: ['clothing', 'body_clothing', 'color_blue'] },
   // Kahverengi mont
   { item: { emoji: '🧥', label: 'Mont' }, tags: ['clothing', 'body_clothing', 'color_brown'] },
+  // Atkı ve eldiven aksesuar: "gövde giysisi" grubunda ikinci bir kural (aksesuar/kışlık) doğuruyordu.
   // Kırmızı atkı
-  { item: { emoji: '🧣', label: 'Atkı' }, tags: ['clothing', 'body_clothing', 'color_red'] },
+  { item: { emoji: '🧣', label: 'Atkı' }, tags: ['clothing', 'color_red'] },
   // Yeşil eldiven
-  { item: { emoji: '🧤', label: 'Eldiven' }, tags: ['clothing', 'body_clothing', 'color_green'] },
+  { item: { emoji: '🧤', label: 'Eldiven' }, tags: ['clothing', 'color_green'] },
+  // Mavi pantolon
+  { item: { emoji: '👖', label: 'Pantolon' }, tags: ['clothing', 'body_clothing', 'color_blue'] },
   // Pembe bluz
   { item: { emoji: '👚', label: 'Bluz' }, tags: ['clothing', 'body_clothing', 'color_pink'] },
   // Beyaz-kırmızı spor ayakkabı

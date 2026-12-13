@@ -44,6 +44,10 @@ function RootNavigator() {
           <Stack.Protected guard={!signedIn}>
             <Stack.Screen name="sign-in" />
           </Stack.Protected>
+          {/* Geliştirici soru kataloğu (soru denetimi için); yayın sürümünde erişilemez. */}
+          <Stack.Protected guard={__DEV__}>
+            <Stack.Screen name="katalog" />
+          </Stack.Protected>
         </Stack>
       </ProgressProvider>
     </BankProvider>

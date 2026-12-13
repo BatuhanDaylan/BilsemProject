@@ -46,5 +46,5 @@ export function generateDifference(rng: Rng, d: number): Question {
   const start = randInt(rng, Math.max(1, k - 3), k);
   const distractors = [start, start + 1, start + 2, start + 3].filter((v) => v !== k);
   return assemble(rng, 'difference', d, 'İki resim arasında kaç fark var?',
-    { type: 'difference', rows, cols, left, right }, k, distractors, (value) => ({ type: 'number', value }));
+    { type: 'difference', rows, cols, left, right }, k, distractors, (value) => ({ type: 'number', value }), 'count-diff');
 }

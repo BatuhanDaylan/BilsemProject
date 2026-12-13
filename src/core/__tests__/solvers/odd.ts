@@ -136,6 +136,7 @@ test('odd çözücüsü temel kural ayrımını doğrular', () => {
       { type: 'oddItem', item: diff },
     ],
     answerIndex: 3,
+    variant: 'shape',
   };
   expect(q.options.map((o) => oddFits(q, o))).toEqual([false, false, false, true]);
 });
@@ -154,6 +155,7 @@ test('odd çözücüsü resimli soruda tek ortak etiket ayrımını ve ikincil r
       { type: 'emoji', item: { emoji: '🚲', label: 'Bisiklet' } },
     ],
     answerIndex: 3,
+    variant: 'emoji',
   };
   expect(unique.options.map((o) => oddFits(unique, o))).toEqual([false, false, false, true]);
 
@@ -170,6 +172,7 @@ test('odd çözücüsü resimli soruda tek ortak etiket ayrımını ve ikincil r
       { type: 'emoji', item: { emoji: '🚗', label: 'Araba' } },
     ],
     answerIndex: 3,
+    variant: 'emoji',
   };
   // 3 kırmızı (🍎,🍓,🚗) → 🍌 da aykırı çıkar; 3 meyve → 🚗 da aykırı çıkar
   expect(ambiguousRed.options.map((o) => oddFits(ambiguousRed, o))).toEqual([false, false, true, true]);

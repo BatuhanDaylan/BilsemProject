@@ -112,6 +112,21 @@ try {
   r = await anon.rpc('child_report', { cid: child.id });
   check(r.error?.code === '42501', 'giriş yapmamış kullanıcı rapor fonksiyonunu çağıramaz', why(r));
 
+  // Soru tipi: günlükte isteğe bağlı sütun; biçim CHECK'li; variant_stats günlükten sayar, başkası boş görür.
+  const typed = (variant, correct) => ({ ...answer, id: randomUUID(), skill: 'matrix', variant, correct });
+  r = await a.from('answers').insert([typed('xor', true), typed('xor', false), typed('overlap', false), { ...typed(null, true) }]);
+  check(!r.error, 'cevap günlüğü tip sütununu (ve tipsiz eski satırı) kabul eder', why(r));
+  r = await a.from('answers').insert(typed('Büyük Harf', true));
+  check(isCheckViolation(r), 'bozuk tip kimliği reddedilir (CHECK)', why(r));
+  r = await a.rpc('variant_stats', { cid: child.id });
+  const xor = r.data?.find((x) => x.skill === 'matrix' && x.variant === 'xor');
+  check(!r.error && xor?.attempts === 2 && xor?.correct === 1 && r.data.length === 2,
+    'variant_stats: beceri+tip sayıları günlükten, tipsiz satır sayılmaz', why(r) + ` ${JSON.stringify(r.data)}`);
+  r = await b.rpc('variant_stats', { cid: child.id });
+  check(!r.error && r.data.length === 0, 'başka veli tip istatistiğini göremez', why(r));
+  r = await anon.rpc('variant_stats', { cid: child.id });
+  check(r.error?.code === '42501', 'giriş yapmamış kullanıcı tip istatistiğini çağıramaz', why(r));
+
   // Soru bankası: veli yalnızca onaylıyı görür, ekleyemez, onaylayamaz (soru ekleme yalnızca DB bağlantısıyla).
   const db = await connect();
   if (db) {
