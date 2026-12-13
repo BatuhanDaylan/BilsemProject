@@ -1,9 +1,11 @@
-import { buildExam, EXAM_SECONDS, remainingSeconds } from '../exam';
+import { buildExam, EXAM_COUNTS, QUESTION_SECONDS, questionSeconds, remainingSeconds } from '../exam';
+import { generateQuestion } from '../generators';
 import { mulberry32 } from '../random';
 import type { BankQuestion } from '../bank';
 import { CATEGORIES, CATEGORY_SKILLS, categoryOf } from '../categories';
 
 const START = 1_700_000_000_000;
+const EXAM_SECONDS = 30 * 60;
 
 describe('remainingSeconds', () => {
   test('başlangıçta tam süreyi döndürür', () => {
@@ -44,15 +46,16 @@ describe('buildExam', () => {
   test.each([
     ['banka yok', [] as BankQuestion[]],
     ['banka dolu', bank],
-  ])('%s: her kategoriden 6 soru (2 kolay, 2 orta, 2 zor), toplam 42', (_, b) => {
+  ])('%s: 49 soru, kategori payları tutar, her kategoride kolay/orta/zor, sıra kolaydan zora', (_, b) => {
     const qs = buildExam(mulberry32(3), b);
-    expect(qs).toHaveLength(CATEGORIES.length * 6);
+    expect(qs).toHaveLength(49);
+    for (let i = 1; i < qs.length; i++) expect(qs[i].difficulty).toBeGreaterThanOrEqual(qs[i - 1].difficulty);
     for (const cat of CATEGORIES) {
-      const ds = qs.filter((q) => categoryOf(q.skill) === cat).map((q) => q.difficulty).sort();
-      expect(ds).toHaveLength(6);
-      expect(ds.filter((d) => d <= 2)).toHaveLength(2);
-      expect(ds.filter((d) => d === 3)).toHaveLength(2);
-      expect(ds.filter((d) => d >= 4)).toHaveLength(2);
+      const ds = qs.filter((q) => categoryOf(q.skill) === cat).map((q) => q.difficulty);
+      expect(ds).toHaveLength(EXAM_COUNTS[cat]);
+      const third = EXAM_COUNTS[cat] / 3;
+      for (const n of [ds.filter((d) => d <= 2).length, ds.filter((d) => d === 3).length, ds.filter((d) => d >= 4).length])
+        expect(Math.abs(n - third)).toBeLessThanOrEqual(1);
     }
   });
 
@@ -62,14 +65,22 @@ describe('buildExam', () => {
       expect(without.some((q) => q.skill === 'verbal')).toBe(false);
       for (const cat of CATEGORIES) {
         const skills = new Set(without.filter((q) => categoryOf(q.skill) === cat).map((q) => q.skill));
-        expect(skills.size).toBe(CATEGORY_SKILLS[cat].filter((s) => s !== 'verbal').length);
+        expect(skills.size).toBe(Math.min(EXAM_COUNTS[cat], CATEGORY_SKILLS[cat].filter((s) => s !== 'verbal').length));
       }
       const withBank = buildExam(mulberry32(seed), bank);
       const verbal = withBank.filter((q) => q.skill === 'verbal');
-      const n = CATEGORY_SKILLS.relation.length;
-      expect(verbal.length).toBeGreaterThanOrEqual(Math.floor(6 / n));
-      expect(verbal.length).toBeLessThanOrEqual(Math.ceil(6 / n));
+      const n = CATEGORY_SKILLS.verbalNumeric.length;
+      expect(verbal.length).toBeGreaterThanOrEqual(Math.floor(EXAM_COUNTS.verbalNumeric / n));
+      expect(verbal.length).toBeLessThanOrEqual(Math.ceil(EXAM_COUNTS.verbalNumeric / n));
       expect(new Set(verbal.map((q) => q.id)).size).toBe(verbal.length);
     }
+  });
+
+  test('soru süresi: sabit süre + ezber gösterimi', () => {
+    const rng = mulberry32(1);
+    expect(questionSeconds(generateQuestion(rng, 'pattern', 3))).toBe(QUESTION_SECONDS);
+    const m = generateQuestion(rng, 'memory', 3);
+    const ms = (m.stimulus as { memorizeMs: number }).memorizeMs;
+    expect(questionSeconds(m)).toBe(QUESTION_SECONDS + Math.ceil(ms / 1000));
   });
 });

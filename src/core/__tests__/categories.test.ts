@@ -33,24 +33,24 @@ test('kategori uygun beceri içermiyorsa (banka boşken yalnız sözel değil) y
   expect(s).toBe('pattern');
 });
 
-test('karışık çalışmada kategoriler dengeli: 4 becerili uzamsal, 1 becerili matrisin katlarını almaz', () => {
+test('karışık çalışmada kategoriler dengeli: 8 becerili görsel algı, 1 prosedürel becerili sözel-sayısalın katlarını almaz', () => {
   const rng = mulberry32(11);
   let p = newProfile();
   // Soğuk başlangıcı geç: her beceri aynı yetenekte, yeterince denenmiş.
   for (const s of PROCEDURAL_SKILLS) for (let i = 0; i < 3; i++) p = update(p, s, 2, true);
   for (const s of PROCEDURAL_SKILLS) p = { ...p, [s]: { ...p[s], ability: 3 } };
   const counts = Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as Record<string, number>;
-  const N = 7000;
+  const N = 5000;
   for (let i = 0; i < N; i++) counts[categoryOf(pickSkill(p, rng, undefined, PROCEDURAL_SKILLS))]++;
-  for (const c of CATEGORIES) expect(counts[c] / N).toBeGreaterThan(0.1); // eşit pay ≈ 0,143
-  expect(counts.spatial / counts.matrix).toBeLessThan(1.3);
+  for (const c of CATEGORIES) expect(counts[c] / N).toBeGreaterThan(0.14); // eşit pay = 0,2
+  expect(counts.perception / counts.verbalNumeric).toBeLessThan(1.3);
 });
 
 test('nextQuestion kategori ve seviye birlikte', () => {
   const rng = mulberry32(9);
   for (let i = 0; i < 50; i++) {
-    const q = nextQuestion(rng, newProfile(), [], [], undefined, 4, 'completion');
-    expect(categoryOf(q.skill)).toBe('completion');
+    const q = nextQuestion(rng, newProfile(), [], [], undefined, 4, 'perception');
+    expect(categoryOf(q.skill)).toBe('perception');
     expect(q.difficulty).toBe(4);
   }
 });

@@ -11,6 +11,11 @@ import { generateClosure } from './gen/closure';
 import { generatePuzzle } from './gen/puzzle';
 import { generateHidden } from './gen/hidden';
 import { generateCount } from './gen/count';
+import { generateTopview } from './gen/topview';
+import { generateSpan } from './gen/span';
+import { generateDifference } from './gen/difference';
+import { generateConstancy } from './gen/constancy';
+import { generateNegative } from './gen/negative';
 import { allTransformKeys, mirror, nearMiss, randomPolyomino, rotate, shapeKey } from './gridShapes';
 import { pick, randInt, sample, shuffle } from './random';
 import type {
@@ -1288,6 +1293,11 @@ const GENERATORS: Record<ProceduralSkill, (rng: Rng, d: number) => Question> = {
   puzzle: generatePuzzle,
   hidden: generateHidden,
   count: generateCount,
+  topview: generateTopview,
+  span: generateSpan,
+  difference: generateDifference,
+  constancy: generateConstancy,
+  negative: generateNegative,
 };
 
 export const generateQuestion = (rng: Rng, skill: ProceduralSkill, difficulty: number) =>
