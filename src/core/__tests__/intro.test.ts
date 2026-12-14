@@ -5,33 +5,63 @@ import {
   introChrome,
   introRedirect,
   introSizing,
+  lastPageFade,
   pageFromOffset,
+  parseChildSetupEdit,
+  parseChildSetupFrom,
   parseReplay,
   parseStartMode,
   progressRange,
   SLIDES,
   visibleSlides,
+  type IntroScreen,
+  type StartMode,
 } from '../intro';
 
 describe('introChrome (sayfaya göre üst/alt öğeler, Plus düzeni)', () => {
   it('ilk sayfa: geri oku yok, "Zaten hesabım var" var, düğme "Keşfetmeye başla"', () => {
-    expect(introChrome(0, 5)).toEqual({ back: false, haveAccount: true, action: 'discover' });
+    expect(introChrome(0, 5)).toEqual({
+      back: false,
+      haveAccount: true,
+      existingAccountLink: false,
+      action: 'discover',
+    });
   });
 
   it('ara sayfa: geri oku var, "Zaten hesabım var" yok, düğme Devam', () => {
-    expect(introChrome(1, 5)).toEqual({ back: true, haveAccount: false, action: 'next' });
+    expect(introChrome(1, 5)).toEqual({
+      back: true,
+      haveAccount: false,
+      existingAccountLink: false,
+      action: 'next',
+    });
   });
 
-  it('son sayfa: düğme "Hadi başlayalım"', () => {
-    expect(introChrome(4, 5)).toEqual({ back: true, haveAccount: false, action: 'start' });
+  it('son sayfa: düğme "Başlayalım", altında küçük "Hesabım var, giriş yap" bağlantısı', () => {
+    expect(introChrome(4, 5)).toEqual({
+      back: true,
+      haveAccount: false,
+      existingAccountLink: true,
+      action: 'start',
+    });
   });
 
   it('konu anlatımı kapalıyken (4 sayfa) dördüncü sayfa son sayfadır', () => {
-    expect(introChrome(3, 4).action).toBe('start');
+    expect(introChrome(3, 4)).toEqual({
+      back: true,
+      haveAccount: false,
+      existingAccountLink: true,
+      action: 'start',
+    });
   });
 
-  it('tek sayfa: hem ilk hem son, düğme "Hadi başlayalım"', () => {
-    expect(introChrome(0, 1)).toEqual({ back: false, haveAccount: true, action: 'start' });
+  it('tek sayfa: hem ilk hem son, düğme "Başlayalım" ve çift giriş düğmesi yok', () => {
+    expect(introChrome(0, 1)).toEqual({
+      back: false,
+      haveAccount: true,
+      existingAccountLink: false,
+      action: 'start',
+    });
   });
 });
 
@@ -56,6 +86,21 @@ describe('firstPageFade (ilk sayfaya özel öğeler kaydırmayla solar)', () => 
 
   it('genişlik ölçülmeden de geçerli aralık (sıfıra bölme yok)', () => {
     expect(firstPageFade(0)).toEqual({ input: [0, 1], output: [1, 0] });
+  });
+});
+
+describe('lastPageFade (son sayfadaki giriş bağlantısı kaydırmayla belirir)', () => {
+  it('sondan bir önceki sayfada 0, son sayfada 1', () => {
+    expect(lastPageFade(350, 5)).toEqual({ input: [1050, 1400], output: [0, 1] });
+    expect(lastPageFade(350, 4)).toEqual({ input: [700, 1050], output: [0, 1] });
+  });
+
+  it('genişlik ölçülmeden de geçerli aralık (sıfıra bölme yok)', () => {
+    expect(lastPageFade(0, 5)).toEqual({ input: [3, 4], output: [0, 1] });
+  });
+
+  it('tek sayfada her zaman 0 (ilk sayfadaki düğmeyle çakışmaz)', () => {
+    expect(lastPageFade(350, 1)).toEqual({ input: [0, 1], output: [0, 0] });
   });
 });
 
@@ -181,6 +226,27 @@ describe('parseReplay', () => {
   });
 });
 
+describe('parseChildSetupFrom', () => {
+  it("yalnızca 'welcome' ve 'sign-in' kabul edilir", () => {
+    expect(parseChildSetupFrom('welcome')).toBe('welcome');
+    expect(parseChildSetupFrom('sign-in')).toBe('sign-in');
+    expect(parseChildSetupFrom(['welcome', 'sign-in'])).toBe('welcome');
+    expect(parseChildSetupFrom(undefined)).toBeNull();
+    expect(parseChildSetupFrom('')).toBeNull();
+    expect(parseChildSetupFrom('index')).toBeNull();
+  });
+});
+
+describe('parseChildSetupEdit', () => {
+  it("yalnızca '1' düzenleme modu sayılır", () => {
+    expect(parseChildSetupEdit('1')).toBe(true);
+    expect(parseChildSetupEdit(['1', '0'])).toBe(true);
+    expect(parseChildSetupEdit('0')).toBe(false);
+    expect(parseChildSetupEdit('')).toBe(false);
+    expect(parseChildSetupEdit(undefined)).toBe(false);
+  });
+});
+
 describe('introRedirect', () => {
   it('tanıtım görülmemişken parametresiz giriş ekranı tanıtıma gider', () => {
     expect(introRedirect({ screen: 'sign-in', introSeen: false, mode: null })).toBe('/welcome');
@@ -205,6 +271,51 @@ describe('introRedirect', () => {
 
   it('"Uygulamayı tanıyın" bağlantısından açılan tanıtım, görülmüş olsa da açılır', () => {
     expect(introRedirect({ screen: 'welcome', introSeen: true, mode: null, replay: true })).toBeNull();
+    expect(
+      introRedirect({ screen: 'welcome', introSeen: true, mode: null, replay: true, hasPendingChild: true }),
+    ).toBeNull();
+  });
+
+  it('tanıtım görülmüş ve bekletilen çocuk varsa tanıtım kayıt moduna yönlendirir', () => {
+    expect(
+      introRedirect({ screen: 'welcome', introSeen: true, mode: null, replay: false, hasPendingChild: true }),
+    ).toBe('/sign-in?mode=up');
+    expect(introRedirect({ screen: 'welcome', introSeen: false, mode: null, hasPendingChild: true })).toBeNull();
+  });
+
+  it('child-setup: welcome veya sign-in üzerinden gelindiyse her durumda açık kalır', () => {
+    for (const introSeen of [false, true]) {
+      for (const hasPendingChild of [false, true]) {
+        expect(
+          introRedirect({ screen: 'child-setup', introSeen, mode: null, hasPendingChild, from: 'welcome' }),
+        ).toBeNull();
+        expect(
+          introRedirect({ screen: 'child-setup', introSeen, mode: null, hasPendingChild, from: 'sign-in' }),
+        ).toBeNull();
+      }
+    }
+  });
+
+  it('child-setup: parametresiz (guard düşüşü) açıldığında doğru ekrana yönlendirir', () => {
+    expect(
+      introRedirect({ screen: 'child-setup', introSeen: false, mode: null, hasPendingChild: false, from: null }),
+    ).toBe('/welcome');
+    expect(
+      introRedirect({ screen: 'child-setup', introSeen: true, mode: null, hasPendingChild: false, from: null }),
+    ).toBe('/sign-in');
+    expect(
+      introRedirect({ screen: 'child-setup', introSeen: true, mode: null, hasPendingChild: true, from: null }),
+    ).toBe('/sign-in?mode=up');
+    expect(
+      introRedirect({ screen: 'child-setup', introSeen: false, mode: null, hasPendingChild: true, from: null }),
+    ).toBe('/sign-in?mode=up');
+  });
+
+  it('sign-in: bekletilen çocuk varsa tanıtım görülmemiş olsa bile açık kalır', () => {
+    expect(introRedirect({ screen: 'sign-in', introSeen: false, mode: null, hasPendingChild: true })).toBeNull();
+    expect(introRedirect({ screen: 'sign-in', introSeen: true, mode: null, hasPendingChild: true })).toBeNull();
+    expect(introRedirect({ screen: 'sign-in', introSeen: false, mode: 'up', hasPendingChild: true })).toBeNull();
+    expect(introRedirect({ screen: 'sign-in', introSeen: false, mode: 'in', hasPendingChild: true })).toBeNull();
   });
 
   it('döngü yok: iki ekran aynı anda birbirine yönlendirmez', () => {
@@ -212,6 +323,39 @@ describe('introRedirect', () => {
       const fromSignIn = introRedirect({ screen: 'sign-in', introSeen, mode: null });
       const fromWelcome = introRedirect({ screen: 'welcome', introSeen, mode: null });
       expect(fromSignIn !== null && fromWelcome !== null).toBe(false);
+    }
+  });
+
+  it('döngü yok (3 ekran): tüm (introSeen, hasPendingChild) durumlarında en fazla 1 adımda sonlanır', () => {
+    const screens: IntroScreen[] = ['welcome', 'sign-in', 'child-setup'];
+    const resolveTarget = (target: '/welcome' | '/sign-in' | '/sign-in?mode=up'): { screen: IntroScreen; mode: StartMode | null } => {
+      if (target === '/welcome') return { screen: 'welcome', mode: null };
+      if (target === '/sign-in?mode=up') return { screen: 'sign-in', mode: 'up' };
+      return { screen: 'sign-in', mode: null };
+    };
+
+    for (const introSeen of [false, true]) {
+      for (const hasPendingChild of [false, true]) {
+        let terminalCount = 0;
+        for (const screen of screens) {
+          const target = introRedirect({ screen, introSeen, mode: null, hasPendingChild, from: null });
+          if (target === null) {
+            terminalCount += 1;
+          } else {
+            const next = resolveTarget(target);
+            expect(
+              introRedirect({
+                screen: next.screen,
+                introSeen,
+                mode: next.mode,
+                hasPendingChild,
+                from: null,
+              }),
+            ).toBeNull();
+          }
+        }
+        expect(terminalCount).toBeGreaterThanOrEqual(1);
+      }
     }
   });
 });

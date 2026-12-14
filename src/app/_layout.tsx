@@ -1,9 +1,13 @@
+import * as Device from 'expo-device';
 import { Stack } from 'expo-router';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 
 import { C } from '@/components/theme';
+import { orientationPolicy, type DeviceKind } from '@/core/orientation';
 import { introStore } from '@/core/storage';
 import { BankProvider } from '@/state/bank';
 import { IntroProvider, useIntro } from '@/state/intro';
@@ -12,7 +16,7 @@ import { SessionProvider, useSession } from '@/state/session';
 
 SplashScreen.preventAutoHideAsync();
 
-/** Giriş yoksa → sign-in; çocuk seçilmemişse → children (index yönlendirir); ikisi de varsa uygulama. */
+/** Giriş yoksa → welcome/child-setup/sign-in; çocuk seçilmemişse → index yönlendirir; ikisi de varsa uygulama. */
 function RootNavigator() {
   const { session, child, loading: sessionLoading } = useSession();
   const intro = useIntro();
@@ -34,8 +38,8 @@ function RootNavigator() {
       <ProgressProvider userId={session?.user.id ?? null} childId={child?.id ?? null}>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
           <Stack.Protected guard={signedIn}>
-            {/* index kendisi yönlendirir (çocuk yoksa /children): guard düşüşündeki "ilk erişilebilir ekran"
-                seçimi belgelenmemiş ve /parent'a düşüyordu. */}
+            {/* index kendisi yönlendirir (çocuk yoksa /child-setup veya /children): guard düşüşündeki
+                "ilk erişilebilir ekran" seçimi belgelenmemiş ve /parent'a düşüyordu. */}
             <Stack.Screen name="index" />
             <Stack.Protected guard={hasChild}>
               <Stack.Screen name="study" />
@@ -46,13 +50,22 @@ function RootNavigator() {
             <Stack.Screen name="children" />
             <Stack.Screen name="parent" />
           </Stack.Protected>
-          <Stack.Protected guard={!signedIn}>
-            {/* welcome ↔ sign-in arasındaki seçim guard düşüşüne bırakılmaz: ekranlar `introRedirect` ile yönlendirir. */}
-            <Stack.Screen name="welcome" />
-            <Stack.Screen name="sign-in" />
+          {/* Yeni veli (giriş öncesi) + çocuksuz giriş yapmış veli; çocuk seçilince otomatik kapanır. */}
+          <Stack.Protected guard={!hasChild}>
+            <Stack.Screen name="child-setup" />
           </Stack.Protected>
-          {/* Geliştirici soru kataloğu (soru denetimi için); yayın sürümünde erişilemez. */}
-          <Stack.Protected guard={__DEV__}>
+          <Stack.Protected guard={!signedIn}>
+            {/* welcome ↔ child-setup ↔ sign-in arasındaki seçim guard düşüşüne bırakılmaz: ekranlar `introRedirect` ile yönlendirir.
+                Tanıtım yatay kaydırmalı olduğu için iOS kenar geri hareketi kapalı (slayt kaydırmasıyla çakışmasın). */}
+            <Stack.Screen name="welcome" options={{ gestureEnabled: false }} />
+            <Stack.Screen name="sign-in" />
+            {/* Kayıttan önce bekletilen çocuğu düzenleme: alttan açılan pencere. */}
+            <Stack.Screen name="child-edit" options={{ presentation: 'modal' }} />
+          </Stack.Protected>
+          {/* Geliştirici soru kataloğu (soru denetimi için); yayın sürümünde erişilemez. Girişsizken kapalı: açılışta
+              "/" korumalıyken Expo Router'ın seçtiği ilk erişilebilir ekran buraya düşebiliyordu (2026-12-13);
+              girişsiz erişilebilir ekranların hepsi (welcome, sign-in, child-setup, child-edit) kendisi yönlendirir. */}
+          <Stack.Protected guard={__DEV__ && signedIn}>
             <Stack.Screen name="katalog" />
           </Stack.Protected>
         </Stack>
@@ -61,7 +74,31 @@ function RootNavigator() {
   );
 }
 
+function toDeviceKind(type: Device.DeviceType): DeviceKind {
+  if (type === Device.DeviceType.PHONE) return 'phone';
+  if (type === Device.DeviceType.TABLET) return 'tablet';
+  return 'other';
+}
+
 export default function RootLayout() {
+  // Telefonları dikeyde kilitle, tabletleri (BİLSEM sınavı yatay uygulanır) serbest bırak.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let cancelled = false;
+    Device.getDeviceTypeAsync()
+      .then((type) => {
+        if (cancelled) return;
+        const policy = orientationPolicy(Platform.OS, toDeviceKind(type));
+        return policy === 'portrait'
+          ? ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP)
+          : ScreenOrientation.unlockAsync();
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <SessionProvider>
       <IntroProvider store={introStore}>

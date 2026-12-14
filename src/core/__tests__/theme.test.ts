@@ -17,6 +17,7 @@ const PAIRS: [Key, Key][] = [
   ['primary', 'primarySoft'],
   ['primaryText', 'primary'],
   ['primaryText', 'primaryDark'],
+  ['primaryText', 'success'],
   ['danger', 'card'],
   ['danger', 'dangerBg'],
   ['accent', 'card'],

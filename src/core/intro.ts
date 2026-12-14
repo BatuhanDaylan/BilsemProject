@@ -62,16 +62,22 @@ export function visibleSlides(f: Features): Slide[] {
 }
 
 /**
- * Sayfaya göre çerçeve öğeleri (Bilsem Plus düzeni): geri oku 2. sayfadan itibaren, "Zaten hesabım var" yalnızca
- * ilk sayfada. Düğme: ilk sayfada "Keşfetmeye başla", arada "Devam", son sayfada "Hadi başlayalım".
+ * Sayfaya göre çerçeve öğeleri (Bilsem Plus düzeni): geri oku 2. sayfadan itibaren, "Zaten hesabım var" düğmesi
+ * yalnızca ilk sayfada, küçük "Hesabım var, giriş yap" bağlantısı yalnızca son sayfada (tek sayfa değilse).
+ * Ana düğme: ilk sayfada "Keşfetmeye başla", arada "Devam", son sayfada "Başlayalım".
  */
 export function introChrome(
   page: number,
   count: number,
-): { back: boolean; haveAccount: boolean; action: 'discover' | 'next' | 'start' } {
+): { back: boolean; haveAccount: boolean; existingAccountLink: boolean; action: 'discover' | 'next' | 'start' } {
   const first = page === 0;
   const last = page >= count - 1;
-  return { back: !first, haveAccount: first, action: last ? 'start' : first ? 'discover' : 'next' };
+  return {
+    back: !first,
+    haveAccount: first,
+    existingAccountLink: last && !first,
+    action: last ? 'start' : first ? 'discover' : 'next',
+  };
 }
 
 /**
@@ -111,6 +117,19 @@ export function firstPageFade(pageWidth: number): { input: [number, number]; out
   return { input: [0, pageWidth > 0 ? pageWidth : 1], output: [1, 0] };
 }
 
+/**
+ * Yalnızca son sayfaya ait küçük "Hesabım var, giriş yap" bağlantısı kaydırmayla birlikte belirir:
+ * sondan bir önceki sayfada 0, son sayfada 1. Tek sayfada 0 kalır (ilk sayfadaki düğmeyle çakışmasın).
+ */
+export function lastPageFade(
+  pageWidth: number,
+  count: number,
+): { input: [number, number]; output: [number, number] } {
+  if (count <= 1) return { input: [0, 1], output: [0, 0] };
+  const w = pageWidth > 0 ? pageWidth : 1;
+  return { input: [(count - 2) * w, (count - 1) * w], output: [0, 1] };
+}
+
 /** Yatay kaydırma konumundan sayfa numarası. Genişlik pencereninki değil, kaydırıcının ölçülen genişliği olmalı. */
 export function pageFromOffset(offsetX: number, pageWidth: number, count: number): number {
   if (pageWidth <= 0 || count <= 0) return 0;
@@ -118,6 +137,9 @@ export function pageFromOffset(offsetX: number, pageWidth: number, count: number
 }
 
 export type StartMode = 'in' | 'up';
+export type IntroScreen = 'welcome' | 'sign-in' | 'child-setup';
+export type ChildSetupOrigin = 'welcome' | 'sign-in';
+export type IntroRedirectTarget = '/welcome' | '/sign-in' | '/sign-in?mode=up';
 
 /** Giriş ekranının `mode` parametresi: yoksa null; geçersiz/boş değer giriş moduna düşer. */
 export function parseStartMode(raw: string | string[] | undefined): StartMode | null {
@@ -131,19 +153,44 @@ export function parseReplay(raw: string | string[] | undefined): boolean {
   return (Array.isArray(raw) ? raw[0] : raw) === '1';
 }
 
+/** `child-setup`'ın `from` parametresi: yalnızca bilinen giriş öncesi kaynaklar kabul edilir. */
+export function parseChildSetupFrom(raw: string | string[] | undefined): ChildSetupOrigin | null {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  return v === 'welcome' || v === 'sign-in' ? v : null;
+}
+
+/** `child-setup`'ın `edit` parametresi: yalnızca '1' düzenleme modu sayılır. */
+export function parseChildSetupEdit(raw: string | string[] | undefined): boolean {
+  return (Array.isArray(raw) ? raw[0] : raw) === '1';
+}
+
 /**
- * Açılışta hangi ekranın görüneceği guard düşüşüne bırakılmaz: tanıtım ve giriş ekranı birbirine açıkça yönlendirir.
+ * Giriş öncesi açılışta hangi ekranın görüneceği guard düşüşüne bırakılmaz: `welcome`, `sign-in` ve
+ * giriş yapılmamış `child-setup` ekranları birbirine açıkça yönlendirir.
  * null = bu ekran açık kalsın.
  */
 export function introRedirect(a: {
-  screen: 'welcome' | 'sign-in';
+  screen: IntroScreen;
   introSeen: boolean;
   mode: StartMode | null;
   /** Giriş kartındaki "Uygulamayı tanıyın" bağlantısıyla açıldı: görülmüş olsa da gösterilir. */
   replay?: boolean;
-}): '/welcome' | '/sign-in' | null {
-  if (a.screen === 'welcome') return a.introSeen && !a.replay ? '/sign-in' : null;
-  return !a.introSeen && a.mode === null ? '/welcome' : null;
+  /** Hesap oluşturmadan önce girilmiş, henüz sunucuya yazılmamış çocuk bilgisi var mı. */
+  hasPendingChild?: boolean;
+  /** `child-setup` ekranına hangi giriş öncesi ekrandan gelindi. */
+  from?: ChildSetupOrigin | null;
+}): IntroRedirectTarget | null {
+  const pending = a.hasPendingChild === true;
+  if (a.screen === 'welcome') {
+    if (!a.introSeen || a.replay) return null;
+    return pending ? '/sign-in?mode=up' : '/sign-in';
+  }
+  if (a.screen === 'child-setup') {
+    if ((a.from ?? null) !== null) return null;
+    if (pending) return '/sign-in?mode=up';
+    return a.introSeen ? '/sign-in' : '/welcome';
+  }
+  return !a.introSeen && !pending && a.mode === null ? '/welcome' : null;
 }
 
 /** "Tanıtım görüldü" bilgisinin deposu (cihazda; testte sahtesi verilir). */

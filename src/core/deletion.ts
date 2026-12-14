@@ -7,6 +7,6 @@ export function afterChildDeleted<T extends ChildLike>(children: T[], deletedId:
     remaining,
     showId: remaining[0]?.id ?? null, // panel kalan ilk çocuğu gösterir
     clearActive: activeId === deletedId, // silinen çocuk bu cihazda seçiliyse seçim kalkar
-    noneLeft: remaining.length === 0, // çocuk kalmadı → "Kim çalışıyor?" ekranına (yeni profil ekleme)
+    noneLeft: remaining.length === 0, // çocuk kalmadı → `/child-setup` ekranına (yeni profil ekleme)
   };
 }

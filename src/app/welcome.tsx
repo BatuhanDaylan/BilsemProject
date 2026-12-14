@@ -19,26 +19,32 @@ import { C, R, S, T, useLayout } from '@/components/theme';
 import { Badge, Button } from '@/components/ui';
 import { FEATURES } from '@/config/features';
 import {
+  firstPageFade,
   introChrome,
   introRedirect,
-  firstPageFade,
   introSizing,
+  lastPageFade,
   pageFromOffset,
   parseReplay,
   progressRange,
   type Slide,
-  type StartMode,
   visibleSlides,
 } from '@/core/intro';
+import { useResetToSignIn } from '@/hooks/useResetToSignIn';
 import { useIntro } from '@/state/intro';
+import { useSession } from '@/state/session';
 
 /**
  * İlk açılış tanıtımı (bu cihazda bir kez; giriş kartındaki "Uygulamayı tanıyın" ile yeniden).
  * Bilsem Plus düzeni: üstte geri oku + adım çubuğu, büyük görsel, başlık, açıklama, altta geniş düğme.
- * Yatayda görsel solda, yazı sağda. Sonunda yeni veli kayda, eski veli girişe gider.
+ * Yatayda görsel solda, yazı sağda. Sonunda yeni veli çocuk tanımaya, hesabı olan veli girişe gider.
  */
 export default function Welcome() {
   const { seen, markSeen } = useIntro();
+  // Açılış anındaki değer: ileri adımlar push ile açılır ve bu ekran yığında kalır; markSeen() sonrası
+  // yeniden çizilince girişe yönlenmesin, geri gelindiğinde kaldığı sayfada dursun.
+  const [seenAtOpen] = useState(seen);
+  const { pendingChild } = useSession();
   const { width, height } = useLayout();
   // Tanıtıma özel ölçü: dar telefon yatayda da yan yana, kısa ekranda görsel/başlık küçülür.
   const size = introSizing(width, height);
@@ -55,8 +61,15 @@ export default function Welcome() {
 
   const params = useLocalSearchParams<{ tekrar?: string | string[] }>();
   const replay = parseReplay(params.tekrar);
+  const resetToSignIn = useResetToSignIn();
 
-  const target = introRedirect({ screen: 'welcome', introSeen: seen, mode: null, replay });
+  const target = introRedirect({
+    screen: 'welcome',
+    introSeen: seenAtOpen,
+    mode: null,
+    replay,
+    hasPendingChild: pendingChild !== null,
+  });
   if (target) return <Redirect href={target} />;
 
   const chrome = introChrome(page, slides.length);
@@ -86,20 +99,35 @@ export default function Welcome() {
     const clamped = Math.min(Math.max(p, 0), slides.length - 1);
     scroller.current?.scrollTo({ x: clamped * pageW, animated: true });
   };
-  // Önce yönlendir, sonra kaydet: tersi olursa bu ekranın kendi yönlendirmesi `mode`u kaybettirir.
-  const finish = (mode: StartMode) => {
-    router.replace({ pathname: '/sign-in', params: { mode } });
+  // Önce yönlendir, sonra kaydet: tersi olursa bu ekranın kendi yönlendirmesi hedefi/parametreleri kaybettirir.
+  const startSetup = () => {
+    router.push({ pathname: '/child-setup', params: { from: 'welcome' } });
+    markSeen();
+  };
+  const goToSignIn = () => {
+    resetToSignIn('in');
     markSeen();
   };
 
-  // "Zaten hesabım var" yalnızca ilk sayfada; kaydırmayla birlikte solar. Dikte yeri korunur (düğme zıplamasın).
-  // Yatayda genişliği de daralır: ana düğme kaydırmayla birlikte kayarak ortaya gelir.
+  // "Zaten hesabım var" yalnızca ilk sayfada, "Hesabım var, giriş yap" yalnızca son sayfada; kaydırmayla
+  // birlikte solar/belirir. Dikte alt alanın yüksekliği korunur (düğme zıplamasın); yatayda yan yana açılır.
   const fade = firstPageFade(pageW);
   const extraOpacity = scrollX.interpolate({ inputRange: fade.input, outputRange: fade.output, extrapolate: 'clamp' });
+  const lastFade = lastPageFade(pageW, slides.length);
+  const lastOpacity = scrollX.interpolate({
+    inputRange: lastFade.input,
+    outputRange: lastFade.output,
+    extrapolate: 'clamp',
+  });
   const btnW = Math.max(0, Math.min(MAX_BTN_W, (footerW - 2 * S.lg - FOOTER_GAP) / 2)); // ölçülen genişlik yan boşlukları da içerir
   const extraOuterW = scrollX.interpolate({
     inputRange: fade.input,
     outputRange: fade.output.map((v) => v * (btnW + FOOTER_GAP)),
+    extrapolate: 'clamp',
+  });
+  const lastOuterW = scrollX.interpolate({
+    inputRange: lastFade.input,
+    outputRange: lastFade.output.map((v) => v * (btnW + FOOTER_GAP)),
     extrapolate: 'clamp',
   });
   const onFooterLayout = (e: LayoutChangeEvent) => {
@@ -114,8 +142,30 @@ export default function Welcome() {
       importantForAccessibility={chrome.haveAccount ? 'auto' : 'no-hide-descendants'}
     >
       <View style={[styles.extra, landscape ? { width: btnW, marginLeft: FOOTER_GAP } : undefined]}>
-        <Button title="Zaten hesabım var" variant="secondary" onPress={() => finish('in')} />
+        <Button title="Zaten hesabım var" variant="secondary" onPress={goToSignIn} />
         <Text style={styles.trust}>🔒 Reklam yok · sohbet yok</Text>
+      </View>
+    </Animated.View>
+  );
+  const existingAccountLink = (
+    <Animated.View
+      style={[
+        landscape ? [styles.extraLandscape, { width: lastOuterW }] : styles.existingLinkOverlay,
+        { opacity: lastOpacity },
+      ]}
+      pointerEvents={chrome.existingAccountLink ? 'auto' : 'none'}
+      accessibilityElementsHidden={!chrome.existingAccountLink}
+      importantForAccessibility={chrome.existingAccountLink ? 'auto' : 'no-hide-descendants'}
+    >
+      <View style={landscape ? [styles.existingLinkLandscape, { width: btnW, marginLeft: FOOTER_GAP }] : undefined}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Hesabım var, giriş yap"
+          onPress={goToSignIn}
+          style={({ pressed }) => [styles.existingLinkBtn, pressed && styles.existingLinkPressed]}
+        >
+          <Text style={styles.existingLinkText}>Hesabım var, giriş yap</Text>
+        </Pressable>
       </View>
     </Animated.View>
   );
@@ -169,10 +219,20 @@ export default function Welcome() {
           <Button
             title={ACTION_LABEL[chrome.action]}
             animateTitle
-            onPress={chrome.action === 'start' ? () => finish('up') : () => goTo(page + 1)}
+            onPress={chrome.action === 'start' ? startSetup : () => goTo(page + 1)}
           />
         </View>
-        {haveAccount}
+        {landscape ? (
+          <>
+            {haveAccount}
+            {existingAccountLink}
+          </>
+        ) : (
+          <View style={styles.secondarySlot}>
+            {haveAccount}
+            {existingAccountLink}
+          </View>
+        )}
       </View>
     </SafeAreaView>
   );
@@ -183,7 +243,7 @@ type IntroSizing = ReturnType<typeof introSizing>;
 const MAX_BTN_W = 360;
 const FOOTER_GAP = S.md;
 
-const ACTION_LABEL = { discover: 'Keşfetmeye başla', next: 'Devam', start: 'Hadi başlayalım' } as const;
+const ACTION_LABEL = { discover: 'Keşfetmeye başla', next: 'Devam', start: 'Başlayalım' } as const;
 
 function SlidePage({ slide, width, size }: { slide: Slide; width: number; size: IntroSizing }) {
   const landscape = size.row;
@@ -252,5 +312,33 @@ const styles = StyleSheet.create({
   footerLandscape: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 0, maxWidth: 760 },
   extra: { alignItems: 'stretch', gap: S.xs },
   extraLandscape: { overflow: 'hidden' },
+  secondarySlot: { position: 'relative' },
+  existingLinkOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    paddingTop: S.xs,
+  },
+  existingLinkLandscape: {
+    minHeight: 58,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  existingLinkBtn: {
+    minHeight: 44,
+    paddingHorizontal: S.md,
+    paddingVertical: S.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: R.md,
+  },
+  existingLinkPressed: {
+    backgroundColor: C.primarySoft,
+  },
+  existingLinkText: {
+    ...T.label,
+    color: C.primary,
+    textAlign: 'center',
+  },
   trust: { ...T.caption, textAlign: 'center' },
 });

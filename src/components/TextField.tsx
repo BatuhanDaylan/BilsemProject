@@ -47,7 +47,7 @@ const styles = StyleSheet.create({
   wrap: { gap: S.xs, alignSelf: 'stretch' },
   label: { ...T.label },
   row: { justifyContent: 'center' },
-  inputWithRight: { paddingRight: 92 },
+  inputWithRight: { paddingRight: 56 },
   right: { position: 'absolute', right: S.xs, top: 0, bottom: 0, justifyContent: 'center' },
   input: {
     backgroundColor: C.card,
