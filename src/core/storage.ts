@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { newProfile, sanitizeProfile, type Profile } from './adaptive';
 import type { IntroStore } from './intro';
+import { parsePendingChild, serializePendingChild, type PendingChildStore } from './pendingChild';
 import { sanitizeVariantStats, type VariantStats } from './variantStats';
 
 /** Çocuk başına cihaz önbelleği; asıl kayıt Supabase'te. */
@@ -99,6 +100,33 @@ export const introStore: IntroStore = {
       await AsyncStorage.setItem(INTRO_KEY, '1');
     } catch {
       // Yazılamazsa tanıtım sonraki açılışta yeniden görünür; zararsız.
+    }
+  },
+};
+
+/** Hesap oluşturmadan önce girilen çocuk bilgisi (kayıt / e-posta onayı bitince sunucuya yazılır). */
+const PENDING_CHILD_KEY = 'bilsem.pendingChild.v1';
+
+export const pendingChildStore: PendingChildStore = {
+  async load() {
+    try {
+      return parsePendingChild(await AsyncStorage.getItem(PENDING_CHILD_KEY));
+    } catch {
+      return null;
+    }
+  },
+  async save(child) {
+    try {
+      await AsyncStorage.setItem(PENDING_CHILD_KEY, serializePendingChild(child));
+    } catch {
+      // Yazılamazsa bellek içi durum bu oturumda yine çalışır.
+    }
+  },
+  async clear() {
+    try {
+      await AsyncStorage.removeItem(PENDING_CHILD_KEY);
+    } catch {
+      // Silinemezse sunucuda çocuk görülünce zaten yok sayılır.
     }
   },
 };

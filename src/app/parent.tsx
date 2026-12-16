@@ -12,7 +12,7 @@ import { Badge, Button, Card, LoadingState, ScreenTitle, SkillBars } from '@/com
 import { isSkillVisible } from '@/core/bank';
 import type { Profile } from '@/core/adaptive';
 import { afterChildDeleted } from '@/core/deletion';
-import { isParentVerified } from '@/core/parentGate';
+import { clearParentVerification, isParentVerified } from '@/core/parentGate';
 import { buildReport, type RawReport, type Trend } from '@/core/report';
 import { clearAllProfiles, clearProfile } from '@/core/storage';
 import { SKILL_LABELS } from '@/core/types';
@@ -37,7 +37,7 @@ const TREND_COLOR: Record<Exclude<Trend, null>, string> = {
 
 /** Veli paneli: sayılar sunucuda cevap günlüğünden hesaplanır (tüm cihazlar dahil). */
 export default function Parent() {
-  const { child: active, selectChild, session } = useSession();
+  const { child: active, selectChild, clearPendingChild, session } = useSession();
   const userId = session?.user.id ?? null;
   const [deleting, setDeleting] = useState(false);
   const { landscape, width } = useLayout();
@@ -134,11 +134,17 @@ export default function Parent() {
         try {
           await deleteChild(c.id);
           const next = afterChildDeleted(children ?? [], c.id, active?.id ?? null);
+          // Son çocuk silindiyse bayat bekletilen çocuk kalmasın (bootstrap geri oluşturmasın) ve seçim kalksın.
+          if (next.noneLeft) await clearPendingChild().catch(() => {});
           // Önce seçimi bırak: ilerleme senkronu durur, silinen profili önbelleğe geri yazamaz.
-          if (next.clearActive) selectChild(null);
+          if (next.clearActive || (next.noneLeft && active)) selectChild(null);
           await clearProfile(c.id);
           if (userId) await purgeChildFromOutbox(userId, c.id);
-          if (next.noneLeft) return router.replace('/children');
+          if (next.noneLeft) {
+            if (router.canDismiss()) router.dismissAll();
+            router.replace('/child-setup');
+            return;
+          }
           setChildren(next.remaining);
           setChildId(next.showId);
         } catch {
@@ -165,8 +171,10 @@ export default function Parent() {
           setDeleting(false);
           return notify('Hesap silinemedi', 'İnternet bağlantınızı kontrol edip tekrar deneyin.');
         }
-        // Sunucuda her şey silindi; cihazda kalan önbellek ve bekleyen kuyruk da gitsin.
-        // Önce seçimi bırak ki ilerleme senkronu silinen profili önbelleğe geri yazmasın.
+        // Sunucuda her şey silindi; cihazda kalan önbellek, bekletilen çocuk ve kuyruk da gitsin.
+        // Önce bekletilen çocuğu ve seçimi bırak ki ilerleme senkronu/bootstrap eski veriyi geri yazmasın.
+        await clearPendingChild().catch(() => {});
+        clearParentVerification();
         selectChild(null);
         await clearAllProfiles();
         if (userId) await forgetOutbox(userId);

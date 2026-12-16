@@ -1,23 +1,99 @@
 import { Image } from 'expo-image';
 import { Redirect, router, type Href } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
 import { Badge, Button, Card, LoadingState, ScreenTitle, SkillBars } from '@/components/ui';
 import { weakestSkill } from '@/core/adaptive';
+import { homeGateDecision, retryPendingMessage } from '@/core/homeGate';
 import { SKILL_LABELS } from '@/core/types';
 import { useProgress } from '@/state/progress';
 import { useSession } from '@/state/session';
 
 export default function Home() {
   const { profile, ready } = useProgress();
-  const { child } = useSession();
+  const { child, bootstrap, retryBootstrap, signOut } = useSession();
   const { landscape, width } = useLayout();
+  const [signingOut, setSigningOut] = useState(false);
   const narrow = width < 420;
   const tiny = width < 380;
 
-  if (!child) return <Redirect href="/children" />;
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOut();
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
+  const decision = homeGateDecision(child !== null, bootstrap);
+  if (decision.kind === 'redirect') return <Redirect href={decision.href} />;
+  if (decision.kind === 'retry_load') {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <ScrollView contentContainerStyle={[styles.gatePage, narrow && styles.pageNarrow]}>
+          <Card style={styles.gateCard}>
+            <View style={styles.gateBadgeWrap}>
+              <Badge label="Bağlantı hatası" tone="danger" />
+            </View>
+            <View accessibilityRole="alert" style={styles.gateBody}>
+              <Text style={styles.gateTitle}>Profiller yüklenemedi</Text>
+              <Text style={styles.gateText}>
+                Bağlantı kurulamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.
+              </Text>
+            </View>
+            <View style={styles.actions}>
+              <Button title="Tekrar dene" disabled={signingOut} onPress={retryBootstrap} />
+              <Button
+                title={signingOut ? 'Çıkış yapılıyor...' : 'Çıkış yap'}
+                variant="ghost"
+                disabled={signingOut}
+                onPress={() => {
+                  void handleSignOut();
+                }}
+              />
+            </View>
+          </Card>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+  if (decision.kind === 'retry_pending') {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <ScrollView contentContainerStyle={[styles.gatePage, narrow && styles.pageNarrow]}>
+          <Card style={styles.gateCard}>
+            <View style={styles.gateBadgeWrap}>
+              <Badge label="Hesap oluşturuldu" tone="success" />
+            </View>
+            <View accessibilityRole="alert" style={styles.gateBody}>
+              <Text style={styles.gateTitle}>Profil kaydedilemedi</Text>
+              <Text style={styles.gateText}>{retryPendingMessage(decision.pending.name)}</Text>
+            </View>
+            <View style={styles.actions}>
+              <Button title="Tekrar dene" onPress={retryBootstrap} />
+              <Button
+                title="Bilgileri düzenle"
+                variant="secondary"
+                onPress={() => router.push('/child-setup')}
+              />
+            </View>
+          </Card>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+  if (decision.kind === 'loading' || !child) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <LoadingState message="Profiller yükleniyor..." />
+      </SafeAreaView>
+    );
+  }
   if (!ready) {
     return (
       <SafeAreaView style={styles.safe}>
@@ -186,5 +262,29 @@ const styles = StyleSheet.create({
   },
   switchWrap: {
     alignItems: 'center',
+  },
+  gatePage: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: S.lg,
+    paddingBottom: S.xl,
+  },
+  gateCard: {
+    width: '100%',
+    maxWidth: 480,
+  },
+  gateBadgeWrap: {
+    alignItems: 'flex-start',
+  },
+  gateBody: {
+    gap: S.xs,
+  },
+  gateTitle: {
+    ...T.heading,
+  },
+  gateText: {
+    ...T.body,
+    color: C.muted,
   },
 });
