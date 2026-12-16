@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { newProfile, sanitizeProfile, type Profile } from './adaptive';
+import type { IntroStore } from './intro';
 import { sanitizeVariantStats, type VariantStats } from './variantStats';
 
 /** Çocuk başına cihaz önbelleği; asıl kayıt Supabase'te. */
@@ -81,3 +82,23 @@ export async function saveSound(childId: string, on: boolean): Promise<void> {
     // Yazılamazsa ayar yalnızca bu ekranda geçerli kalır.
   }
 }
+
+/** İlk açılış tanıtımı bu cihazda görüldü mü (veliden bağımsız; çıkış yapınca da kalır). */
+const INTRO_KEY = 'bilsem.introSeen.v1';
+
+export const introStore: IntroStore = {
+  async load() {
+    try {
+      return (await AsyncStorage.getItem(INTRO_KEY)) === '1';
+    } catch {
+      return false; // okunamazsa tanıtım bir kez daha görünür; açılış takılmaz
+    }
+  },
+  async save() {
+    try {
+      await AsyncStorage.setItem(INTRO_KEY, '1');
+    } catch {
+      // Yazılamazsa tanıtım sonraki açılışta yeniden görünür; zararsız.
+    }
+  },
+};

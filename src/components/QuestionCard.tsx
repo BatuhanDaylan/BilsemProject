@@ -345,7 +345,7 @@ const styles = StyleSheet.create({
     backgroundColor: C.warmSoft,
   },
   hint: { ...T.label, color: C.accent, fontVariant: ['tabular-nums'] },
-  hintWarn: { color: C.warm },
+  hintWarn: { color: C.warmText },
   memoryTrack: {
     width: 220,
     height: 12,

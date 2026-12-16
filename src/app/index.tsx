@@ -44,7 +44,7 @@ export default function Home() {
         <View style={[styles.col, landscape && styles.colLandscape]}>
           <View style={styles.hero}>
             <Image
-              source={require('@/assets/images/maskot.jpg')}
+              source={require('@/assets/images/maskot.png')}
               contentFit="contain"
               accessible
               accessibilityLabel="Bilsem maskotu"

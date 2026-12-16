@@ -4,7 +4,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { C } from '@/components/theme';
+import { introStore } from '@/core/storage';
 import { BankProvider } from '@/state/bank';
+import { IntroProvider, useIntro } from '@/state/intro';
 import { ProgressProvider } from '@/state/progress';
 import { SessionProvider, useSession } from '@/state/session';
 
@@ -12,16 +14,19 @@ SplashScreen.preventAutoHideAsync();
 
 /** Giriş yoksa → sign-in; çocuk seçilmemişse → children (index yönlendirir); ikisi de varsa uygulama. */
 function RootNavigator() {
-  const { session, child, loading } = useSession();
+  const { session, child, loading: sessionLoading } = useSession();
+  const intro = useIntro();
   const signedIn = !!session;
   const hasChild = signedIn && !!child;
+  // "Tanıtım görüldü" de okunmadan kurulursa ilk açılışta giriş ↔ tanıtım arasında titrer.
+  const loading = sessionLoading || !intro.loaded;
 
   useEffect(() => {
     if (!loading) SplashScreen.hide();
   }, [loading]);
 
-  // Oturum ve seçili çocuk okunmadan Stack'i hiç kurma (açılış ekranı görünür). Yanlış durumla kurulursa
-  // guard'lar kullanıcıyı başka ekrana yönlendirir: açılan adres kaybolur, yanlış ekrana düşülür.
+  // Oturum, seçili çocuk ve tanıtım bilgisi okunmadan Stack'i hiç kurma (açılış ekranı görünür). Yanlış durumla
+  // kurulursa guard'lar kullanıcıyı başka ekrana yönlendirir: açılan adres kaybolur, yanlış ekrana düşülür.
   if (loading) return null;
 
   return (
@@ -42,6 +47,8 @@ function RootNavigator() {
             <Stack.Screen name="parent" />
           </Stack.Protected>
           <Stack.Protected guard={!signedIn}>
+            {/* welcome ↔ sign-in arasındaki seçim guard düşüşüne bırakılmaz: ekranlar `introRedirect` ile yönlendirir. */}
+            <Stack.Screen name="welcome" />
             <Stack.Screen name="sign-in" />
           </Stack.Protected>
           {/* Geliştirici soru kataloğu (soru denetimi için); yayın sürümünde erişilemez. */}
@@ -57,8 +64,10 @@ function RootNavigator() {
 export default function RootLayout() {
   return (
     <SessionProvider>
-      <StatusBar style="dark" />
-      <RootNavigator />
+      <IntroProvider store={introStore}>
+        <StatusBar style="dark" />
+        <RootNavigator />
+      </IntroProvider>
     </SessionProvider>
   );
 }

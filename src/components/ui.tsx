@@ -1,5 +1,16 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { type ReactNode, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 
 import { masteryPercent, type Profile } from '@/core/adaptive';
 import { isSkillVisible } from '@/core/bank';
@@ -13,12 +24,21 @@ export function Button({
   onPress,
   variant = 'primary',
   disabled = false,
+  animateTitle = false,
 }: {
   title: string;
   onPress: () => void;
   variant?: 'primary' | 'secondary' | 'ghost';
   disabled?: boolean;
+  /** Yazı değişince yenisi kısa bir solmayla belirir (ör. tanıtımda "Devam" → "Hadi başlayalım"). */
+  animateTitle?: boolean;
 }) {
+  const [firstTitle] = useState(title);
+  const textStyle = [
+    styles.btnText,
+    variant !== 'primary' && styles.btnTextAlt,
+    variant === 'ghost' && styles.ghostText,
+  ];
   return (
     <Pressable
       accessibilityRole="button"
@@ -35,17 +55,25 @@ export function Button({
         pressed && !disabled && variant === 'ghost' && styles.ghostPressed,
       ]}
     >
-      <Text
-        style={[
-          styles.btnText,
-          variant !== 'primary' && styles.btnTextAlt,
-          variant === 'ghost' && styles.ghostText,
-        ]}
-      >
-        {title}
-      </Text>
+      {animateTitle ? (
+        // key: yazı değişince yeniden kurulur ve belirir; ekran ilk açıldığındaki yazı solmadan gelir.
+        <FadeInText key={title} instant={title === firstTitle} style={textStyle}>
+          {title}
+        </FadeInText>
+      ) : (
+        <Text style={textStyle}>{title}</Text>
+      )}
     </Pressable>
   );
+}
+
+function FadeInText({ instant, style, children }: { instant: boolean; style: StyleProp<TextStyle>; children: string }) {
+  const [opacity] = useState(() => new Animated.Value(instant ? 1 : 0));
+  useEffect(() => {
+    if (instant) return;
+    Animated.timing(opacity, { toValue: 1, duration: 200, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [instant, opacity]);
+  return <Animated.Text style={[style, { opacity }]}>{children}</Animated.Text>;
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
