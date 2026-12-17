@@ -3,6 +3,7 @@ import type { Category } from './categories';
 import { bankId, pickBankQuestion, type BankQuestion } from './bank';
 import { generateQuestion } from './generators';
 import { mulberry32 } from './random';
+import { topicDifficulty } from './topicTest';
 import { weakestVariant, type VariantStats } from './variantStats';
 import { BANK_SKILLS, PROCEDURAL_SKILLS, SKILLS, type ProceduralSkill, type Question, type Rng, type Skill } from './types';
 
@@ -35,6 +36,35 @@ export function parseLevel(raw: unknown): number | undefined {
   return Number.isInteger(n) && n >= 1 && n <= 5 ? n : undefined;
 }
 
+function questionForSkill(
+  rng: Rng,
+  skill: Skill,
+  difficulty: number,
+  bank: BankQuestion[],
+  recent: string[],
+  variantStats?: VariantStats,
+): Question {
+  if ((BANK_SKILLS as readonly Skill[]).includes(skill)) {
+    const pool = bank.filter((item) => item.skill === skill);
+    const q = pickBankQuestion(rng, pool, difficulty, new Set(recent))!;
+    // Tekil LRU, sınır havuz-1: küçük havuzda da liste dolup tekrar korumasını bozmaz, aynı soru üst üste gelmez.
+    const id = bankId(q.id)!;
+    const at = recent.indexOf(id);
+    if (at >= 0) recent.splice(at, 1);
+    recent.push(id);
+    // max(0,…): boş/tek soruluk bankada sınır negatif olup döngü sonsuza dönmesin (cross-review).
+    while (recent.length > Math.max(0, Math.min(RECENT_LIMIT, pool.length - 1))) recent.shift();
+    return q;
+  }
+  const proc = skill as ProceduralSkill;
+  const target =
+    variantStats && rng() < VARIANT_FOCUS ? weakestVariant(variantStats, proc, rng, reachableVariants(proc, difficulty)) : null;
+  let q = generateQuestion(rng, proc, difficulty);
+  // Üreteç tip parametresi almıyor: hedef tip gelene kadar yeniden üret (sınırlı; gelmezse son soru kullanılır).
+  for (let i = 0; target && q.variant !== target && i < VARIANT_TRIES; i++) q = generateQuestion(rng, proc, difficulty);
+  return q;
+}
+
 /**
  * Uyarlanan çalışmada sıradaki soru. Soru bankası boşsa sözel beceri hiç seçilmez.
  * `recent`: yakın zamanda gösterilen banka soruları (tekrarı azaltır); fonksiyon günceller.
@@ -56,22 +86,21 @@ export function nextQuestion(
   const skill = pickSkill(profile, rng, focus, available, category);
   const fixedLevel = parseLevel(level);
   const difficulty = fixedLevel ?? targetDifficulty(profile[skill].ability);
-  if ((BANK_SKILLS as readonly Skill[]).includes(skill)) {
-    const q = pickBankQuestion(rng, bank, difficulty, new Set(recent))!;
-    // Tekil LRU, sınır havuz-1: küçük havuzda da liste dolup tekrar korumasını bozmaz, aynı soru üst üste gelmez.
-    const id = bankId(q.id)!;
-    const at = recent.indexOf(id);
-    if (at >= 0) recent.splice(at, 1);
-    recent.push(id);
-    // max(0,…): boş/tek soruluk bankada sınır negatif olup döngü sonsuza dönmesin (cross-review).
-    while (recent.length > Math.max(0, Math.min(RECENT_LIMIT, bank.length - 1))) recent.shift();
-    return q;
-  }
-  const proc = skill as ProceduralSkill;
-  const target =
-    variantStats && rng() < VARIANT_FOCUS ? weakestVariant(variantStats, proc, rng, reachableVariants(proc, difficulty)) : null;
-  let q = generateQuestion(rng, proc, difficulty);
-  // Üreteç tip parametresi almıyor: hedef tip gelene kadar yeniden üret (sınırlı; gelmezse son soru kullanılır).
-  for (let i = 0; target && q.variant !== target && i < VARIANT_TRIES; i++) q = generateQuestion(rng, proc, difficulty);
-  return q;
+  return questionForSkill(rng, skill, difficulty, bank, recent, variantStats);
+}
+
+/**
+ * Konu testinde sıradaki soru: her zaman seçilen beceriden gelir, zorluk sorunun sırasına göre
+ * sabit dağılımla (`topicDifficulty`) belirlenir. `recent` banka soruları için güncellenir.
+ */
+export function nextTopicQuestion(
+  rng: Rng,
+  bank: BankQuestion[],
+  recent: string[],
+  skill: Skill,
+  step: number,
+  variantStats?: VariantStats,
+): Question {
+  const difficulty = topicDifficulty(step, rng);
+  return questionForSkill(rng, skill, difficulty, bank, recent, variantStats);
 }

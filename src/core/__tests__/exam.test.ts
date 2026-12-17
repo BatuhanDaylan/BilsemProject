@@ -1,4 +1,20 @@
-import { buildExam, EXAM_COUNTS, QUESTION_SECONDS, questionSeconds, remainingSeconds } from '../exam';
+import {
+  applyExamResult,
+  buildExam,
+  EXAM_COUNTS,
+  EXAM_DENEME_COUNT,
+  EXAM_LENGTH,
+  examOutcome,
+  examSeed,
+  examStars,
+  parseDeneme,
+  reviewStatus,
+  QUESTION_SECONDS,
+  questionSeconds,
+  remainingSeconds,
+  sanitizeExamBest,
+  type ExamItem,
+} from '../exam';
 import { generateQuestion } from '../generators';
 import { mulberry32 } from '../random';
 import type { BankQuestion } from '../bank';
@@ -46,9 +62,11 @@ describe('buildExam', () => {
   test.each([
     ['banka yok', [] as BankQuestion[]],
     ['banka dolu', bank],
-  ])('%s: 49 soru, kategori payları tutar, her kategoride kolay/orta/zor, sıra kolaydan zora', (_, b) => {
+  ])('%s: 20 soru, kategori payları tutar, her kategoride kolay/orta/zor, sıra kolaydan zora', (_, b) => {
     const qs = buildExam(mulberry32(3), b);
-    expect(qs).toHaveLength(49);
+    expect(qs).toHaveLength(EXAM_LENGTH);
+    expect(EXAM_LENGTH).toBe(20);
+    expect(EXAM_COUNTS).toEqual({ logic: 5, perception: 5, spatial: 4, memory: 3, verbalNumeric: 3 });
     for (let i = 1; i < qs.length; i++) expect(qs[i].difficulty).toBeGreaterThanOrEqual(qs[i - 1].difficulty);
     for (const cat of CATEGORIES) {
       const ds = qs.filter((q) => categoryOf(q.skill) === cat).map((q) => q.difficulty);
@@ -83,4 +101,60 @@ describe('buildExam', () => {
     const ms = (m.stimulus as { memorizeMs: number }).memorizeMs;
     expect(questionSeconds(m)).toBe(QUESTION_SECONDS + Math.ceil(ms / 1000));
   });
+});
+
+describe('numaralı denemeler', () => {
+  test('aynı deneme numarası aynı soruları, farklı numara farklı soruları verir', () => {
+    const ids = (n: number) => buildExam(mulberry32(examSeed(n))).map((q) => q.id);
+    expect(ids(1)).toEqual(ids(1));
+    const all = Array.from({ length: EXAM_DENEME_COUNT }, (_, i) => ids(i + 1).join('|'));
+    expect(new Set(all).size).toBe(EXAM_DENEME_COUNT);
+  });
+
+  test.each([
+    [20, 3], [17, 3], [16, 2], [13, 2], [12, 1], [8, 1], [7, 0], [0, 0],
+  ])('%i doğru → %i yıldız', (correct, stars) => {
+    expect(examStars(correct)).toBe(stars);
+  });
+
+  const q = buildExam(mulberry32(examSeed(1)));
+  const items = (picks: (number | null)[]): ExamItem[] => picks.map((choice, i) => ({ question: q[i], choice }));
+
+  test('sonuç: doğru sayısı, boş yanlış sayılır, rekor', () => {
+    const right = q.slice(0, 3).map((x) => x.answerIndex);
+    const wrong = (q[3].answerIndex + 1) % q[3].options.length;
+    const o = examOutcome(1, items([...right, wrong, null]), 2);
+    expect(o).toMatchObject({ deneme: 1, correct: 3, total: 5, stars: 0, previousBest: 2, newRecord: true });
+    expect(examOutcome(1, items([...right]), 3).newRecord).toBe(false);
+  });
+
+  test('rekor yalnız artarsa yazılır, aksi hâlde aynı nesne', () => {
+    const best = { 1: 10 };
+    const o = (correct: number) => ({ ...examOutcome(1, [], correct), correct, newRecord: correct > 10 });
+    expect(applyExamResult(best, o(9))).toBe(best);
+    expect(applyExamResult(best, o(10))).toBe(best);
+    expect(applyExamResult(best, o(12))).toEqual({ 1: 12 });
+    expect(applyExamResult({}, { ...examOutcome(2, [], 0), correct: 5, newRecord: true })).toEqual({ 2: 5 });
+    // İlk tamamlama 0 doğruyla bitse de kaydedilir (önceki rekor yok = -1).
+    expect(applyExamResult({}, examOutcome(3, [], -1))).toEqual({ 3: 0 });
+  });
+
+  test('bozuk cihaz kaydı temizlenir', () => {
+    expect(sanitizeExamBest(null)).toEqual({});
+    expect(sanitizeExamBest([1, 2])).toEqual({});
+    expect(sanitizeExamBest({ 1: 12, 2: -1, 3: 21, 4: 2.5, x: 3, 0: 4, 99: 5, 5: '7' })).toEqual({ 1: 12 });
+  });
+});
+
+test('parseDeneme: yalnız 1..5 arası tam sayı', () => {
+  expect(parseDeneme('1')).toBe(1);
+  expect(parseDeneme('5')).toBe(5);
+  for (const bad of ['0', '6', '-1', '1.5', 'abc', '', undefined, ['1']]) expect(parseDeneme(bad)).toBeNull();
+});
+
+test('reviewStatus: boş / doğru / yanlış', () => {
+  const q = buildExam(mulberry32(examSeed(2)))[0];
+  expect(reviewStatus({ question: q, choice: null })).toBe('blank');
+  expect(reviewStatus({ question: q, choice: q.answerIndex })).toBe('correct');
+  expect(reviewStatus({ question: q, choice: (q.answerIndex + 1) % q.options.length })).toBe('wrong');
 });

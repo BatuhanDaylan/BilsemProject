@@ -1,4 +1,15 @@
-import { newProfile, pickSkill, mergeProfiles, sanitizeProfile, targetDifficulty, update, weakestSkill, type Profile } from '../adaptive';
+import {
+  newProfile,
+  pickSkill,
+  mergeProfiles,
+  sanitizeProfile,
+  targetDifficulty,
+  update,
+  weakestSkill,
+  weakestSkills,
+  type Profile,
+} from '../adaptive';
+import { CATEGORIES, categoryOf } from '../categories';
 import { buildExam } from '../exam';
 import { mulberry32 } from '../random';
 import { PROCEDURAL_SKILLS, SKILLS, type Skill } from '../types';
@@ -98,10 +109,11 @@ test('simülasyon: zayıf beceriye sahip öğrenciyi motor tespit eder', () => {
   expect(top3).toBeGreaterThanOrEqual(18);
 });
 
-test('deneme: banka boşsa yalnızca prosedürel beceriler, hepsinden en az bir soru', () => {
+test('deneme: banka boşsa yalnızca prosedürel beceriler, her kategoriden soru', () => {
   const exam = buildExam(mulberry32(5));
-  expect(exam).toHaveLength(49);
-  PROCEDURAL_SKILLS.forEach((s) => expect(exam.some((q) => q.skill === s)).toBe(true));
+  expect(exam).toHaveLength(20);
+  exam.forEach((q) => expect(PROCEDURAL_SKILLS as readonly string[]).toContain(q.skill));
+  CATEGORIES.forEach((c) => expect(exam.some((q) => categoryOf(q.skill) === c)).toBe(true));
 });
 
 describe('sanitizeProfile (kayıttan gelen güvenilmez veri)', () => {
@@ -173,5 +185,34 @@ describe('weakestSkill: yeterli veri olmadan "en zayıf" denmez', () => {
     p = answer(p, 'verbal', 4, false);
     expect(weakestSkill(p)).toBe('verbal');
     expect(weakestSkill(p, ['verbal'])).toBeNull();
+  });
+});
+
+describe('weakestSkills', () => {
+  test('boş profilde (hiç denenmemiş) boş dizi döner', () => {
+    expect(weakestSkills(newProfile(), 2)).toEqual([]);
+  });
+
+  test('yalnız denenmiş becerileri yeteneğe göre artan sırada döner', () => {
+    const p = newProfile();
+    p.number = { ability: 3.4, attempts: 2, correct: 2 };
+    p.shadow = { ability: 1.2, attempts: 1, correct: 0 };
+    p.matrix = { ability: 2.1, attempts: 3, correct: 2 };
+    // Diğer beceriler attempts=0 (ability=2.0) olduğu hâlde listeye girmez.
+    expect(weakestSkills(p, 5)).toEqual(['shadow', 'matrix', 'number']);
+  });
+
+  test('n sınırına uyar (0/negatif → [], küçük n → ilk n beceri)', () => {
+    const p = newProfile();
+    p.pattern = { ability: 4.0, attempts: 2, correct: 2 };
+    p.memory = { ability: 1.1, attempts: 1, correct: 0 };
+    p.shadow = { ability: 1.8, attempts: 2, correct: 1 };
+    p.number = { ability: 2.5, attempts: 2, correct: 1 };
+
+    expect(weakestSkills(p, 0)).toEqual([]);
+    expect(weakestSkills(p, -2)).toEqual([]);
+    expect(weakestSkills(p, 1)).toEqual(['memory']);
+    expect(weakestSkills(p, 2)).toEqual(['memory', 'shadow']);
+    expect(weakestSkills(p, 3)).toEqual(['memory', 'shadow', 'number']);
   });
 });

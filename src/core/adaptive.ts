@@ -110,5 +110,17 @@ export function weakestSkill(profile: Profile, exclude: readonly Skill[] = []): 
   return tried.reduce((a, b) => (profile[b].ability < profile[a].ability ? b : a));
 }
 
+/**
+ * En az bir kez denenmiş beceriler içinde yeteneği en düşük `n` tanesi (artan sırada).
+ * Hiç denenmiş beceri yoksa (veya `n <= 0`) boş dizi döner.
+ * `exclude`: şu an çalışılamayan beceriler aday olmaz (`weakestSkill` ile tutarlı).
+ */
+export function weakestSkills(profile: Profile, n: number, exclude: readonly Skill[] = []): Skill[] {
+  if (n <= 0) return [];
+  return SKILLS.filter((s) => !exclude.includes(s) && profile[s].attempts > 0)
+    .sort((a, b) => profile[a].ability - profile[b].ability)
+    .slice(0, n);
+}
+
 /** 0-100 arayüz puanı. */
 export const masteryPercent = (ability: number) => Math.round(((ability - MIN) / (MAX - MIN)) * 100);

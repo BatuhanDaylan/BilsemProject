@@ -1,30 +1,24 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { GradePicker } from '@/components/GradePicker';
 import { ParentGate } from '@/components/ParentGate';
-import { TextField } from '@/components/TextField';
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
 import { Badge, Button, Card, LoadingState, ScreenTitle } from '@/components/ui';
-import { CHILD_NAME_MAX_LENGTH, validateChildInput, type ChildGrade } from '@/core/childForm';
+import { grantChildAdd } from '@/core/parentGate';
 import { listChildren, type Child } from '@/data/remote';
-import { useAddChild } from '@/hooks/useAddChild';
 import { useSession } from '@/state/session';
 
-/** "Kim çalışıyor?" — velinin çocukları; yeni çocuk ekleme (yalnızca takma ad + sınıf). */
+/** "Kim çalışıyor?" — velinin çocukları; yeni çocuk ekleme ekranına geçiş. */
 export default function Children() {
-  const { child: active, selectChild, signOut, session } = useSession();
-  const { landscape, width } = useLayout();
+  const { child: active, selectChild, signOut } = useSession();
+  const { width } = useLayout();
   const narrow = width < 420;
   const [list, setList] = useState<Child[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
-  const { busy, error, setError, submit } = useAddChild();
-  const [name, setName] = useState('');
-  const [grade, setGrade] = useState<ChildGrade>(1);
-  // Veli kapısından geçince yapılacak iş (veli paneli / çıkış); null → kapı kapalı.
+  // Veli kapısından geçince yapılacak iş (çocuk ekleme / çıkış); null → kapı kapalı.
   const [gated, setGated] = useState<(() => void) | null>(null);
   const behindGate = (action: () => void) => setGated(() => action);
   const activeRef = useRef(active);
@@ -67,18 +61,7 @@ export default function Children() {
 
   const choose = (c: Child) => {
     selectChild(c);
-    router.replace('/');
-  };
-
-  const submitAdd = () => {
-    if (busy) return;
-    const checked = validateChildInput(name, grade);
-    if (!checked.ok) return setError(checked.error);
-    setError(null);
-    const { name: childName, grade: childGrade } = checked.value;
-    behindGate(() => {
-      void submit(childName, childGrade);
-    });
+    router.dismissTo('/');
   };
 
   if (list !== null && list.length === 0) {
@@ -94,160 +77,116 @@ export default function Children() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView
-        style={styles.safe}
-        behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={[styles.page, narrow && styles.pageNarrow]}
-          keyboardShouldPersistTaps="handled"
-        >
-          <ScreenTitle
-            title="Kim çalışıyor?"
-            subtitle="Kendi kartına dokun, hemen başlayalım."
-            align="center"
-          />
+      <ScrollView contentContainerStyle={[styles.page, narrow ? styles.pageNarrow : null]}>
+        <ScreenTitle
+          title="Kim çalışıyor?"
+          subtitle="Kendi kartına dokun, hemen başlayalım."
+          align="center"
+        />
 
-          {list === null && !loadError ? (
-            <LoadingState message="Çocuk profilleri yükleniyor..." />
-          ) : null}
+        {list === null && !loadError ? (
+          <LoadingState message="Çocuk profilleri yükleniyor..." />
+        ) : null}
 
-          {list === null && loadError ? (
-            <Card style={styles.errorCard}>
-              <View accessibilityRole="alert" style={styles.errorCardBody}>
-                <Text style={styles.errorCardTitle}>Profiller yüklenemedi</Text>
-                <Text style={styles.error}>{loadError}</Text>
-              </View>
-              <Button title="Tekrar dene" variant="secondary" onPress={retryLoad} />
-            </Card>
-          ) : null}
-
-          {list !== null && loadError ? (
-            <View style={[styles.refreshBanner, narrow && styles.refreshBannerNarrow]}>
-              <View
-                accessibilityRole="alert"
-                accessibilityLiveRegion="polite"
-                style={[styles.refreshBannerBody, !narrow && styles.refreshBannerBodyWide]}
-              >
-                <Text style={styles.refreshBannerTitle}>Liste güncellenemedi</Text>
-                <Text style={styles.error}>{loadError}</Text>
-              </View>
-              <Button title="Tekrar dene" variant="ghost" onPress={retryLoad} />
+        {list === null && loadError ? (
+          <Card style={styles.errorCard}>
+            <View accessibilityRole="alert" style={styles.errorCardBody}>
+              <Text style={styles.errorCardTitle}>Profiller yüklenemedi</Text>
+              <Text style={styles.error}>{loadError}</Text>
             </View>
-          ) : null}
+            <Button title="Tekrar dene" variant="secondary" onPress={retryLoad} />
+          </Card>
+        ) : null}
 
-          {list !== null ? (
-            <View style={[styles.content, landscape && styles.contentLandscape]}>
-              <View style={[styles.kidsCol, landscape && styles.colHalf]}>
-                <View style={styles.grid}>
-                  {list.map((c) => {
-                    const isActive = c.id === active?.id;
-                    return (
-                      <Pressable
-                        key={c.id}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: isActive }}
-                        accessibilityLabel={`${c.name}, ${c.grade}. sınıf${isActive ? ', seçili' : ''}`}
-                        onPress={() => choose(c)}
-                        style={({ pressed }) => [
-                          styles.kid,
-                          narrow && styles.kidNarrow,
-                          isActive && styles.kidActive,
-                          pressed && styles.kidPressed,
-                        ]}
-                      >
-                        <View
-                          style={[styles.avatarWrap, isActive && styles.avatarWrapActive]}
-                          importantForAccessibility="no-hide-descendants"
-                          accessibilityElementsHidden
-                        >
-                          <Text style={styles.avatar}>
-                            {c.name.trim().charAt(0).toLocaleUpperCase('tr-TR')}
-                          </Text>
-                        </View>
-                        <Text style={styles.kidName} numberOfLines={1} ellipsizeMode="tail">
-                          {c.name}
-                        </Text>
-                        <Text style={styles.muted}>{c.grade}. sınıf</Text>
-                        {isActive ? <Badge label="Seçili" tone="primary" /> : null}
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-
-              <Card style={[styles.card, landscape && styles.colHalf]}>
-                <View style={styles.cardHead}>
-                  <Text style={styles.cardTitle}>Başka bir çocuk ekleyin</Text>
-                  <Text style={styles.privacy}>
-                    Çocuğunuzun yalnızca takma adını ve sınıfını saklıyoruz.
-                  </Text>
-                </View>
-
-                <TextField
-                  label="Adı veya takma adı"
-                  value={name}
-                  onChangeText={setName}
-                  maxLength={CHILD_NAME_MAX_LENGTH}
-                  placeholder="Örn. Ela"
-                  returnKeyType="done"
-                  onSubmitEditing={submitAdd}
-                />
-
-                <GradePicker value={grade} onChange={setGrade} />
-
-                {error ? (
-                  <View
-                    style={styles.errorBox}
-                    accessibilityRole="alert"
-                    accessibilityLiveRegion="polite"
-                  >
-                    <Text style={styles.error}>{error}</Text>
-                  </View>
-                ) : null}
-
-                <Button
-                  title={busy ? 'Ekleniyor...' : 'Ekle ve başla'}
-                  disabled={busy}
-                  onPress={busy ? () => {} : submitAdd}
-                />
-              </Card>
+        {list !== null && loadError ? (
+          <View style={[styles.refreshBanner, narrow ? styles.refreshBannerNarrow : null]}>
+            <View
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+              style={[styles.refreshBannerBody, !narrow ? styles.refreshBannerBodyWide : null]}
+            >
+              <Text style={styles.refreshBannerTitle}>Liste güncellenemedi</Text>
+              <Text style={styles.error}>{loadError}</Text>
             </View>
-          ) : null}
-
-          <View style={styles.footer}>
-            <Button
-              title="Veli paneli"
-              variant="secondary"
-              onPress={() => behindGate(() => router.push('/parent'))}
-            />
-            <View style={styles.accountRow}>
-              <Text style={styles.accountText} numberOfLines={1} ellipsizeMode="middle">
-                Veli hesabı: {session?.user.email}
-              </Text>
-              <Button
-                title="Çıkış yap"
-                variant="ghost"
-                onPress={() =>
-                  behindGate(() => {
-                    void signOut();
-                  })
-                }
-              />
-            </View>
+            <Button title="Tekrar dene" variant="ghost" onPress={retryLoad} />
           </View>
-          {gated ? (
-            <ParentGate
-              onPass={() => {
-                const action = gated;
-                setGated(null);
-                action();
-              }}
-              onCancel={() => setGated(null)}
+        ) : null}
+
+        {list !== null ? (
+          <View style={styles.content}>
+            <View style={styles.grid}>
+              {list.map((c) => {
+                const isActive = c.id === active?.id;
+                return (
+                  <Pressable
+                    key={c.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isActive }}
+                    accessibilityLabel={`${c.name}, ${c.grade}. sınıf${isActive ? ', seçili' : ''}`}
+                    onPress={() => choose(c)}
+                    style={({ pressed }) => [
+                      styles.kid,
+                      narrow ? styles.kidNarrow : null,
+                      isActive ? styles.kidActive : null,
+                      pressed ? styles.kidPressed : null,
+                    ]}
+                  >
+                    <View
+                      style={[styles.avatarWrap, isActive ? styles.avatarWrapActive : null]}
+                      importantForAccessibility="no-hide-descendants"
+                      accessibilityElementsHidden
+                    >
+                      <Text style={styles.avatar}>
+                        {c.name.trim().charAt(0).toLocaleUpperCase('tr-TR')}
+                      </Text>
+                    </View>
+                    <Text style={styles.kidName} numberOfLines={1} ellipsizeMode="tail">
+                      {c.name}
+                    </Text>
+                    <Text style={styles.muted}>{c.grade}. sınıf</Text>
+                    {isActive ? <Badge label="Seçili" tone="primary" /> : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Button
+              title="＋ Çocuk ekle"
+              variant="secondary"
+              onPress={() =>
+                behindGate(() => {
+                  grantChildAdd(Date.now());
+                  router.push('/child-add');
+                })
+              }
             />
-          ) : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
+          </View>
+        ) : null}
+
+        <View style={styles.footer}>
+          <Button
+            title="Çıkış yap"
+            variant="ghost"
+            onPress={() =>
+              behindGate(() => {
+                void signOut();
+              })
+            }
+          />
+        </View>
+      </ScrollView>
+
+      {gated ? (
+        <ParentGate
+          remember={false}
+          onPass={() => {
+            const action = gated;
+            setGated(null);
+            action();
+          }}
+          onCancel={() => setGated(null)}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -273,20 +212,6 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     gap: S.lg,
-  },
-  contentLandscape: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-  },
-  colHalf: {
-    flex: 1,
-    flexBasis: 0, // width: '100%' ile birlikte iki sütun taşmasın (cross-review)
-    minWidth: 0,
-  },
-  kidsCol: {
-    width: '100%',
-    alignItems: 'center',
   },
   grid: {
     flexDirection: 'row',
@@ -342,19 +267,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     maxWidth: '100%',
   },
-  card: {
-    width: '100%',
-    maxWidth: 480,
-  },
-  cardHead: {
-    gap: S.xs,
-  },
-  cardTitle: {
-    ...T.heading,
-  },
-  privacy: {
-    ...T.caption,
-  },
   errorCard: {
     width: '100%',
     maxWidth: 480,
@@ -397,14 +309,6 @@ const styles = StyleSheet.create({
     ...T.label,
     color: C.danger,
   },
-  errorBox: {
-    backgroundColor: C.dangerBg,
-    borderWidth: 1.5,
-    borderColor: C.danger,
-    borderRadius: R.md,
-    paddingHorizontal: S.md,
-    paddingVertical: S.sm,
-  },
   error: {
     ...T.caption,
     color: C.danger,
@@ -412,18 +316,7 @@ const styles = StyleSheet.create({
   },
   footer: {
     alignItems: 'center',
-    gap: S.sm,
     width: '100%',
-  },
-  accountRow: {
-    alignItems: 'center',
-    gap: S.xs,
-    maxWidth: '100%',
-  },
-  accountText: {
-    ...T.caption,
-    maxWidth: '100%',
-    textAlign: 'center',
   },
   muted: {
     ...T.caption,

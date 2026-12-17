@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { initialAttempt, isFinished, pickOption } from '@/core/attempts';
 import { MEMORIZE_PROMPT, questionSpeechText } from '@/core/speech';
 import type { Choice, Question } from '@/core/types';
 
@@ -36,7 +37,7 @@ import { describePathCell, PathGridView } from './stimuli/PathView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 import { Button } from './ui';
 
-function describeChoice(choice: Choice): string {
+export function describeChoice(choice: Choice): string {
   if (choice.type === 'figure') return describeFigure(choice.figure);
   if (choice.type === 'figures') return choice.figures.map((f) => describeFigure(f)).join(', ');
   if (choice.type === 'number') return String(choice.value);
@@ -137,23 +138,39 @@ export function ChoiceContent({
   return <GridView grid={choice.grid} size={size * 0.8} />;
 }
 
+/** Seçenek harfleri (deneme ve Cevaplarım ekranı). */
+export const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
+
+/** Doğru bulununca (iki şans modu) sonraki soruya kendiliğinden geçmeden önceki bekleme. */
+const AUTO_ADVANCE_MS = 900;
+
 /**
- * Tek soru. feedback=true (çalışma): seçince doğru/yanlış gösterir, "Devam" bekler.
- * feedback=false (deneme): seçince hemen onDone. Üst bileşen key={question.id} vermeli.
+ * Tek soru. Üst bileşen key={question.id} vermeli. onDone soru başına bir kez çağrılır.
+ * - mode='none' (deneme): seçince hemen onDone.
+ * - mode='reveal' (konu testi): seçince doğru/yanlış gösterir, "Devam" bekler.
+ * - mode='retry' (serbest çalışma, macera tarzı): iki şans; doğruda kendiliğinden geçer, iki yanlışta doğruyu gösterip
+ *   "Devam" bekler. onDone'a İLK denemenin sonucu gider.
+ * - mode='pick' (deneme, Plus tarzı): dokunma şıkkı seçer (değiştirilebilir), "İlerle" onaylar; doğru/yanlış gösterilmez.
+ *   Seçim onPick ile üst ekrana da bildirilir (süre dolunca seçili şık sayılsın diye).
  */
 export function QuestionCard({
   question,
-  feedback,
+  mode,
   soundOn,
   onSoundToggle,
   onDone,
+  onPick,
+  optionScale = 1,
 }: {
   question: Question;
-  feedback: boolean;
+  mode: 'none' | 'reveal' | 'retry' | 'pick';
+  /** Seçenek kartı üst sınırı çarpanı (konu testi sade başlıkla biraz büyük kart kullanır). */
+  optionScale?: number;
   /** Ses açık mı (açıksa soru otomatik okunur); ayar üst ekranda tutulur. */
   soundOn: boolean;
   onSoundToggle: (on: boolean) => void;
-  onDone: (correct: boolean) => void;
+  onDone: (correct: boolean, choice?: number | null) => void;
+  onPick?: (choice: number) => void;
 }) {
   const { width, landscape, unit } = useLayout();
   const speechText = questionSpeechText(question);
@@ -162,6 +179,7 @@ export function QuestionCard({
   const [memorizing, setMemorizing] = useState(memorizeMs > 0);
   const [remainingMs, setRemainingMs] = useState(memorizeMs);
   const [selected, setSelected] = useState<number | null>(null);
+  const [attempt, setAttempt] = useState(initialAttempt);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
@@ -179,12 +197,45 @@ export function QuestionCard({
     return () => clearInterval(id);
   }, [memorizeMs, memorizing]);
 
+  const retry = mode === 'retry';
+  const pick = mode === 'pick';
   const correct = selected === question.answerIndex;
+  const doneRef = useRef(false);
+  const confirmPick = () => {
+    if (selected === null || doneRef.current) return;
+    doneRef.current = true;
+    onDone(correct, selected);
+  };
   const choose = (i: number) => {
+    if (retry) return setAttempt((a) => pickOption(a, i, question.answerIndex));
+    if (pick) {
+      if (doneRef.current) return;
+      setSelected(i);
+      onPick?.(i);
+      return;
+    }
     if (selected !== null) return;
-    if (!feedback) return onDone(i === question.answerIndex);
+    if (mode === 'none') return onDone(i === question.answerIndex);
     setSelected(i);
   };
+
+  // İki şans modunda doğru bulununca kısa kutlamadan sonra kendiliğinden geç (bileşen kalkarsa zamanlayıcı iptal).
+  const onDoneRef = useRef(onDone);
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  });
+  useEffect(() => {
+    if (!retry || !attempt.solved) return;
+    const t = setTimeout(() => onDoneRef.current(attempt.firstTryCorrect === true), AUTO_ADVANCE_MS);
+    return () => clearTimeout(t);
+  }, [retry, attempt.solved, attempt.firstTryCorrect]);
+
+  const finished = pick ? false : retry ? isFinished(attempt) : selected !== null;
+  const wrongPicks = retry
+    ? attempt.wrong
+    : !pick && selected !== null && selected !== question.answerIndex
+      ? [selected]
+      : [];
 
   if (memorizing) {
     const secsLeft = Math.max(1, Math.ceil(remainingMs / 1000));
@@ -218,7 +269,7 @@ export function QuestionCard({
   const optGap = perRow === 3 ? 12 : 16;
   const optColW = twoCol ? (width - S.md * 2 - S.lg) / 2.2 : width - S.md * 2;
   const maxOptSize = (optColW - optGap * (perRow - 1)) / perRow;
-  const optSize = Math.max(64, Math.min(unit * (landscape ? 1.5 : 1.3), maxOptSize));
+  const optSize = Math.max(64, Math.min(unit * (landscape ? 1.5 : 1.3) * optionScale, maxOptSize));
   const hasFigureSeqOptions = question.options.some((o) => o.type === 'figures');
   const optW = hasFigureSeqOptions
     ? Math.min(maxOptSize, Math.max(optSize, unit * (landscape ? 1.9 : 1.8)))
@@ -231,7 +282,7 @@ export function QuestionCard({
   );
   const numScale = maxChoiceDigits >= 4 ? 0.25 : maxChoiceDigits === 3 ? 0.3 : maxChoiceDigits === 2 ? 0.38 : 0.42;
 
-  return (
+  const body = (
     // Kaydırılabilir: büyük seçeneklerle kısa ekranlarda "Devam" ekranın altında kesilmesin.
     <ScrollView
       ref={scrollRef}
@@ -251,27 +302,35 @@ export function QuestionCard({
           perRow={perRow}
           gap={optGap}
           render={(o, i) => {
-            const reveal = selected !== null;
             const isAnswer = i === question.answerIndex;
-            const isWrongPick = reveal && i === selected && !isAnswer;
-            const isRightReveal = reveal && isAnswer;
-            const isDimmed = reveal && !isAnswer && i !== selected;
+            const isWrongPick = wrongPicks.includes(i);
+            const isRightReveal = finished && isAnswer;
+            const isDimmed = finished && !isAnswer && !isWrongPick;
+            const disabled = finished || isWrongPick;
             return (
               <Pressable
                 key={i}
                 accessibilityRole="button"
-                accessibilityLabel={`Seçenek ${i + 1}: ${describeChoice(o)}`}
-                accessibilityState={{ selected: i === selected, disabled: reveal }}
+                accessibilityLabel={pick ? `${OPTION_LETTERS[i]} şıkkı: ${describeChoice(o)}` : `Seçenek ${i + 1}: ${describeChoice(o)}`}
+                accessibilityState={{ selected: retry ? isWrongPick || (attempt.solved && isAnswer) : i === selected, disabled }}
+                disabled={disabled}
                 onPress={() => choose(i)}
                 style={({ pressed }) => [
                   styles.option,
                   { width: optW, height: optH },
-                  pressed && !reveal && styles.optionPressed,
+                  pressed && !disabled && styles.optionPressed,
                   isRightReveal && styles.optionCorrect,
                   isWrongPick && styles.optionWrong,
+                  isWrongPick && retry && styles.optionFaded,
                   isDimmed && styles.optionDimmed,
+                  pick && i === selected && styles.optionSelected,
                 ]}
               >
+                {pick ? (
+                  <View style={[styles.letterBadge, i === selected ? styles.letterBadgeOn : null]}>
+                    <Text style={[styles.letter, i === selected ? styles.letterOn : null]}>{OPTION_LETTERS[i]}</Text>
+                  </View>
+                ) : null}
                 <ChoiceContent choice={o} size={optSize} width={optW} height={optH} numScale={numScale} />
                 {isRightReveal ? (
                   <View
@@ -300,7 +359,15 @@ export function QuestionCard({
           }}
         />
 
-        {selected !== null && (
+        {retry ? (
+          <RetryFeedback
+            attempt={attempt}
+            onContinue={() => onDone(false)}
+            onLayout={() => scrollRef.current?.scrollToEnd({ animated: true })}
+          />
+        ) : null}
+
+        {!retry && !pick && selected !== null && (
           <View
             style={styles.feedbackWrap}
             onLayout={() => scrollRef.current?.scrollToEnd({ animated: true })}
@@ -319,10 +386,64 @@ export function QuestionCard({
       </View>
     </ScrollView>
   );
+  if (!pick) return body;
+  // Deneme: "İlerle" ekranın altında sabit (telefonda kaydırmadan görünsün).
+  return (
+    <View style={styles.pickWrap}>
+      {body}
+      <View style={styles.pickFooter}>
+        <Button title="İlerle" onPress={confirmPick} disabled={selected === null} />
+      </View>
+    </View>
+  );
+}
+
+/** İki şans modunun alt bandı: "Tekrar dene!" / "Harika!" / "Buldun, aferin!" / doğru gösterildi + Devam. */
+function RetryFeedback({
+  attempt,
+  onContinue,
+  onLayout,
+}: {
+  attempt: typeof initialAttempt;
+  onContinue: () => void;
+  onLayout: () => void;
+}) {
+  if (!attempt.wrong.length && !attempt.solved) return null;
+  const tone = attempt.solved ? 'success' : attempt.revealed ? 'danger' : 'warm';
+  const text = attempt.solved
+    ? attempt.firstTryCorrect
+      ? 'Harika!'
+      : 'Buldun, aferin!'
+    : attempt.revealed
+      ? 'Doğrusu ✓ işaretli olan.'
+      : 'Tekrar dene!';
+  return (
+    <View style={styles.feedbackWrap} onLayout={onLayout}>
+      <View
+        accessibilityLiveRegion="polite"
+        style={[
+          styles.feedbackBanner,
+          tone === 'success' ? styles.feedbackCorrect : tone === 'danger' ? styles.feedbackWrong : styles.feedbackRetry,
+        ]}
+      >
+        <Text
+          style={[
+            styles.feedback,
+            { color: tone === 'success' ? C.success : tone === 'danger' ? C.danger : C.warmText },
+          ]}
+        >
+          {text}
+        </Text>
+      </View>
+      {attempt.revealed ? <Button title="Devam" onPress={onContinue} /> : null}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-  body: { flexGrow: 1, gap: S.lg, paddingBottom: S.lg },
+  body: { flexGrow: 1, gap: S.lg, paddingBottom: S.lg, paddingTop: S.sm },
+  pickWrap: { flex: 1 },
+  pickFooter: { paddingTop: S.sm, width: '100%', maxWidth: 520, alignSelf: 'center' },
   memorizeBody: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: S.lg, paddingVertical: S.md },
   center: { alignItems: 'center', justifyContent: 'center', gap: 20 },
   promptRow: {
@@ -398,6 +519,33 @@ const styles = StyleSheet.create({
   optionDimmed: {
     opacity: 0.45,
   },
+  optionFaded: {
+    opacity: 0.55,
+  },
+  optionSelected: {
+    borderColor: C.primary,
+    borderWidth: 4,
+    borderBottomWidth: 6,
+    backgroundColor: C.primarySoft,
+  },
+  // Köşenin dışında (✓/✕ işaretinin karşı köşesi): ızgara/şekli örtmesin.
+  letterBadge: {
+    position: 'absolute',
+    top: -10,
+    left: -10,
+    zIndex: 1,
+    width: 28,
+    height: 28,
+    borderRadius: R.pill,
+    backgroundColor: C.card,
+    borderWidth: 2,
+    borderColor: C.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  letterBadgeOn: { backgroundColor: C.primary, borderColor: C.primary },
+  letter: { fontSize: 14, lineHeight: 18, fontWeight: '800', color: C.muted },
+  letterOn: { color: C.primaryText },
   mark: {
     // Kartın köşesinin dışında: içerideki ızgara/şekli örtmesin.
     position: 'absolute',
@@ -425,5 +573,6 @@ const styles = StyleSheet.create({
   },
   feedbackCorrect: { backgroundColor: C.successBg, borderColor: C.success },
   feedbackWrong: { backgroundColor: C.dangerBg, borderColor: C.danger },
+  feedbackRetry: { backgroundColor: C.warmSoft, borderColor: C.warm },
   feedback: { fontSize: 18, lineHeight: 24, fontWeight: '700', textAlign: 'center' },
 });

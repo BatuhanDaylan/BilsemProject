@@ -1,6 +1,6 @@
 import { newProfile, targetDifficulty, type Profile } from '../adaptive';
 import { type BankQuestion } from '../bank';
-import { nextQuestion, parseLevel } from '../next';
+import { nextQuestion, nextTopicQuestion, parseLevel } from '../next';
 import { mulberry32 } from '../random';
 import { PROCEDURAL_SKILLS, SKILLS, type Skill } from '../types';
 
@@ -110,5 +110,68 @@ describe('nextQuestion sabit zorluk ve uyarlamalı davranış', () => {
       const q = nextQuestion(rng, high, [], [], 'pattern', invalid);
       expect(q.difficulty).toBe(targetDifficulty(high[q.skill].ability));
     }
+  });
+});
+
+describe('nextTopicQuestion', () => {
+  const makeVerbalBank = (count: number): BankQuestion[] =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `v${i}`,
+      skill: 'verbal',
+      difficulty: (i % 5) + 1,
+      instruction: `Sözel soru ${i}`,
+      content: `Metin ${i}`,
+      options: ['A', 'B', 'C', 'D'],
+      answerIndex: 0,
+      explanation: 'Açıklama',
+    }));
+
+  test('prosedürel becerilerde 200 tohumun tamamında yalnız seçilen beceriyi üretir', () => {
+    for (const skill of ['pattern', 'rotation', 'memory'] as const) {
+      for (let seed = 1; seed <= 200; seed++) {
+        const step = seed % 10;
+        const q = nextTopicQuestion(mulberry32(seed), [], [], skill, step);
+        expect(q.skill).toBe(skill);
+        if (step <= 2) expect([1, 2]).toContain(q.difficulty);
+        else if (step <= 5) expect(q.difficulty).toBe(3);
+        else expect([4, 5]).toContain(q.difficulty);
+      }
+    }
+  });
+
+  test('step 0 sorusunun zorluğu ≤2, step 9 sorusunun zorluğu ≥4 olur', () => {
+    const bank = makeVerbalBank(10);
+    for (let seed = 1; seed <= 50; seed++) {
+      const qEasy = nextTopicQuestion(mulberry32(seed), [], [], 'pattern', 0);
+      expect(qEasy.difficulty).toBeLessThanOrEqual(2);
+
+      const qHard = nextTopicQuestion(mulberry32(seed), [], [], 'pattern', 9);
+      expect(qHard.difficulty).toBeGreaterThanOrEqual(4);
+
+      const qVerbalEasy = nextTopicQuestion(mulberry32(seed), bank, [], 'verbal', 0);
+      expect(qVerbalEasy.difficulty).toBeLessThanOrEqual(2);
+
+      const qVerbalHard = nextTopicQuestion(mulberry32(seed), bank, [], 'verbal', 9);
+      expect(qVerbalHard.difficulty).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  test('10 soruluk küçük bankayla verbal konusunda 200 tohumda yalnız verbal döner ve 10 soruda tekrar etmez', () => {
+    const bank = makeVerbalBank(10);
+
+    for (let seed = 1; seed <= 200; seed++) {
+      const q = nextTopicQuestion(mulberry32(seed), bank, [], 'verbal', seed % 10);
+      expect(q.skill).toBe('verbal');
+    }
+
+    const recent: string[] = [];
+    const rng = mulberry32(77);
+    const ids = new Set<string>();
+    for (let i = 0; i < 10; i++) {
+      const q = nextTopicQuestion(rng, bank, recent, 'verbal', i);
+      expect(q.skill).toBe('verbal');
+      ids.add(q.id);
+    }
+    expect(ids.size).toBe(10);
   });
 });
