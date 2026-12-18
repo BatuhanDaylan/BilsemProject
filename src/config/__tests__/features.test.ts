@@ -1,5 +1,7 @@
+import { LESSONS, type LessonSlide } from '../../content/lessons';
 import {
   FEATURES,
+  hasLesson,
   isGuestLoginEnabled,
   isQuickLoginEnabled,
   quickLoginMethods,
@@ -63,6 +65,10 @@ describe('FEATURES', () => {
   it('misafir girişi arka uç hazır olana kadar kapalı', () => {
     expect(FEATURES.guestLogin).toBe(false);
   });
+
+  it('konu anlatımı düğmesi varsayılan olarak kapalı', () => {
+    expect(FEATURES.topicLessons).toBe('off');
+  });
 });
 
 describe('isGuestLoginEnabled', () => {
@@ -73,5 +79,26 @@ describe('isGuestLoginEnabled', () => {
   it('anahtar açılınca true, kapalıyken false döner', () => {
     expect(isGuestLoginEnabled({ ...FEATURES, guestLogin: true })).toBe(true);
     expect(isGuestLoginEnabled({ ...FEATURES, guestLogin: false })).toBe(false);
+  });
+});
+
+describe('hasLesson', () => {
+  const sampleSlide: LessonSlide = { title: 'Başlık', text: 'Örnek anlatım.' };
+
+  it('anahtar kapalıyken içerik olsa bile false döner', () => {
+    expect(hasLesson({ ...FEATURES, topicLessons: 'off' }, 'pattern', { pattern: [sampleSlide] })).toBe(false);
+    expect(hasLesson(FEATURES, 'pattern', LESSONS)).toBe(false);
+  });
+
+  it('anahtar açıkken içerik yoksa veya liste boşsa false döner', () => {
+    const on: Features = { ...FEATURES, topicLessons: 'on' };
+    expect(hasLesson(on, 'pattern', {})).toBe(false);
+    expect(hasLesson(on, 'pattern', { pattern: [] })).toBe(false);
+    expect(hasLesson(on, 'pattern', { shadow: [sampleSlide] })).toBe(false);
+  });
+
+  it('anahtar açık ve en az bir slayt varsa true döner', () => {
+    const on: Features = { ...FEATURES, topicLessons: 'on' };
+    expect(hasLesson(on, 'pattern', { pattern: [sampleSlide] })).toBe(true);
   });
 });

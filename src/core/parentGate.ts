@@ -85,3 +85,22 @@ export const isParentVerified = (now: number): boolean => verifiedUntil !== null
 export const clearParentVerification = (): void => {
   verifiedUntil = null;
 };
+
+/**
+ * Kısa süreli çocuk ekleme izni: zaten kapılı bir yerden (Çocuk değiştir penceresi veya "Kim çalışıyor?")
+ * `/child-add` ekranına geçilirken verilir; veli paneli onayından (`verifiedUntil`) tamamen bağımsızdır.
+ */
+export const CHILD_ADD_GRANT_TTL_MS = 2 * 60 * 1000;
+
+let childAddGrantUntil: number | null = null;
+
+export const grantChildAdd = (now: number): void => {
+  childAddGrantUntil = now + CHILD_ADD_GRANT_TTL_MS;
+};
+
+export const hasChildAddGrant = (now: number): boolean =>
+  childAddGrantUntil !== null && now < childAddGrantUntil;
+
+export const clearChildAddGrant = (): void => {
+  childAddGrantUntil = null;
+};

@@ -12,7 +12,9 @@ export function useSoundSetting(
   grade: number | null | undefined,
 ): { on: boolean; loaded: boolean; setOn: (on: boolean) => void } {
   const [stored, setStored] = useState<{ childId: string; raw: string | null } | null>(null);
-  const [chosen, setChosen] = useState<boolean | null>(null);
+  // Bu oturumda seçilen değer de çocuğa bağlı: aynı ekranda çocuk değişince öncekinin seçimi görünmesin.
+  const [picked, setPicked] = useState<{ childId: string; on: boolean } | null>(null);
+  const chosen = childId && picked?.childId === childId ? picked.on : null;
 
   useEffect(() => {
     if (!childId) return;
@@ -30,8 +32,9 @@ export function useSoundSetting(
   const on = chosen ?? (current ? parseSoundSetting(current.raw, grade) : false);
 
   const setOn = (value: boolean) => {
-    setChosen(value);
-    if (childId) void saveSound(childId, value);
+    if (!childId) return;
+    setPicked({ childId, on: value });
+    void saveSound(childId, value);
   };
 
   return { on, loaded, setOn };

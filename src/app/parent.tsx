@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ChangePasswordCard } from '@/components/ChangePasswordCard';
 import { DailyBars } from '@/components/DailyBars';
 import { confirmDestructive, notify } from '@/components/dialogs';
 import { ParentGate } from '@/components/ParentGate';
@@ -12,12 +11,12 @@ import { Badge, Button, Card, LoadingState, ScreenTitle, SkillBars } from '@/com
 import { isSkillVisible } from '@/core/bank';
 import type { Profile } from '@/core/adaptive';
 import { afterChildDeleted } from '@/core/deletion';
-import { clearParentVerification, isParentVerified } from '@/core/parentGate';
+import { isParentVerified } from '@/core/parentGate';
 import { buildReport, type RawReport, type Trend } from '@/core/report';
-import { clearAllProfiles, clearProfile } from '@/core/storage';
+import { clearProfile } from '@/core/storage';
 import { SKILL_LABELS } from '@/core/types';
-import { forgetOutbox, purgeChildFromOutbox } from '@/data/outbox';
-import { deleteChild, deleteMyAccount, endLocalSession, fetchProfile, fetchReport, fetchVariantStats, listChildren, type Child } from '@/data/remote';
+import { purgeChildFromOutbox } from '@/data/outbox';
+import { deleteChild, fetchProfile, fetchReport, fetchVariantStats, listChildren, type Child } from '@/data/remote';
 import { weakVariants, type VariantStats } from '@/core/variantStats';
 import { variantLabel } from '@/core/variants';
 import { useBank } from '@/state/bank';
@@ -35,7 +34,7 @@ const TREND_COLOR: Record<Exclude<Trend, null>, string> = {
   flat: C.muted,
 };
 
-/** Veli paneli: sayılar sunucuda cevap günlüğünden hesaplanır (tüm cihazlar dahil). */
+/** Gelişim raporu: sayılar sunucuda cevap günlüğünden hesaplanır (tüm cihazlar dahil). */
 export default function Parent() {
   const { child: active, selectChild, clearPendingChild, session } = useSession();
   const userId = session?.user.id ?? null;
@@ -157,40 +156,13 @@ export default function Parent() {
     );
   };
 
-  const removeAccount = () => {
-    if (deleting) return;
-    confirmDestructive(
-      'Hesabınız silinsin mi?',
-      'Veli hesabınız, tüm çocuk profilleri ve çalışma verileri kalıcı olarak silinir. Bu işlem geri alınamaz.',
-      'Hesabı sil',
-      async () => {
-        setDeleting(true);
-        try {
-          await deleteMyAccount();
-        } catch {
-          setDeleting(false);
-          return notify('Hesap silinemedi', 'İnternet bağlantınızı kontrol edip tekrar deneyin.');
-        }
-        // Sunucuda her şey silindi; cihazda kalan önbellek, bekletilen çocuk ve kuyruk da gitsin.
-        // Önce bekletilen çocuğu ve seçimi bırak ki ilerleme senkronu/bootstrap eski veriyi geri yazmasın.
-        await clearPendingChild().catch(() => {});
-        clearParentVerification();
-        selectChild(null);
-        await clearAllProfiles();
-        if (userId) await forgetOutbox(userId);
-        await endLocalSession(); // oturum kapanınca kök düzen giriş ekranına götürür
-        notify('Hesabınız silindi', 'Tüm verileriniz kalıcı olarak silindi.');
-      },
-    );
-  };
-
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={[styles.page, narrow && styles.pageNarrow]}>
         <View style={styles.header}>
           <View style={styles.headerTitle}>
             <ScreenTitle
-              title="Veli paneli"
+              title="Gelişim raporu"
               subtitle={child ? `${child.name} · ${child.grade}. sınıf ilerleme özeti` : 'Haftalık çalışma ve beceri özeti'}
               subtitleNumberOfLines={2}
             />
@@ -357,23 +329,16 @@ export default function Parent() {
           </>
         ) : null}
 
-        {session?.user.email ? <ChangePasswordCard email={session.user.email} disabled={deleting} /> : null}
-
-        {children ? (
+        {child ? (
           <Card>
-            <Text style={styles.cardTitle}>Hesap ve veriler</Text>
-            <Text style={styles.body}>
-              Silinen veriler geri getirilemez. Hesabı silmek tüm çocuk profillerini de siler.
-            </Text>
-            {child ? (
-              <Button
-                title={`${child.name} profilini sil`}
-                variant="secondary"
-                disabled={deleting}
-                onPress={() => removeChild(child)}
-              />
-            ) : null}
-            <Button title="Hesabımı sil" variant="ghost" disabled={deleting} onPress={removeAccount} />
+            <Text style={styles.cardTitle}>Profil</Text>
+            <Text style={styles.body}>Silinen veriler geri getirilemez.</Text>
+            <Button
+              title={`${child.name} profilini sil`}
+              variant="secondary"
+              disabled={deleting}
+              onPress={() => removeChild(child)}
+            />
           </Card>
         ) : null}
       </ScrollView>

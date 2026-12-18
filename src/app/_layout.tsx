@@ -42,12 +42,18 @@ function RootNavigator() {
                 "ilk erişilebilir ekran" seçimi belgelenmemiş ve /parent'a düşüyordu. */}
             <Stack.Screen name="index" />
             <Stack.Protected guard={hasChild}>
-              <Stack.Screen name="study" />
+              <Stack.Screen name="study" options={UP} />
+              <Stack.Screen name="topic" options={UP} />
               <Stack.Screen name="practice" />
-              <Stack.Screen name="exam" options={{ gestureEnabled: false }} />
-              <Stack.Screen name="results" />
+              <Stack.Screen name="exam-intro" options={UP} />
+              <Stack.Screen name="exam" options={{ ...UP, gestureEnabled: false }} />
+              <Stack.Screen name="exam-review" options={UP} />
+              <Stack.Screen name="results" options={UP} />
+              <Stack.Screen name="settings" />
+              <Stack.Screen name="password" />
             </Stack.Protected>
             <Stack.Screen name="children" />
+            <Stack.Screen name="child-add" options={UP} />
             <Stack.Screen name="parent" />
           </Stack.Protected>
           {/* Yeni veli (giriş öncesi) + çocuksuz giriş yapmış veli; çocuk seçilince otomatik kapanır. */}
@@ -79,6 +85,10 @@ function toDeviceKind(type: Device.DeviceType): DeviceKind {
   if (type === Device.DeviceType.TABLET) return 'tablet';
   return 'other';
 }
+
+/** Çalışma ekranları (durak, konu, deneme, sonuç) alttan açılır: yandan kayma çocuğa "başka sayfaya geçtim" hissi veriyordu
+ * (kullanıcı isteği 2026-12-17). */
+const UP = { animation: 'slide_from_bottom' } as const;
 
 export default function RootLayout() {
   // Telefonları dikeyde kilitle, tabletleri (BİLSEM sınavı yatay uygulanır) serbest bırak.

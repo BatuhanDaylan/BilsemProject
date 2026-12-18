@@ -11,7 +11,11 @@ const ADD_ERROR = 'Profil eklenemedi. Ad 1-30 karakter olmalı; bağlantınızı
  * Çocuk profili ekleme kancası: doğrulama, çift dokunma koruması, sunucuya kayıt,
  * aktif çocuk seçimi, bekletilen çocuğun temizlenmesi ve ana sayfaya geçiş tek yerde.
  */
-export function useAddChild() {
+/**
+ * `goHome`: eklendikten sonra ana sayfaya dönüş. Varsayılan `replace`; /children ekranı (Ayarlar/Profil'den açılabilir)
+ * `dismissTo` verir ki yığında eski ana sayfa + Ayarlar kalmasın.
+ */
+export function useAddChild(goHome: () => void = () => router.replace('/')) {
   const { selectChild, clearPendingChild } = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +35,7 @@ export function useAddChild() {
       const created = await addChild(checked.value.name, checked.value.grade);
       selectChild(created);
       await clearPendingChild().catch(() => {});
-      router.replace('/');
+      goHome();
       return true;
     } catch {
       busyRef.current = false;

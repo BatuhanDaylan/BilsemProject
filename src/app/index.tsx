@@ -1,24 +1,180 @@
-import { Image } from 'expo-image';
-import { Redirect, router, type Href } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Redirect, router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import {
+  AppState,
+  Animated,
+  BackHandler,
+  Easing,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
-import { Badge, Button, Card, LoadingState, ScreenTitle, SkillBars } from '@/components/ui';
-import { weakestSkill } from '@/core/adaptive';
+import { AdventurePath } from '@/components/AdventurePath';
+import { afterModalClose, ChildSwitchSheet } from '@/components/ChildSwitchSheet';
+import { ExamTab } from '@/components/ExamTab';
+import type { MainTab } from '@/components/HomeIcons';
+import { HomeTopBar } from '@/components/HomeTopBar';
+import { MainTabBar } from '@/components/MainTabBar';
+import { MissionCard } from '@/components/MissionCard';
+import { ParentGate } from '@/components/ParentGate';
+import { ProfileTab } from '@/components/ProfileTab';
+import { C, S, T, useLayout } from '@/components/theme';
+import { TopicsTab } from '@/components/TopicsTab';
+import { Badge, Button, Card, LoadingState, ScreenTitle } from '@/components/ui';
+import { useReduceMotion } from '@/components/useReduceMotion';
+import { istanbulDayKey } from '@/core/dailyGoal';
+import { currentDayStreak } from '@/core/dayStreak';
 import { homeGateDecision, retryPendingMessage } from '@/core/homeGate';
-import { SKILL_LABELS } from '@/core/types';
+import { buildHomeSummary } from '@/core/homeSummary';
+import { totalStars } from '@/core/profileStats';
+import { useBank } from '@/state/bank';
 import { useProgress } from '@/state/progress';
 import { useSession } from '@/state/session';
 
+const TAB_ORDER: readonly MainTab[] = ['home', 'topics', 'exam', 'profile'];
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+type GateTarget = '/parent' | 'sheet';
+
 export default function Home() {
-  const { profile, ready } = useProgress();
+  const { profile, dailyReady, ready, streak, topicStars, examBest, adventure, missionCounts } = useProgress();
   const { child, bootstrap, retryBootstrap, signOut } = useSession();
+  const bank = useBank();
   const { landscape, width } = useLayout();
+  const reduceMotion = useReduceMotion();
   const [signingOut, setSigningOut] = useState(false);
+  const [gateTarget, setGateTarget] = useState<GateTarget | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<MainTab>('home');
+  const [now, setNow] = useState(() => new Date());
+  const [tabOpacity] = useState(() => new Animated.Value(1));
+  const [tabShiftX] = useState(() => new Animated.Value(0));
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const reduceMotionRef = useRef(reduceMotion);
+  const tabAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+  const focusRafRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
+
   const narrow = width < 420;
   const tiny = width < 380;
+
+  const decision = homeGateDecision(child !== null, bootstrap);
+  const shellVisible = decision.kind === 'home' && child !== null && ready;
+
+  // Uygulama arka plandan dönünce günü tazele: gece açık kalan ana sayfa sabah dünkü sayacı göstermesin.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setNow(new Date());
+    });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    reduceMotionRef.current = reduceMotion;
+    if (reduceMotion) {
+      tabAnimRef.current?.stop();
+      tabAnimRef.current = null;
+      tabOpacity.setValue(1);
+      tabShiftX.setValue(0);
+    }
+  }, [reduceMotion, tabOpacity, tabShiftX]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (focusRafRef.current !== null) {
+        cancelAnimationFrame(focusRafRef.current);
+        focusRafRef.current = null;
+      }
+      tabAnimRef.current?.stop();
+      tabAnimRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!shellVisible) {
+      tabAnimRef.current?.stop();
+      tabAnimRef.current = null;
+      tabOpacity.setValue(1);
+      tabShiftX.setValue(0);
+    }
+  }, [shellVisible, tabOpacity, tabShiftX]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (focusRafRef.current !== null) cancelAnimationFrame(focusRafRef.current);
+      focusRafRef.current = requestAnimationFrame(() => {
+        focusRafRef.current = null;
+        if (!mountedRef.current) return;
+        setNow(new Date());
+      });
+      return () => {
+        if (focusRafRef.current !== null) {
+          cancelAnimationFrame(focusRafRef.current);
+          focusRafRef.current = null;
+        }
+      };
+    }, []),
+  );
+
+  const selectTab = useCallback(
+    (nextTab: MainTab) => {
+      if (nextTab === activeTab) {
+        scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotionRef.current });
+        return;
+      }
+      const dir = TAB_ORDER.indexOf(nextTab) > TAB_ORDER.indexOf(activeTab) ? 1 : -1;
+      setActiveTab(nextTab);
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+
+      tabAnimRef.current?.stop();
+      tabAnimRef.current = null;
+
+      if (reduceMotionRef.current) {
+        tabOpacity.setValue(1);
+        tabShiftX.setValue(0);
+        return;
+      }
+
+      tabOpacity.setValue(0);
+      tabShiftX.setValue(dir * 16);
+      const anim = Animated.parallel([
+        Animated.timing(tabOpacity, {
+          toValue: 1,
+          duration: 185,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.spring(tabShiftX, {
+          toValue: 0,
+          speed: 20,
+          bounciness: 3,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ]);
+      tabAnimRef.current = anim;
+      anim.start();
+    },
+    [activeTab, tabOpacity, tabShiftX],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'android') return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (shellVisible && gateTarget === null && !sheetOpen && activeTab !== 'home') {
+          selectTab('home');
+          return true;
+        }
+        return false;
+      });
+      return () => sub.remove();
+    }, [activeTab, gateTarget, selectTab, sheetOpen, shellVisible]),
+  );
 
   const handleSignOut = async () => {
     if (signingOut) return;
@@ -30,12 +186,11 @@ export default function Home() {
     }
   };
 
-  const decision = homeGateDecision(child !== null, bootstrap);
   if (decision.kind === 'redirect') return <Redirect href={decision.href} />;
   if (decision.kind === 'retry_load') {
     return (
       <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={[styles.gatePage, narrow && styles.pageNarrow]}>
+        <ScrollView contentContainerStyle={[styles.gatePage, narrow ? styles.pageNarrow : null]}>
           <Card style={styles.gateCard}>
             <View style={styles.gateBadgeWrap}>
               <Badge label="Bağlantı hatası" tone="danger" />
@@ -65,7 +220,7 @@ export default function Home() {
   if (decision.kind === 'retry_pending') {
     return (
       <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={[styles.gatePage, narrow && styles.pageNarrow]}>
+        <ScrollView contentContainerStyle={[styles.gatePage, narrow ? styles.pageNarrow : null]}>
           <Card style={styles.gateCard}>
             <View style={styles.gateBadgeWrap}>
               <Badge label="Hesap oluşturuldu" tone="success" />
@@ -94,7 +249,7 @@ export default function Home() {
       </SafeAreaView>
     );
   }
-  if (!ready) {
+  if (!ready || !dailyReady) {
     return (
       <SafeAreaView style={styles.safe}>
         <LoadingState message="Beceri haritan hazırlanıyor..." />
@@ -102,86 +257,122 @@ export default function Home() {
     );
   }
 
-  const weak = weakestSkill(profile);
-  const totalAttempts = Object.values(profile).reduce((sum, s) => sum + s.attempts, 0);
-  const mascotMessage = weak
-    ? `Bugün biraz ${SKILL_LABELS[weak]} çalışalım mı? Birlikte çok iyi gideceğiz.`
-    : 'Hadi birlikte başlayalım! Önce seni biraz tanıyalım.';
+  const summary = buildHomeSummary(profile, bank.length);
+  const streakDays = currentDayStreak(streak, istanbulDayKey(now));
+  // Ana sayfa üst çubuğu ve Profil aynı toplamı göstersin (durak + konu testi + deneme).
+  const allStars = totalStars(topicStars, adventure, examBest);
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <ScrollView
-        contentContainerStyle={[
-          styles.page,
-          narrow && styles.pageNarrow,
-          landscape && styles.row,
-        ]}
+        ref={scrollRef}
+        style={styles.scroll}
+        contentContainerStyle={[styles.page, narrow ? styles.pageNarrow : null]}
       >
-        <View style={[styles.col, landscape && styles.colLandscape]}>
-          <View style={styles.hero}>
-            <Image
-              source={require('@/assets/images/maskot.png')}
-              contentFit="contain"
-              accessible
-              accessibilityLabel="Bilsem maskotu"
-              style={[styles.mascot, tiny && styles.mascotSmall]}
-            />
-            <View style={styles.bubble}>
-              <Text style={styles.greeting} numberOfLines={2} ellipsizeMode="tail">
-                Merhaba, {child.name}!
-              </Text>
-              <Text style={styles.bubbleText}>{mascotMessage}</Text>
-            </View>
-          </View>
+        {activeTab === 'profile' ? null : activeTab === 'topics' ? (
+          <ScreenTitle title="Konular" subtitle="Bir konu seç, testini çöz, yıldızları topla." />
+        ) : activeTab === 'exam' ? (
+          <ScreenTitle title="Deneme" subtitle="Gerçek sınav gibi dene." />
+        ) : (
+          <HomeTopBar
+            childName={child.name}
+            grade={child.grade}
+            streak={streakDays}
+            stars={allStars}
+            compact={tiny}
+          />
+        )}
 
-          <Card style={styles.actionCard}>
-            <Text style={styles.actionLead}>Nereden başlamak istersin?</Text>
-            <View style={styles.actions}>
-              <Button title="Çalış" onPress={() => router.push('/study')} />
-              <Button
-                title="Konu ve zorluk seç"
-                variant="ghost"
-                onPress={() => router.push('/practice' as Href)}
-              />
-              <Button title="Deneme Sınavı" variant="secondary" onPress={() => router.push('/exam')} />
-            </View>
-          </Card>
-        </View>
-
-        <Card style={[styles.col, landscape && styles.colLandscape]}>
-          <View style={styles.mapHeader}>
-            <View style={styles.mapTitleWrap}>
-              <ScreenTitle
-                title="Beceri haritan"
-                subtitle={
-                  totalAttempts > 0
-                    ? 'Çözdükçe beceri çubukların dolacak.'
-                    : 'İlk sorularını çözdüğünde beceri çubukların dolmaya başlayacak.'
+        <Animated.View
+          style={[
+            styles.tabContent,
+            { opacity: tabOpacity, transform: [{ translateX: tabShiftX }] },
+          ]}
+        >
+          {activeTab === 'home' ? (
+            <View style={styles.homeWrap}>
+              <AdventurePath
+                adventure={adventure}
+                onOpenStop={(n) => router.push({ pathname: '/study', params: { stop: String(n) } })}
+                header={
+                  <MissionCard
+                    now={now}
+                    missionCounts={missionCounts}
+                    compact={tiny || (landscape && width < 760)}
+                  />
                 }
               />
             </View>
-            <View style={styles.gradeBadgeWrap}>
-              <Badge label={`${child.grade}. sınıf`} tone="accent" />
-            </View>
-          </View>
-          <SkillBars profile={profile} highlight={weak} />
-          <View style={styles.switchWrap}>
-            <Button title="Çocuk değiştir" variant="ghost" onPress={() => router.push('/children')} />
-          </View>
-        </Card>
+          ) : null}
+
+          {activeTab === 'topics' ? (
+            <TopicsTab
+              key={child.id}
+              landscape={landscape}
+              narrow={narrow}
+              onOpenTopic={(skill) => router.push({ pathname: '/topic', params: { skill } })}
+            />
+          ) : null}
+
+          {activeTab === 'exam' ? (
+            <ExamTab
+              landscape={landscape}
+              narrow={narrow}
+              onOpenExam={(n) => router.push({ pathname: '/exam-intro', params: { n: String(n) } })}
+            />
+          ) : null}
+
+          {activeTab === 'profile' ? (
+            <ProfileTab
+              key={child.id}
+              childName={child.name}
+              grade={child.grade}
+              summary={summary}
+              streakDays={streakDays}
+              totalStars={allStars}
+              currentStop={adventure.reached}
+              landscape={landscape}
+              narrow={narrow}
+              onOpenSettings={() => router.push('/settings')}
+              onSwitchChild={() => setGateTarget('sheet')}
+              onOpenParent={() => setGateTarget('/parent')}
+            />
+          ) : null}
+        </Animated.View>
       </ScrollView>
+
+      <MainTabBar active={activeTab} landscape={landscape} onSelect={selectTab} />
+
+      {gateTarget !== null ? (
+        <ParentGate
+          remember={gateTarget === '/parent'}
+          onPass={() => {
+            const target = gateTarget;
+            setGateTarget(null);
+            if (target === 'sheet') afterModalClose(() => setSheetOpen(true));
+            else router.push(target);
+          }}
+          onCancel={() => setGateTarget(null)}
+        />
+      ) : null}
+
+      <ChildSwitchSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
+  safe: {
+    flex: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
   page: {
     padding: S.lg,
     paddingBottom: S.xl,
     gap: S.lg,
     flexGrow: 1,
-    justifyContent: 'center',
     maxWidth: 1040,
     width: '100%',
     alignSelf: 'center',
@@ -189,79 +380,18 @@ const styles = StyleSheet.create({
   pageNarrow: {
     padding: S.md,
     paddingBottom: S.xl,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  col: {
-    flex: 1,
     gap: S.md,
-    maxWidth: 520,
-    alignSelf: 'center',
+  },
+  tabContent: {
     width: '100%',
   },
-  colLandscape: {
-    flexBasis: 0,
-    minWidth: 0,
-  },
-  hero: {
-    flexDirection: 'row',
+  homeWrap: {
+    width: '100%',
     alignItems: 'center',
     gap: S.md,
-  },
-  mascot: {
-    width: 108,
-    height: 108,
-    flexShrink: 0,
-  },
-  mascotSmall: {
-    width: 88,
-    height: 88,
-  },
-  bubble: {
-    flex: 1,
-    minWidth: 0,
-    backgroundColor: C.card,
-    borderRadius: R.xl,
-    borderWidth: 2,
-    borderColor: C.border,
-    padding: S.md,
-    gap: S.xs,
-    ...SHADOW.card,
-  },
-  greeting: {
-    ...T.title,
-  },
-  bubbleText: {
-    ...T.body,
-    color: C.muted,
-  },
-  actionCard: {
-    gap: S.md,
-  },
-  actionLead: {
-    ...T.heading,
-    textAlign: 'center',
   },
   actions: {
     gap: S.sm,
-  },
-  mapHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: S.sm,
-  },
-  mapTitleWrap: {
-    flex: 1,
-    minWidth: 0,
-  },
-  gradeBadgeWrap: {
-    flexShrink: 0,
-  },
-  switchWrap: {
-    alignItems: 'center',
   },
   gatePage: {
     flexGrow: 1,

@@ -30,7 +30,16 @@ import { Button, Card } from './ui';
  * Veli kapısı penceresi: yetişkin işlemlerinden (veli paneli, çıkış, çocuk ekleme) önce bir çarpma sorar.
  * Yalnızca gösterileceği zaman bağlanmalı ({gate ? <ParentGate/> : null}) → her açılışta yeni soru.
  */
-export function ParentGate({ onPass, onCancel }: { onPass: () => void; onCancel: () => void }) {
+export function ParentGate({
+  onPass,
+  onCancel,
+  remember = true,
+}: {
+  onPass: () => void;
+  onCancel: () => void;
+  /** false → geçiş 5 dakikalık veli onayını başlatmaz (ör. çocuk değiştirme: sonra /parent kapısız açılmasın). */
+  remember?: boolean;
+}) {
   const [question, setQuestion] = useState(() => makeGateQuestion(Math.random));
   const [input, setInput] = useState('');
   const [wrong, setWrong] = useState(false);
@@ -82,7 +91,7 @@ export function ParentGate({ onPass, onCancel }: { onPass: () => void; onCancel:
     if (checkGateAnswer(question, trimmed)) {
       passedRef.current = true;
       resetGateAttempts();
-      markParentVerified(now);
+      if (remember) markParentVerified(now);
       onPass();
       return;
     }

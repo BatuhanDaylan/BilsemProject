@@ -1,13 +1,17 @@
 import {
+  CHILD_ADD_GRANT_TTL_MS,
   GATE_LOCKOUT_MS,
   GATE_MAX_FAILURES,
   INITIAL_GATE_ATTEMPTS,
   PARENT_VERIFICATION_TTL_MS,
   checkGateAnswer,
+  clearChildAddGrant,
   clearParentVerification,
   getGateAttempts,
   getLockoutRemainingMs,
   getLockoutRemainingSeconds,
+  grantChildAdd,
+  hasChildAddGrant,
   isGateLocked,
   isParentVerified,
   makeGateQuestion,
@@ -133,5 +137,38 @@ describe('veli kapısı: bellek-içi doğrulama süresi', () => {
     markParentVerified(t0);
     clearParentVerification();
     expect(isParentVerified(t0 + 100)).toBe(false);
+  });
+});
+
+describe('veli kapısı: kısa süreli çocuk ekleme izni', () => {
+  beforeEach(() => {
+    clearChildAddGrant();
+    clearParentVerification();
+  });
+
+  test('izin yokken false, grant sonrası TTL süresince true, sınırda ve temizlenince false', () => {
+    const t0 = 8_000_000;
+    expect(hasChildAddGrant(t0)).toBe(false);
+
+    grantChildAdd(t0);
+    expect(hasChildAddGrant(t0)).toBe(true);
+    expect(hasChildAddGrant(t0 + CHILD_ADD_GRANT_TTL_MS - 1)).toBe(true);
+    expect(hasChildAddGrant(t0 + CHILD_ADD_GRANT_TTL_MS)).toBe(false);
+
+    grantChildAdd(t0);
+    clearChildAddGrant();
+    expect(hasChildAddGrant(t0 + 100)).toBe(false);
+  });
+
+  test('çocuk ekleme izni veli paneli onayından bağımsızdır', () => {
+    const t0 = 9_000_000;
+    grantChildAdd(t0);
+    expect(hasChildAddGrant(t0)).toBe(true);
+    expect(isParentVerified(t0)).toBe(false);
+
+    clearChildAddGrant();
+    markParentVerified(t0);
+    expect(isParentVerified(t0)).toBe(true);
+    expect(hasChildAddGrant(t0)).toBe(false);
   });
 });

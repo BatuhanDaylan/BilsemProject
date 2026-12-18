@@ -1,8 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { newProfile, sanitizeProfile, type Profile } from './adaptive';
+import { initialAdventure, sanitizeAdventure, type AdventureState } from './adventure';
+import { sanitizeDaily, type DailyCount } from './dailyGoal';
+import { sanitizeDayStreak, type DayStreak } from './dayStreak';
+import { sanitizeExamBest, type ExamBest } from './exam';
 import type { IntroStore } from './intro';
+import { sanitizeMissionCounts, type MissionCounts } from './missions';
 import { parsePendingChild, serializePendingChild, type PendingChildStore } from './pendingChild';
+import { sanitizeTopicStars, type TopicStars } from './topicTest';
 import { sanitizeVariantStats, type VariantStats } from './variantStats';
 
 /** Çocuk başına cihaz önbelleği; asıl kayıt Supabase'te. */
@@ -11,6 +17,120 @@ const key = (childId: string) => `bilsem.profile.v1.${childId}`;
 const soundKey = (childId: string) => `bilsem.sound.v1.${childId}`;
 /** Soru tipi başarısı (variantStats.ts): cihaz önbelleği, asıl kaynak sunucudaki cevap günlüğü. */
 const variantsKey = (childId: string) => `bilsem.variants.v1.${childId}`;
+/** Günlük soru sayacı (dailyGoal.ts): cihazda çocuk başına, İstanbul günüyle. */
+const dailyKey = (childId: string) => `bilsem.daily.v1.${childId}`;
+/** Konu testi en iyi yıldızları (topicTest.ts): cihazda çocuk başına. */
+const topicStarsKey = (childId: string) => `bilsem.topicStars.v1.${childId}`;
+/** Günlük hedef serisi (dayStreak.ts): cihazda çocuk başına. */
+const streakKey = (childId: string) => `bilsem.streak.v1.${childId}`;
+/** Numaralı denemelerin en iyi doğru sayıları (exam.ts): cihazda çocuk başına. */
+const examBestKey = (childId: string) => `bilsem.examBest.v1.${childId}`;
+/** Macera yolu ilerlemesi (adventure.ts): cihazda çocuk başına. */
+const adventureKey = (childId: string) => `bilsem.adventure.v1.${childId}`;
+/** Günlük görev sayaçları (missions.ts): cihazda çocuk başına, İstanbul günüyle. */
+const missionsKey = (childId: string) => `bilsem.missions.v1.${childId}`;
+
+export async function loadAdventure(childId: string): Promise<AdventureState> {
+  try {
+    const raw = await AsyncStorage.getItem(adventureKey(childId));
+    return raw ? sanitizeAdventure(JSON.parse(raw)) : { reached: initialAdventure.reached, stars: {} };
+  } catch {
+    return { reached: initialAdventure.reached, stars: {} };
+  }
+}
+
+export async function saveAdventure(childId: string, a: AdventureState): Promise<void> {
+  try {
+    await AsyncStorage.setItem(adventureKey(childId), JSON.stringify(a));
+  } catch {
+    // Yazılamazsa bu oturumda bellek içi macera durumu çalışır.
+  }
+}
+
+export async function loadMissions(childId: string): Promise<MissionCounts | null> {
+  try {
+    const raw = await AsyncStorage.getItem(missionsKey(childId));
+    return raw ? sanitizeMissionCounts(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveMissions(childId: string, m: MissionCounts): Promise<void> {
+  try {
+    await AsyncStorage.setItem(missionsKey(childId), JSON.stringify(m));
+  } catch {
+    // Yazılamazsa bu oturumda bellek içi görev sayacı çalışır.
+  }
+}
+
+export async function loadExamBest(childId: string): Promise<ExamBest> {
+  try {
+    const raw = await AsyncStorage.getItem(examBestKey(childId));
+    return raw ? sanitizeExamBest(JSON.parse(raw)) : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function saveExamBest(childId: string, b: ExamBest): Promise<void> {
+  try {
+    await AsyncStorage.setItem(examBestKey(childId), JSON.stringify(b));
+  } catch {
+    // Yazılamazsa bu oturumda bellek içi rekor çalışır.
+  }
+}
+
+export async function loadStreak(childId: string): Promise<DayStreak | null> {
+  try {
+    const raw = await AsyncStorage.getItem(streakKey(childId));
+    return raw ? sanitizeDayStreak(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveStreak(childId: string, s: DayStreak): Promise<void> {
+  try {
+    await AsyncStorage.setItem(streakKey(childId), JSON.stringify(s));
+  } catch {
+    // Yazılamazsa bu oturumda bellek içi seri çalışır.
+  }
+}
+
+export async function loadTopicStars(childId: string): Promise<TopicStars> {
+  try {
+    const raw = await AsyncStorage.getItem(topicStarsKey(childId));
+    return raw ? sanitizeTopicStars(JSON.parse(raw)) : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function saveTopicStars(childId: string, s: TopicStars): Promise<void> {
+  try {
+    await AsyncStorage.setItem(topicStarsKey(childId), JSON.stringify(s));
+  } catch {
+    // Önbellek yazılamazsa bellek içi yıldızlar bu oturumda yine çalışır.
+  }
+}
+
+export async function loadDaily(childId: string): Promise<DailyCount | null> {
+  try {
+    const raw = await AsyncStorage.getItem(dailyKey(childId));
+    return raw ? sanitizeDaily(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveDaily(childId: string, d: DailyCount): Promise<void> {
+  try {
+    await AsyncStorage.setItem(dailyKey(childId), JSON.stringify(d));
+  } catch {
+    // Önbellek yazılamazsa bellek içi sayaç bu oturumda yine çalışır.
+  }
+}
 
 export async function loadVariants(childId: string): Promise<VariantStats> {
   try {
@@ -41,7 +161,17 @@ export async function loadProfile(childId: string): Promise<Profile> {
 /** Silinen çocuğun cihazdaki önbelleği de kalmasın. */
 export async function clearProfile(childId: string): Promise<void> {
   try {
-    await AsyncStorage.multiRemove([key(childId), soundKey(childId), variantsKey(childId)]);
+    await AsyncStorage.multiRemove([
+      key(childId),
+      soundKey(childId),
+      variantsKey(childId),
+      dailyKey(childId),
+      topicStarsKey(childId),
+      streakKey(childId),
+      examBestKey(childId),
+      adventureKey(childId),
+      missionsKey(childId),
+    ]);
   } catch {
     // Silinemezse zararsız: çocuk kimliği bir daha kullanılmaz.
   }
@@ -51,7 +181,16 @@ export async function clearProfile(childId: string): Promise<void> {
 export async function clearAllProfiles(): Promise<void> {
   try {
     const keys = (await AsyncStorage.getAllKeys()).filter(
-      (k) => k.startsWith(key('')) || k.startsWith(soundKey('')) || k.startsWith(variantsKey('')),
+      (k) =>
+        k.startsWith(key('')) ||
+        k.startsWith(soundKey('')) ||
+        k.startsWith(variantsKey('')) ||
+        k.startsWith(dailyKey('')) ||
+        k.startsWith(topicStarsKey('')) ||
+        k.startsWith(streakKey('')) ||
+        k.startsWith(examBestKey('')) ||
+        k.startsWith(adventureKey('')) ||
+        k.startsWith(missionsKey('')),
     );
     await AsyncStorage.multiRemove(keys);
   } catch {
