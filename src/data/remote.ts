@@ -1,6 +1,7 @@
 import { sanitizeProfile, type Profile } from '@/core/adaptive';
 import type { BankQuestion } from '@/core/bank';
 import { validateBankItem } from '@/core/bankValidation';
+import { parseReady, type ReadyQuestion } from '@/core/ready';
 import type { RawReport } from '@/core/report';
 import { fromRows, type VariantStats } from '@/core/variantStats';
 import type { AnswerRow } from './outboxCore';
@@ -85,6 +86,26 @@ export async function fetchBank(): Promise<BankQuestion[]> {
     const v = validateBankItem({ ...row, answerIndex: row.answer_index }, row.skill);
     return v.ok ? [{ ...v.item, id: row.id }] : [];
   });
+}
+
+/** Hazır görselli sorular (yalnız etkin olanlar). Sunucu tek istekte en fazla 1000 satır verir: sayfa sayfa çek. */
+export async function fetchReady(): Promise<ReadyQuestion[]> {
+  const PAGE = 1000;
+  const out: ReadyQuestion[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from('ready_questions')
+      .select('id, skill, variant, difficulty, prompt, note, image, study, options, answer')
+      .eq('active', true)
+      .order('id')
+      .range(from, from + PAGE - 1);
+    if (error) throw error;
+    for (const row of data) {
+      const r = parseReady(row);
+      if (r) out.push(r);
+    }
+    if (data.length < PAGE) return out;
+  }
 }
 
 /** Veli paneli raporu (child_report SQL fonksiyonu; RLS: yalnızca kendi çocuğu). */

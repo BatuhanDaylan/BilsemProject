@@ -56,7 +56,8 @@
     "load:test": "node --env-file=.env scripts/load-test.mjs",
     "db:migrate": "node supabase/migrate.mjs",
     "bank:generate": "node scripts/generate-questions.mjs",
-    "bank:review": "node scripts/review-questions.mjs"
+    "bank:review": "node scripts/review-questions.mjs",
+    "hazir:yukle": "node --env-file=.env --env-file=supabase/.env scripts/hazir-sorular/yukle.mjs"
   },
   "private": true,
   "jest": {

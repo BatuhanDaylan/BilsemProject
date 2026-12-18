@@ -258,6 +258,9 @@ export type PathDir = 'up' | 'right' | 'down' | 'left';
 export type PathMarker = 'circle' | 'star';
 export type PathStep = { dir: PathDir; count: number };
 
+/** Hazır (paketten gelen) soru görseli: Supabase Storage'daki dosya adı ve piksel boyutu (yerleşim oranı için). */
+export type ReadyImage = { file: string; w: number; h: number };
+
 export type Stimulus =
   | { type: 'sequence'; items: (Figure | null)[] }
   | { type: 'matrix'; cells: (Figure | null)[] } // 9 hücre, satır satır
@@ -273,6 +276,15 @@ export type Stimulus =
       query: { kind: 'figures'; figures: Figure[] } | { kind: 'number'; value: number };
     }
   | { type: 'text'; text: string } // sözel: soru bankasından
+  // Hazır görselli soru (src/core/ready.ts). study varsa önce ezber görseli süreli gösterilir, sonra soru görseli.
+  // note: resimden çıkarılan yönerge (uygulama yazar ve okur).
+  | {
+      type: 'image';
+      image: ReadyImage | null;
+      note: string | null;
+      study: { image: ReadyImage; prompt: string } | null;
+      memorizeMs?: number;
+    }
   | { type: 'dotMatrix'; cells: (DotCluster | null)[] }
   | { type: 'partSequence'; items: (PartStrip | null)[] }
   | { type: 'compoundShape'; shape: CompoundShape; mirrorLine?: boolean }
@@ -314,6 +326,7 @@ export type Choice =
   | { type: 'number'; value: number }
   | { type: 'grid'; grid: Grid }
   | { type: 'text'; value: string }
+  | { type: 'image'; image: ReadyImage }
   | { type: 'dotCluster'; cluster: DotCluster }
   | { type: 'partStrip'; strip: PartStrip }
   | { type: 'compoundShape'; shape: CompoundShape }

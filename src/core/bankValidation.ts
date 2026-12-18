@@ -15,7 +15,8 @@ export type BankItem = {
   explanation: string; // veliye/öğretmene: neden bu cevap
 };
 
-export const LIMITS = { instruction: 80, content: 160, option: 30, explanation: 200 };
+// content 300: paketten gelen çok ipuçlu sözel sorular için (AI üretimine istemde yine 160 denir).
+export const LIMITS = { instruction: 80, content: 300, option: 30, explanation: 200 };
 
 const FOLD: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' };
 /** Türkçe katlama: tekrar/benzerlik kontrolü için ("Işık" ≈ "isik"). İ/I önce elle (toLowerCase tuzağı). */

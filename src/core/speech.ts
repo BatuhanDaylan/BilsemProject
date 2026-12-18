@@ -4,6 +4,19 @@ export const SPEECH_LANGUAGE = 'tr-TR';
 export const SPEECH_RATE = 0.9;
 export const MEMORIZE_PROMPT = 'Kutuları aklında tut!';
 
+export type VoiceInfo = { identifier: string; language: string };
+
+/**
+ * Tüm okumalarda aynı sesi kullanmak için cihazdaki Türkçe sesi seçer.
+ * Ses belirtilmezse Android, internet varken ağ sesini, yokken yerel sesi kullanır: ses sorudan soruya değişir,
+ * ağ sesi zaman aşımına uğrayınca hiç okunmaz. Bu yüzden yerel ses (Android'de "...-local") tercih edilir.
+ */
+export function pickVoice(voices: readonly VoiceInfo[]): string | null {
+  const tr = voices.filter((v) => v.language.toLowerCase().replace('_', '-').startsWith('tr'));
+  const local = tr.find((v) => /local/i.test(v.identifier)) ?? tr.find((v) => !/network/i.test(v.identifier));
+  return (local ?? tr[0])?.identifier ?? null;
+}
+
 const ORDINALS = ['Birinci', 'İkinci', 'Üçüncü', 'Dördüncü'] as const;
 
 function ordinalLabel(index: number): string {
@@ -34,7 +47,9 @@ export function parseSoundSetting(raw: string | null, grade: number | null | und
  */
 export function questionSpeechText(question: Question): string {
   const prompt = question.prompt.trim();
-  const textContent = question.stimulus.type === 'text' ? question.stimulus.text.trim() : '';
+  // Hazır sorularda resimden çıkarılan yönerge (note) de okunur.
+  const st = question.stimulus;
+  const textContent = st.type === 'text' ? st.text.trim() : st.type === 'image' ? (st.note ?? '').trim() : '';
   const hasTextOptions = question.options.length > 0 && question.options.every((o) => o.type === 'text');
 
   if (!textContent && !hasTextOptions) {
