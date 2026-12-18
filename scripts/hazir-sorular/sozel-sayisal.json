@@ -1,0 +1,942 @@
+[
+ {
+  "kind": "ready",
+  "id": "ss-a1",
+  "skill": "number",
+  "variant": "growing-step",
+  "difficulty": 3,
+  "prompt": "Aşağıdaki tırtılın halkalarındaki sayılar belirli bir kurala göre ilerlemektedir. Soru işareti (?) olan halkaya hangi sayı gelmelidir?",
+  "note": "Halkalar: 3, 5, 8, 12, 17, 23, ?",
+  "options": [
+   "28",
+   "29",
+   "30",
+   "31"
+  ],
+  "answer": 2,
+  "explanation": "Farklar +2, +3, +4, +5, +6 diye artar; sıradaki +7 (23 + 7 = 30)."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-a2",
+  "skill": "number",
+  "variant": "table-rule",
+  "difficulty": 3,
+  "prompt": "Aşağıdaki tablodaki sayılar belirli bir mantıksal kurala göre dizilmiştir. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "3   5   15\n4   6   24\n5   7   ?",
+  "options": [
+   "32",
+   "34",
+   "35",
+   "42"
+  ],
+  "answer": 2,
+  "explanation": "Her satırda ilk iki sayının çarpımı üçüncüyü verir (5 × 7 = 35)."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-a3",
+  "difficulty": 3,
+  "instruction": "Buna göre yarışı 2. sırada bitiren kişi kimdir?",
+  "content": "Ali, Burcu, Can ve Derin bir koşu yarışına katılmıştır.\n• Ali yarışı 1. olarak kazanmıştır.\n• Can yarışı sonuncu bitirmemiştir.\n• Burcu, Derin'in hemen arkasında bitirmiştir.",
+  "options": [
+   "Burcu",
+   "Can",
+   "Derin",
+   "Ali"
+  ],
+  "answerIndex": 1,
+  "explanation": "Sıralama: 1. Ali, 2. Can, 3. Derin, 4. Burcu."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-a4",
+  "difficulty": 2,
+  "instruction": "Kelimeler arasındaki ilişkiye göre soru işareti (?) yerine hangisi gelmelidir?",
+  "content": "Kuş → Yuva\nAt → ?",
+  "options": [
+   "Ahır",
+   "Kümes",
+   "Yuva",
+   "Mağara"
+  ],
+  "answerIndex": 0,
+  "explanation": "Hayvan ve yaşadığı yer ilişkisi."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-b1",
+  "skill": "number",
+  "variant": "add",
+  "difficulty": 2,
+  "prompt": "Aşağıdaki vagonlardaki sayılar belirli bir kurala göre ilerlemektedir. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "Vagonlar: 4, 9, 14, 19, 24, ?",
+  "options": [
+   "27",
+   "28",
+   "29",
+   "30"
+  ],
+  "answer": 2,
+  "explanation": "Her adımda +5 artar (24 + 5 = 29)."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-b2",
+  "skill": "balance",
+  "variant": "double-scale",
+  "difficulty": 3,
+  "prompt": "Aşağıdaki dengede duran terazilere göre soru işareti (?) yerine kaç tane mavi daire gelmelidir?",
+  "note": "1. terazi: 1 kırmızı üçgen = 2 sarı yıldız\n2. terazi: 1 sarı yıldız = 3 mavi daire\n3. terazi: 1 kırmızı üçgen + 1 sarı yıldız = ?",
+  "options": [
+   "6",
+   "7",
+   "8",
+   "9"
+  ],
+  "answer": 3,
+  "explanation": "1 üçgen = 6 mavi daire, 1 yıldız = 3 mavi daire; toplam 6 + 3 = 9."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-b3",
+  "difficulty": 4,
+  "instruction": "Buna göre Ada hangi tür kitabı ödünç almıştır?",
+  "content": "Ada, Berk, Can ve Doğa kütüphaneden farklı birer kitap türü (Bilim, Hikaye, Şiir, Macera) ödünç almıştır.\n• Doğa, şiir kitabı almıştır.\n• Can, bilim kitabı almıştır.\n• Berk, macera kitabı almamıştır.",
+  "options": [
+   "Hikaye",
+   "Bilim",
+   "Macera",
+   "Şiir"
+  ],
+  "answerIndex": 2,
+  "explanation": "Doğa: şiir, Can: bilim, Berk: hikaye, Ada: macera."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-b4",
+  "skill": "number",
+  "variant": "shape-number",
+  "difficulty": 5,
+  "prompt": "Üçgenlerin köşelerindeki sayılar ile ortadaki sayı arasında belirli bir kural vardır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "1. üçgen: üst 3, sol 4, sağ 5 → ortada 17 (3 × 4 + 5 = 17)\n2. üçgen: üst 2, sol 6, sağ 3 → ortada 15\n3. üçgen: üst 4, sol 5, sağ 6 → ortada ?",
+  "options": [
+   "22",
+   "24",
+   "26",
+   "28"
+  ],
+  "answer": 2,
+  "explanation": "Kural: üst × sol + sağ (4 × 5 + 6 = 26)."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-01",
+  "skill": "number",
+  "variant": "add",
+  "difficulty": 2,
+  "prompt": "Aşağıdaki balonların üzerindeki sayılar belirli bir kurala göre artmaktadır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "Balonlar: 3, 7, 11, 15, 19, ?",
+  "options": [
+   "21",
+   "22",
+   "23",
+   "24"
+  ],
+  "answer": 2,
+  "explanation": "Her adımda +4 artar (19 + 4 = 23)."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-02",
+  "difficulty": 2,
+  "instruction": "Kelimeler arasındaki ilişkiye göre soru işareti (?) yerine hangisi gelmelidir?",
+  "content": "Doktor → Hastane\nÖğretmen → ?",
+  "options": [
+   "Okul",
+   "Market",
+   "Fırın",
+   "Park"
+  ],
+  "answerIndex": 0,
+  "explanation": "Meslek ve çalışma yeri ilişkisi."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-03",
+  "skill": "number",
+  "variant": "sub",
+  "difficulty": 2,
+  "prompt": "Kurbağa her zıplayışında belirli bir kurala göre daha küçük sayılı taşa geçiyor. Soru işareti (?) olan taşta hangi sayı yazmalıdır?",
+  "note": "Taşlar: 40, 35, 30, 25, 20, ?",
+  "options": [
+   "10",
+   "14",
+   "15",
+   "16"
+  ],
+  "answer": 2,
+  "explanation": "Her adımda -5 azalır (20 - 5 = 15)."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-04",
+  "skill": "number",
+  "variant": "growing-step",
+  "difficulty": 3,
+  "prompt": "Aşağıdaki kutuların üzerindeki sayılar belirli bir kurala göre ilerlemektedir. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "Kutular: 2, 4, 7, 11, 16, ?",
+  "options": [
+   "20",
+   "21",
+   "22",
+   "23"
+  ],
+  "answer": 2,
+  "explanation": "Farklar +2, +3, +4, +5, +6 şeklinde artar (16 + 6 = 22)."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-05",
+  "difficulty": 3,
+  "instruction": "Buna göre boyu en kısa olan kişi kimdir?",
+  "content": "Defne, Efe, Mert ve Sude boylarını karşılaştırmaktadır.\n• Mert, Efe'den daha uzundur.\n• Sude, Mert'ten daha uzundur.\n• Efe, Defne'den daha uzundur.",
+  "options": [
+   "Defne",
+   "Efe",
+   "Mert",
+   "Sude"
+  ],
+  "answerIndex": 0,
+  "explanation": "Büyükten küçüğe: Sude > Mert > Efe > Defne."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-06",
+  "skill": "balance",
+  "variant": "double-scale",
+  "difficulty": 3,
+  "prompt": "Aşağıdaki dengede duran terazilere göre soru işareti (?) yerine kaç tane mavi daire gelmelidir?",
+  "note": "1. terazi: 1 kırmızı kare = 2 sarı yıldız\n2. terazi: 1 sarı yıldız = 2 mavi daire\n3. terazi: 1 kırmızı kare + 1 sarı yıldız = ?",
+  "options": [
+   "4",
+   "5",
+   "6",
+   "8"
+  ],
+  "answer": 2,
+  "explanation": "1 kare = 4 mavi daire, 1 yıldız = 2 mavi daire; toplam 4 + 2 = 6."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-07",
+  "skill": "number",
+  "variant": "two-op",
+  "difficulty": 4,
+  "prompt": "Aşağıdaki sayı dizisi iki işlemli bir kurala göre ilerlemektedir. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "3, 6, 5, 10, 9, 18, ?",
+  "options": [
+   "16",
+   "17",
+   "19",
+   "36"
+  ],
+  "answer": 1,
+  "explanation": "Kural sırasıyla ×2 ve -1 şeklindedir (18 - 1 = 17)."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-08",
+  "difficulty": 4,
+  "instruction": "Buna göre muzu seçen kişi kimdir?",
+  "content": "Arda, Bilge, Kerem ve Zeynep farklı birer meyve (elma, muz, çilek, portakal) seçmiştir.\n• Zeynep elma seçmiştir.\n• Kerem muz seçmemiştir.\n• Arda portakal seçmiştir.",
+  "options": [
+   "Arda",
+   "Bilge",
+   "Kerem",
+   "Zeynep"
+  ],
+  "answerIndex": 1,
+  "explanation": "Zeynep: elma, Arda: portakal, Kerem: çilek, Bilge: muz."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-09",
+  "skill": "number",
+  "variant": "shape-number",
+  "difficulty": 5,
+  "prompt": "Üçgenlerin köşelerindeki sayılar ile ortadaki sayı arasında belirli bir kural vardır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "1. üçgen: üst 4, sol alt 3, sağ alt 2 → ortada 14\n2. üçgen: üst 5, sol alt 4, sağ alt 3 → ortada 23\n3. üçgen: üst 6, sol alt 4, sağ alt 5 → ortada ?",
+  "options": [
+   "24",
+   "27",
+   "29",
+   "34"
+  ],
+  "answer": 2,
+  "explanation": "Kural: (üst × sol alt) + sağ alt => (6 × 4) + 5 = 29."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-10",
+  "difficulty": 5,
+  "instruction": "Buna göre 3. katta kim oturmaktadır?",
+  "content": "Aslı, Bora, Cenk ve Duru 4 katlı bir apartmanın farklı katlarında (1, 2, 3 ve 4. kat) oturmaktadır.\n• Bora 1. katta oturmaktadır.\n• Aslı, Duru'nun hemen üst katındadır.\n• Cenk en üst katta (4. kat) oturmamaktadır.",
+  "options": [
+   "Aslı",
+   "Bora",
+   "Cenk",
+   "Duru"
+  ],
+  "answerIndex": 3,
+  "explanation": "Katlar aşağıdan yukarıya: 1. Bora, 2. Cenk, 3. Duru, 4. Aslı."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-11",
+  "skill": "number",
+  "variant": "add",
+  "difficulty": 2,
+  "prompt": "Aşağıdaki yıldızların üzerindeki sayılar belirli bir kurala göre artmaktadır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "Yıldızlar: 5, 11, 17, 23, 29, ?",
+  "options": [
+   "33",
+   "34",
+   "35",
+   "36"
+  ],
+  "answer": 2,
+  "explanation": "Her adımda +6 artar (29 + 6 = 35)."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-12",
+  "difficulty": 2,
+  "instruction": "Kelimeler arasındaki ilişkiye göre soru işareti (?) yerine hangisi gelmelidir?",
+  "content": "Arı → Bal\nİnek → ?",
+  "options": [
+   "Süt",
+   "Yumurta",
+   "Yün",
+   "Ekmek"
+  ],
+  "answerIndex": 0,
+  "explanation": "Hayvan ve ürettiği besin ilişkisi."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-13",
+  "skill": "number",
+  "variant": "sub",
+  "difficulty": 2,
+  "prompt": "Aşağıdaki kağıt gemilerin üzerindeki sayılar belirli bir kurala göre azalmaktadır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "Gemiler: 36, 32, 28, 24, 20, ?",
+  "options": [
+   "14",
+   "15",
+   "16",
+   "18"
+  ],
+  "answer": 2,
+  "explanation": "Her adımda -4 azalır (20 - 4 = 16)."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-14",
+  "difficulty": 2,
+  "instruction": "Kelimeler arasındaki ilişkiye göre soru işareti (?) yerine hangisi gelmelidir?",
+  "content": "Kalem → Yazmak\nMakas → ?",
+  "options": [
+   "Kesmek",
+   "Boyamak",
+   "Silmek",
+   "Ölçmek"
+  ],
+  "answerIndex": 0,
+  "explanation": "Araç ve kullanım amacı ilişkisi."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-15",
+  "skill": "number",
+  "variant": "table-rule",
+  "difficulty": 2,
+  "prompt": "Aşağıdaki tabloda her satırdaki sayılar arasında aynı kural vardır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "4   5   9\n7   6   13\n8   9   ?",
+  "options": [
+   "15",
+   "16",
+   "17",
+   "18"
+  ],
+  "answer": 2,
+  "explanation": "Her satırda ilk iki sayının toplamı üçüncü sayıyı verir (8 + 9 = 17)."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-16",
+  "skill": "number",
+  "variant": "growing-step",
+  "difficulty": 3,
+  "prompt": "Aşağıdaki küplerin üzerindeki sayılar belirli bir kurala göre artmaktadır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "Küpler: 2, 5, 10, 17, 26, ?",
+  "options": [
+   "35",
+   "36",
+   "37",
+   "38"
+  ],
+  "answer": 2,
+  "explanation": "Artışlar ardışık tek sayılardır: +3, +5, +7, +9, +11 (26 + 11 = 37)."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-17",
+  "difficulty": 3,
+  "instruction": "Buna göre yarışı 2. sırada bitiren kişi kimdir?",
+  "content": "İrem, Ozan, Pelin ve Tarık bir yüzme yarışına katılmıştır.\n• Pelin yarışı 1. sırada bitirmiştir.\n• Tarık yarışı sonuncu bitirmemiştir.\n• İrem, Ozan'ın hemen önünde bitirmiştir.",
+  "options": [
+   "İrem",
+   "Ozan",
+   "Pelin",
+   "Tarık"
+  ],
+  "answerIndex": 3,
+  "explanation": "Sıralama: 1. Pelin, 2. Tarık, 3. İrem, 4. Ozan."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-18",
+  "skill": "balance",
+  "variant": "double-scale",
+  "difficulty": 3,
+  "prompt": "Aşağıdaki dengede duran terazilere göre soru işareti (?) yerine kaç tane mavi üçgen gelmelidir?",
+  "note": "1. terazi: 1 kırmızı daire = 3 mavi üçgen\n2. terazi: 1 yeşil kare = 2 mavi üçgen\n3. terazi: 1 kırmızı daire + 2 yeşil kare = ?",
+  "options": [
+   "5",
+   "6",
+   "7",
+   "8"
+  ],
+  "answer": 2,
+  "explanation": "1 kırmızı daire = 3 mavi üçgen, 2 yeşil kare = 4 mavi üçgen; toplam 3 + 4 = 7."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-19",
+  "difficulty": 3,
+  "instruction": "Buna göre flüt çalan kişi kimdir?",
+  "content": "Ece, Kaan, Nil ve Umut farklı birer müzik aleti (gitar, keman, piyano, flüt) çalmaktadır.\n• Umut gitar çalmaktadır.\n• Ece piyano çalmaktadır.\n• Nil flüt çalmamaktadır.",
+  "options": [
+   "Ece",
+   "Kaan",
+   "Nil",
+   "Umut"
+  ],
+  "answerIndex": 1,
+  "explanation": "Umut: gitar, Ece: piyano, Nil: keman, Kaan: flüt."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-20",
+  "skill": "number",
+  "variant": "number-machine",
+  "difficulty": 3,
+  "prompt": "Aşağıdaki sayı makinesi giren her sayıya aynı kuralı uygulamaktadır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "3 → 7\n5 → 11\n9 → 19\n7 → ?",
+  "options": [
+   "13",
+   "14",
+   "15",
+   "16"
+  ],
+  "answer": 2,
+  "explanation": "Kural: sayı × 2 + 1 (7 × 2 + 1 = 15)."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-21",
+  "skill": "number",
+  "variant": "two-op",
+  "difficulty": 4,
+  "prompt": "Aşağıdaki sayı dizisi iki işlemli bir kurala göre ilerlemektedir. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "2, 5, 10, 13, 26, 29, ?",
+  "options": [
+   "32",
+   "54",
+   "56",
+   "58"
+  ],
+  "answer": 3,
+  "explanation": "Kural sırasıyla +3 ve ×2 şeklinde ilerler (29 × 2 = 58)."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-22",
+  "difficulty": 4,
+  "instruction": "Buna göre futbol seven kişi kimdir?",
+  "content": "Berk, Ela, Emre ve Selin farklı birer sporu (basketbol, futbol, tenis, yüzme) sevmektedir.\n• Emre yüzme sevmektedir.\n• Selin ne futbol ne de tenis sevmektedir.\n• Berk tenis sevmemektedir.",
+  "options": [
+   "Berk",
+   "Ela",
+   "Emre",
+   "Selin"
+  ],
+  "answerIndex": 0,
+  "explanation": "Emre: yüzme, Selin: basketbol, Berk: futbol, Ela: tenis."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-23",
+  "skill": "number",
+  "variant": "interleaved",
+  "difficulty": 4,
+  "prompt": "Aşağıdaki sayı dizisinde iki farklı kural birer sayı atlayarak ilerlemektedir. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "4, 30, 8, 27, 12, 24, 16, ?",
+  "options": [
+   "19",
+   "20",
+   "21",
+   "22"
+  ],
+  "answer": 2,
+  "explanation": "Tek sıradakiler +4 artar (4, 8, 12, 16); çift sıradakiler -3 azalır (30, 27, 24, 21)."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-24",
+  "difficulty": 4,
+  "instruction": "Buna göre en sağda (4. sırada) oturan kişi kimdir?",
+  "content": "Caner, Melis, Nehir ve Yiğit bir park bankında soldan sağa (1, 2, 3 ve 4. sırada) yan yana oturmaktadır.\n• Yiğit en solda (1. sırada) oturmaktadır.\n• Melis, Nehir'in hemen sağındadır.\n• Caner en sağda (4. sırada) oturmamaktadır.",
+  "options": [
+   "Caner",
+   "Melis",
+   "Nehir",
+   "Yiğit"
+  ],
+  "answerIndex": 1,
+  "explanation": "Soldan sağa: 1. Yiğit, 2. Caner, 3. Nehir, 4. Melis."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-25",
+  "skill": "number",
+  "variant": "shape-number",
+  "difficulty": 4,
+  "prompt": "Evlerin pencerelerindeki sayılar ile çatısındaki sayı arasında belirli bir kural vardır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "1. ev: pencereler 3 ve 5 → çatıda 16\n2. ev: pencereler 4 ve 7 → çatıda 22\n3. ev: pencereler 6 ve 7 → çatıda ?",
+  "options": [
+   "24",
+   "25",
+   "26",
+   "28"
+  ],
+  "answer": 2,
+  "explanation": "Kural: (sol pencere + sağ pencere) × 2 = çatı; (6 + 7) × 2 = 26."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-26",
+  "skill": "number",
+  "variant": "fibonacci",
+  "difficulty": 5,
+  "prompt": "Aşağıdaki sayı dizisi belirli bir mantıksal kurala göre ilerlemektedir. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "3, 4, 7, 11, 18, 29, ?",
+  "options": [
+   "45",
+   "46",
+   "47",
+   "49"
+  ],
+  "answer": 2,
+  "explanation": "Her sayı kendisinden önceki iki sayının toplamıdır (18 + 29 = 47)."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-27",
+  "difficulty": 5,
+  "instruction": "Buna göre Çarşamba günü sunum yapan kişi kimdir?",
+  "content": "Azra, Çınar, Doruk ve Miray farklı günlerde (Pazartesi, Salı, Çarşamba, Perşembe) sunum yapmıştır.\n• Miray sunumunu Perşembe günü yapmıştır.\n• Doruk, Azra'dan hemen bir gün sonra sunum yapmıştır.\n• Çınar sunumunu Pazartesi günü yapmamıştır.",
+  "options": [
+   "Azra",
+   "Çınar",
+   "Doruk",
+   "Miray"
+  ],
+  "answerIndex": 1,
+  "explanation": "Pazartesi: Azra, Salı: Doruk, Çarşamba: Çınar, Perşembe: Miray."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-28",
+  "skill": "balance",
+  "variant": "double-scale",
+  "difficulty": 5,
+  "prompt": "Aşağıdaki dengede duran terazilere göre soru işareti (?) yerine kaç tane sarı yıldız gelmelidir?",
+  "note": "1. terazi: 1 mavi kare = 2 yeşil daire\n2. terazi: 1 mavi kare + 1 yeşil daire = 6 sarı yıldız\n3. terazi: 1 mavi kare + 2 yeşil daire = ?",
+  "options": [
+   "6",
+   "7",
+   "8",
+   "9"
+  ],
+  "answer": 2,
+  "explanation": "3 yeşil daire = 6 sarı yıldız, yani 1 yeşil daire = 2 yıldız ve 1 mavi kare = 4 yıldız; toplam 4 + 2 + 2 = 8."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-29",
+  "skill": "number",
+  "variant": "shape-number",
+  "difficulty": 5,
+  "prompt": "Karelerin köşelerindeki sayılar ile ortadaki sayı arasında belirli bir kural vardır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "1. kare: üstte 5 ve 4, altta 3 ve 2 → ortada 15\n2. kare: üstte 6 ve 4, altta 5 ve 2 → ortada 17\n3. kare: üstte 7 ve 5, altta 6 ve 4 → ortada ?",
+  "options": [
+   "21",
+   "23",
+   "25",
+   "27"
+  ],
+  "answer": 2,
+  "explanation": "Kural: (üst iki sayının çarpımı) - (alt iki sayının toplamı); (7 × 5) - (6 + 4) = 25."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-30",
+  "difficulty": 5,
+  "instruction": "Buna göre 4. sırada kim vardır?",
+  "content": "Batu, Ceyda, Gökhan, Rüya ve Yusuf bilet almak için tek sıra (1, 2, 3, 4 ve 5. sıra) oluşturmuştur.\n• Batu sıranın en başındadır (1. sırada).\n• Rüya, Yusuf'un hemen önündedir.\n• Gökhan, Ceyda'nın hemen arkasındadır.\n• Gökhan sıranın en sonunda (5. sırada) değildir.",
+  "options": [
+   "Ceyda",
+   "Gökhan",
+   "Rüya",
+   "Yusuf"
+  ],
+  "answerIndex": 2,
+  "explanation": "Sıra baştan sona: 1. Batu, 2. Ceyda, 3. Gökhan, 4. Rüya, 5. Yusuf."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-31",
+  "skill": "number",
+  "variant": "add",
+  "difficulty": 2,
+  "prompt": "Aşağıdaki sıcak hava balonlarının üzerindeki sayılar belirli bir kurala göre artmaktadır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "Balonlar: 6, 13, 20, 27, 34, ?",
+  "options": [
+   "39",
+   "40",
+   "41",
+   "42"
+  ],
+  "answer": 2,
+  "explanation": "Her adımda +7 artar (34 + 7 = 41)."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-32",
+  "difficulty": 2,
+  "instruction": "Kelimeler arasındaki ilişkiye göre soru işareti (?) yerine hangisi gelmelidir?",
+  "content": "Fırça → Boyamak\nSüpürge → ?",
+  "options": [
+   "Yıkamak",
+   "Süpürmek",
+   "Kesmek",
+   "Dikmek"
+  ],
+  "answerIndex": 1,
+  "explanation": "Araç ve kullanım amacı ilişkisi."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-33",
+  "skill": "number",
+  "variant": "sub",
+  "difficulty": 2,
+  "prompt": "Aşağıdaki şemsiyelerin üzerindeki sayılar belirli bir kurala göre azalmaktadır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "Şemsiyeler: 54, 48, 42, 36, 30, ?",
+  "options": [
+   "22",
+   "24",
+   "25",
+   "26"
+  ],
+  "answer": 1,
+  "explanation": "Her adımda -6 azalır (30 - 6 = 24)."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-34",
+  "skill": "number",
+  "variant": "growing-step",
+  "difficulty": 3,
+  "prompt": "Aşağıdaki bulutların üzerindeki sayılar belirli bir kurala göre artmaktadır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "Bulutlar: 1, 3, 7, 13, 21, ?",
+  "options": [
+   "29",
+   "30",
+   "31",
+   "33"
+  ],
+  "answer": 2,
+  "explanation": "Artışlar +2, +4, +6, +8, +10 şeklinde ilerler (21 + 10 = 31)."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-35",
+  "difficulty": 3,
+  "instruction": "Buna göre yaşı en büyük olan kişi kimdir?",
+  "content": "Alp, Beril, Ege ve Mina yaşlarını karşılaştırmaktadır.\n• Ege, Alp'ten daha büyüktür.\n• Mina, Ege'den daha büyüktür.\n• Alp, Beril'den daha büyüktür.",
+  "options": [
+   "Alp",
+   "Beril",
+   "Ege",
+   "Mina"
+  ],
+  "answerIndex": 3,
+  "explanation": "Büyükten küçüğe: Mina > Ege > Alp > Beril."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-36",
+  "skill": "balance",
+  "variant": "double-scale",
+  "difficulty": 3,
+  "prompt": "Aşağıdaki dengede duran terazilere göre soru işareti (?) yerine kaç tane yeşil daire gelmelidir?",
+  "note": "1. terazi: 1 mor üçgen = 2 sarı kare\n2. terazi: 1 sarı kare = 3 yeşil daire\n3. terazi: 1 mor üçgen + 1 sarı kare = ?",
+  "options": [
+   "6",
+   "7",
+   "8",
+   "9"
+  ],
+  "answer": 3,
+  "explanation": "1 sarı kare = 3 yeşil daire, 1 mor üçgen = 6 yeşil daire; toplam 6 + 3 = 9."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-37",
+  "skill": "number",
+  "variant": "two-op",
+  "difficulty": 4,
+  "prompt": "Aşağıdaki sayı dizisi iki işlemli bir kurala göre ilerlemektedir. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "4, 8, 6, 12, 10, 20, ?",
+  "options": [
+   "16",
+   "18",
+   "22",
+   "40"
+  ],
+  "answer": 1,
+  "explanation": "Kural sırasıyla ×2 ve -2 şeklindedir (20 - 2 = 18)."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-38",
+  "difficulty": 4,
+  "instruction": "Buna göre sonbaharı seven kişi kimdir?",
+  "content": "Atlas, Eylül, Kuzey ve Lara farklı birer mevsimi (ilkbahar, yaz, sonbahar, kış) sevmektedir.\n• Kuzey kışı sevmektedir.\n• Lara ne yazı ne de sonbaharı sevmektedir.\n• Atlas sonbaharı sevmemektedir.",
+  "options": [
+   "Atlas",
+   "Eylül",
+   "Kuzey",
+   "Lara"
+  ],
+  "answerIndex": 1,
+  "explanation": "Kuzey: kış, Lara: ilkbahar, Atlas: yaz, Eylül: sonbahar."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-39",
+  "skill": "number",
+  "variant": "shape-number",
+  "difficulty": 5,
+  "prompt": "Çiçeklerin yapraklarındaki sayılar ile ortadaki sayı arasında belirli bir kural vardır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "1. çiçek: üstte 2 ve 3, altta 4 → ortada 20\n2. çiçek: üstte 4 ve 2, altta 3 → ortada 18\n3. çiçek: üstte 3 ve 5, altta 4 → ortada ?",
+  "options": [
+   "23",
+   "28",
+   "32",
+   "36"
+  ],
+  "answer": 2,
+  "explanation": "Kural: (üst sol + üst sağ) × alt => (3 + 5) × 4 = 32."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-40",
+  "difficulty": 5,
+  "instruction": "Buna göre 2 numaralı çadırda kim kalmaktadır?",
+  "content": "Demir, İdil, Ömer, Serra ve Tuna yan yana 5 çadırda (1, 2, 3, 4 ve 5 numara) kalmaktadır.\n• İdil 5 numaralı çadırda kalmaktadır.\n• Demir, Ömer'in hemen solundaki çadırdadır.\n• Serra, Tuna'nın hemen sağındaki çadırdadır.\n• Tuna 1 numaralı çadırda kalmamaktadır.",
+  "options": [
+   "Demir",
+   "Ömer",
+   "Serra",
+   "Tuna"
+  ],
+  "answerIndex": 1,
+  "explanation": "Çadırlar soldan sağa: 1. Demir, 2. Ömer, 3. Tuna, 4. Serra, 5. İdil."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-41",
+  "skill": "number",
+  "variant": "add",
+  "difficulty": 2,
+  "prompt": "Aşağıdaki arabaların üzerindeki sayılar belirli bir kurala göre artmaktadır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "Arabalar: 7, 15, 23, 31, 39, ?",
+  "options": [
+   "45",
+   "46",
+   "47",
+   "48"
+  ],
+  "answer": 2,
+  "explanation": "Her adımda +8 artar (39 + 8 = 47)."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-42",
+  "difficulty": 2,
+  "instruction": "Kelimeler arasındaki ilişkiye göre soru işareti (?) yerine hangisi gelmelidir?",
+  "content": "Kuş → Tüy\nBalık → ?",
+  "options": [
+   "Kanat",
+   "Pul",
+   "Kürk",
+   "Kabuk"
+  ],
+  "answerIndex": 1,
+  "explanation": "Canlı ve vücut örtüsü ilişkisi (Kuş–Tüy, Balık–Pul)."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-43",
+  "skill": "number",
+  "variant": "growing-step",
+  "difficulty": 3,
+  "prompt": "Aşağıdaki mantarların üzerindeki sayılar belirli bir kurala göre azalmaktadır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "Mantarlar: 50, 48, 45, 41, 36, ?",
+  "options": [
+   "29",
+   "30",
+   "31",
+   "32"
+  ],
+  "answer": 1,
+  "explanation": "Farklar -2, -3, -4, -5, -6 şeklinde artarak azalır (36 - 6 = 30)."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-44",
+  "skill": "number",
+  "variant": "table-rule",
+  "difficulty": 3,
+  "prompt": "Aşağıdaki tabloda her satırdaki sayılar arasında aynı kural vardır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "18   7   11\n25   9   16\n32   14   ?",
+  "options": [
+   "16",
+   "17",
+   "18",
+   "19"
+  ],
+  "answer": 2,
+  "explanation": "Her satırda ilk sayıdan ikinci sayı çıkarılarak üçüncü sayı elde edilir (32 - 14 = 18)."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-45",
+  "difficulty": 3,
+  "instruction": "Buna göre en çok kitap okuyan ikinci kişi kimdir?",
+  "content": "Ahmet, Buse, Kadir ve Zehra okudukları kitap sayılarını karşılaştırmaktadır.\n• Buse, Ahmet'ten daha fazla kitap okumuştur.\n• Kadir, Buse'den daha fazla kitap okumuştur.\n• Ahmet, Zehra'dan daha fazla kitap okumuştur.",
+  "options": [
+   "Ahmet",
+   "Buse",
+   "Kadir",
+   "Zehra"
+  ],
+  "answerIndex": 1,
+  "explanation": "Büyükten küçüğe: Kadir > Buse > Ahmet > Zehra (2. kişi Buse)."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-46",
+  "skill": "number",
+  "variant": "interleaved",
+  "difficulty": 4,
+  "prompt": "Aşağıdaki sayı dizisinde iki farklı kural birer sayı atlayarak ilerlemektedir. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "5, 40, 10, 36, 15, 32, 20, ?",
+  "options": [
+   "25",
+   "26",
+   "28",
+   "30"
+  ],
+  "answer": 2,
+  "explanation": "Tek sıradakiler +5 artar (5, 10, 15, 20); çift sıradakiler -4 azalır (40, 36, 32, 28)."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-47",
+  "difficulty": 4,
+  "instruction": "Buna göre kırmızı şapka takan kişi kimdir?",
+  "content": "Aylin, Barış, Furkan ve Gamze farklı birer renk (kırmızı, mavi, sarı, yeşil) şapka takmıştır.\n• Furkan sarı şapka takmıştır.\n• Gamze ne kırmızı ne de yeşil şapka takmıştır.\n• Barış kırmızı şapka takmamıştır.",
+  "options": [
+   "Aylin",
+   "Barış",
+   "Furkan",
+   "Gamze"
+  ],
+  "answerIndex": 0,
+  "explanation": "Furkan: sarı, Gamze: mavi, Barış: yeşil, Aylin: kırmızı."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-48",
+  "skill": "balance",
+  "variant": "double-scale",
+  "difficulty": 4,
+  "prompt": "Aşağıdaki dengede duran terazilere göre soru işareti (?) yerine kaç tane mor üçgen gelmelidir?",
+  "note": "1. terazi: 1 turuncu daire = 3 mor üçgen\n2. terazi: 2 yeşil kare = 4 mor üçgen\n3. terazi: 1 turuncu daire + 1 yeşil kare = ?",
+  "options": [
+   "4",
+   "5",
+   "6",
+   "7"
+  ],
+  "answer": 1,
+  "explanation": "1 yeşil kare = 2 mor üçgen; toplam 3 + 2 = 5."
+ },
+ {
+  "kind": "ready",
+  "id": "ss-49",
+  "skill": "number",
+  "variant": "shape-number",
+  "difficulty": 5,
+  "prompt": "Dairelerin bölmelerindeki sayılar ile ortadaki sayı arasında belirli bir kural vardır. Soru işareti (?) yerine hangi sayı gelmelidir?",
+  "note": "1. daire: sol üst 5, sağ üst 4, alt 3 → ortada 17\n2. daire: sol üst 6, sağ üst 3, alt 4 → ortada 14\n3. daire: sol üst 7, sağ üst 4, alt 5 → ortada ?",
+  "options": [
+   "21",
+   "23",
+   "25",
+   "33"
+  ],
+  "answer": 1,
+  "explanation": "Kural: (sol üst × sağ üst) - alt => (7 × 4) - 5 = 23."
+ },
+ {
+  "kind": "bank",
+  "id": "ss-50",
+  "difficulty": 5,
+  "instruction": "Buna göre 4. vagonda kim vardır?",
+  "content": "Cansu, Eren, Hasan, Melek ve Onur bir trenin peş peşe gelen 5 vagonuna (1, 2, 3, 4 ve 5. vagon) ayrı ayrı binmiştir.\n• Hasan 3. vagondadır.\n• Cansu, Eren'in hemen önündeki vagondadır.\n• Melek, Onur'un hemen arkasındaki vagondadır.\n• Onur 1. vagonda değildir.",
+  "options": [
+   "Cansu",
+   "Eren",
+   "Melek",
+   "Onur"
+  ],
+  "answerIndex": 3,
+  "explanation": "Vagonlar baştan sona: 1. Cansu, 2. Eren, 3. Hasan, 4. Onur, 5. Melek."
+ }
+]

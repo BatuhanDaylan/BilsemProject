@@ -2,7 +2,7 @@ import { toQuestion, type BankQuestion } from '../bank';
 import { generateQuestion } from '../generators';
 import { mulberry32 } from '../random';
 import { PROCEDURAL_SKILLS, SKILLS } from '../types';
-import { VARIANT_RE, VARIANTS, variantLabel } from '../variants';
+import { READY_ONLY_VARIANTS, VARIANT_RE, VARIANTS, variantLabel } from '../variants';
 
 const LEVELS = [1, 2, 3, 4, 5] as const;
 const SEEDS = 200;
@@ -55,7 +55,8 @@ describe('prosedürel üreteç tip etiketleri (200 tohum × 5 zorluk)', () => {
       }
     }
 
-    for (const id of registered) {
+    // Yalnız hazır sorularda olan tipleri üreteç üretmez (READY_ONLY_VARIANTS).
+    for (const id of registered.filter((v) => !(v in (READY_ONLY_VARIANTS[skill] ?? {})))) {
       expect(seen.has(id)).toBe(true);
     }
   });

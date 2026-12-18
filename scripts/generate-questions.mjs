@@ -44,7 +44,7 @@ Kurallar:
 - Çocuğun bildiği günlük kelimeler; korkutucu, şiddet, din, siyaset, marka içeren içerik yok.
 - Türkçe yazım kurallarına uy. Seçenekler 1-3 kelime.
 - "instruction" kısa yönerge (en çok ${LIMITS.instruction} karakter), "content" sorunun kendisi
-  (en çok ${LIMITS.content} karakter; cevabı ele vermesin), "options" tam 4 seçenek
+  (en çok 160 karakter; cevabı ele vermesin), "options" tam 4 seçenek
   (her biri en çok ${LIMITS.option} karakter), "answerIndex" doğru seçeneğin 0-3 indeksi,
   "explanation" veliye kısa açıklama (en çok ${LIMITS.explanation} karakter).
 - "difficulty" 1 (en kolay) - 5 (en zor); zorlukları dengeli dağıt.

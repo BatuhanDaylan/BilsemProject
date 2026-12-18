@@ -34,6 +34,7 @@ import { describeSubgridPatch, SubgridPatchView } from './stimuli/SubgridView';
 import { describeSpanGrid, ScaledShapeView, SpanGridView } from './stimuli/NewTypesView';
 import { CubeFaceView, describeCubeFace } from './stimuli/CubeNetView';
 import { describePathCell, PathGridView } from './stimuli/PathView';
+import { ReadyImageView } from './stimuli/ReadyImageView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 import { Button } from './ui';
 
@@ -61,6 +62,7 @@ export function describeChoice(choice: Choice): string {
   if (choice.type === 'scaledShape') return `${choice.cells.length} kareden şekil`;
   if (choice.type === 'cubeFace') return describeCubeFace(choice.face);
   if (choice.type === 'pathCell') return describePathCell(choice.size, choice.cell);
+  if (choice.type === 'image') return 'Resimli seçenek';
   return `${choice.grid.size}x${choice.grid.size} ızgara, ${choice.grid.lit.length} boyalı kutu`;
 }
 
@@ -78,6 +80,7 @@ export function ChoiceContent({
   numScale: number;
 }) {
   if (choice.type === 'figure') return <FigureView figure={choice.figure} size={size * 0.76} />;
+  if (choice.type === 'image') return <ReadyImageView image={choice.image} maxW={width * 0.92} maxH={height * 0.92} />;
   if (choice.type === 'figures') {
     const n = choice.figures.length;
     const gap = n >= 4 ? 3 : 5;
@@ -172,10 +175,12 @@ export function QuestionCard({
   onDone: (correct: boolean, choice?: number | null) => void;
   onPick?: (choice: number) => void;
 }) {
-  const { width, landscape, unit } = useLayout();
+  const { width, height, landscape, unit } = useLayout();
   const speechText = questionSpeechText(question);
   const s = question.stimulus;
-  const memorizeMs = 'memorizeMs' in s ? s.memorizeMs : 0;
+  const memorizeMs = 'memorizeMs' in s ? (s.memorizeMs ?? 0) : 0;
+  // Hazır sorularda ezber yönergesi ve görseli paketten gelir.
+  const memorizePrompt = s.type === 'image' && s.study ? s.study.prompt : MEMORIZE_PROMPT;
   const [memorizing, setMemorizing] = useState(memorizeMs > 0);
   const [remainingMs, setRemainingMs] = useState(memorizeMs);
   const [selected, setSelected] = useState<number | null>(null);
@@ -244,10 +249,14 @@ export function QuestionCard({
     return (
       <ScrollView contentContainerStyle={styles.memorizeBody}>
         <View style={styles.promptRow}>
-          <Text style={styles.prompt}>{MEMORIZE_PROMPT}</Text>
-          <SpeakButton text={MEMORIZE_PROMPT} speechKey={`${question.id}:memorize`} soundOn={soundOn} onToggle={onSoundToggle} />
+          <Text style={styles.prompt}>{memorizePrompt}</Text>
+          <SpeakButton text={memorizePrompt} speechKey={`${question.id}:memorize`} soundOn={soundOn} onToggle={onSoundToggle} />
         </View>
-        <StimulusView stimulus={s} />
+        {s.type === 'image' && s.study ? (
+          <ReadyImageView image={s.study.image} maxW={width - S.md * 2} maxH={height * 0.55} />
+        ) : (
+          <StimulusView stimulus={s} />
+        )}
         <View style={styles.memoryTimerWrap}>
           <View
             style={[styles.hintPill, hurry && styles.hintPillWarn]}
@@ -263,7 +272,7 @@ export function QuestionCard({
     );
   }
 
-  const hasStimulus = !('memorizeMs' in s) && s.type !== 'odd';
+  const hasStimulus = s.type === 'image' ? !!(s.image || s.note) : !('memorizeMs' in s) && s.type !== 'odd';
   const twoCol = landscape && hasStimulus;
   const perRow = question.options.length > 4 ? 3 : 2;
   const optGap = perRow === 3 ? 12 : 16;

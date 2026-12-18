@@ -33,6 +33,7 @@ import { HiddenStimulusView } from './stimuli/HiddenView';
 import { CountStimulusView } from './stimuli/CountView';
 import { CubeNetStimulusView } from './stimuli/CubeNetView';
 import { PathStimulusView } from './stimuli/PathView';
+import { ReadyStimulusView } from './stimuli/ReadyImageView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 
 function Cell({ size, children }: { size: number; children?: ReactNode }) {
@@ -320,6 +321,17 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
       </View>
     );
   }
+  if (stimulus.type === 'image') {
+    // Ezber aşamasında QuestionCard ezber görselini ayrıca çizer; burada soru görseli + yönerge satırı.
+    return (
+      <ReadyStimulusView
+        image={stimulus.image}
+        note={stimulus.note}
+        stimW={stimW}
+        maxH={landscape ? height * 0.6 : height * 0.42}
+      />
+    );
+  }
   if (stimulus.type === 'text') {
     return (
       <View style={[styles.textCard, { maxWidth: stimW }]}>
@@ -327,6 +339,8 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
           style={[
             styles.textBody,
             { fontSize: landscape ? 24 : 21, lineHeight: landscape ? 34 : 30 },
+            // Maddeli ipucu listeleri ortalanınca okunmuyor: sola hizala.
+            stimulus.text.includes('•') && { textAlign: 'left' },
           ]}
         >
           {stimulus.text}

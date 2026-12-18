@@ -67,6 +67,7 @@ function choiceVisualKey(c: Choice): string {
   if (c.type === 'scaledShape') return scaledShapeKey(c);
   if (c.type === 'cubeFace') return cubeFaceVisualKey(c.face);
   if (c.type === 'pathCell') return pathChoiceVisualKey(c);
+  if (c.type === 'image') return `image:${c.image.file}`;
   return `compound:${c.shape.layers.map((l) => `${l.piece}:${l.color}:${l.flipX ? 1 : 0}:${l.flipY ? 1 : 0}`).join('|')}`;
 }
 

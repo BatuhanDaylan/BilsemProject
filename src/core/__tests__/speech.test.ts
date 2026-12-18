@@ -14,6 +14,7 @@ import {
   parseSoundSetting,
   questionSpeechText,
   soundDefault,
+  pickVoice,
 } from '../speech';
 import type { Question } from '../types';
 
@@ -105,5 +106,25 @@ describe('questionSpeechText', () => {
     };
 
     expect(questionSpeechText(mixed)).toBe('Doğru sayıyı bul. İki ile üçün toplamı kaçtır?');
+  });
+});
+
+describe('pickVoice', () => {
+  it('Türkçe yerel sesi ağ sesine tercih eder', () => {
+    expect(
+      pickVoice([
+        { identifier: 'en-us-x-sfg-local', language: 'en-US' },
+        { identifier: 'tr-tr-x-mfm-network', language: 'tr-TR' },
+        { identifier: 'tr-tr-x-mfm-local', language: 'tr-TR' },
+      ]),
+    ).toBe('tr-tr-x-mfm-local');
+  });
+  it('iOS adlarında ağ işareti yoksa ilk Türkçe sesi alır', () => {
+    expect(pickVoice([{ identifier: 'com.apple.voice.compact.tr-TR.Yelda', language: 'tr-TR' }])).toBe(
+      'com.apple.voice.compact.tr-TR.Yelda',
+    );
+  });
+  it('Türkçe ses yoksa null (cihaz varsayılanı)', () => {
+    expect(pickVoice([{ identifier: 'en-us-x-sfg-local', language: 'en-US' }])).toBeNull();
   });
 });

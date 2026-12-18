@@ -3,7 +3,8 @@ import { newProfile } from '../adaptive';
 import { nextQuestion, reachableVariants } from '../next';
 import { mulberry32 } from '../random';
 import { variantKey, type VariantStats } from '../variantStats';
-import { VARIANTS } from '../variants';
+import { READY_ONLY_VARIANTS, VARIANTS } from '../variants';
+import type { Skill } from '../types';
 
 // Etiket, uyarandan bağımsız çıkarılabildiği yerde uyaranla tutarlı mı (üretecin iç verisine bakmadan).
 test.each([1, 2, 3, 4, 5])('etiketler uyaranla tutarlı (zorluk %i)', (d) => {
@@ -44,10 +45,14 @@ test('pekiştirme: zayıf tip, tipsiz seçime göre belirgin daha sık gelir', (
   expect(focused).toBeGreaterThan(base * 2);
 });
 
-test('her prosedürel becerinin kayıtlı her tipi en az bir zorlukta üretilebilir', () => {
+test('her prosedürel becerinin kayıtlı her tipi en az bir zorlukta üretilebilir (yalnız hazır sorudakiler hariç)', () => {
   for (const [skill, vs] of Object.entries(VARIANTS)) {
     if (skill === 'verbal') continue;
+    const readyOnly = READY_ONLY_VARIANTS[skill as Skill] ?? {};
     const seen = new Set([1, 2, 3, 4, 5].flatMap((d) => reachableVariants(skill as never, d)));
-    for (const v of Object.keys(vs)) expect(`${skill}:${seen.has(v)}`).toBe(`${skill}:true`);
+    for (const v of Object.keys(vs)) {
+      // Üreteç bir tipi kazanınca READY_ONLY_VARIANTS'tan çıkarılmalı: ikisi birden doğru olamaz.
+      expect(`${skill}:${v}:${seen.has(v)}`).toBe(`${skill}:${v}:${!(v in readyOnly)}`);
+    }
   }
 });
