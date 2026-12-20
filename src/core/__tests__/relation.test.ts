@@ -84,6 +84,17 @@ describe('relation (İlişkilendirme ve Olay Sıralama) üreteci', () => {
       expect(q.difficulty).toBe(d);
       expect(q.options).toHaveLength(4);
 
+      if (q.stimulus.type === 'figurePairs') {
+        const figKeys = q.options.map((o) => {
+          if (o.type !== 'figures') throw new Error('figurePairs seçeneği figures olmalı');
+          return o.figures.map((f) => `${f.shape}:${f.color}:${f.rotation}`).join('|');
+        });
+        expect(new Set(figKeys).size).toBe(4);
+        const fitting = q.options.map((o, i) => (relationFits(q, o) ? i : -1)).filter((i) => i >= 0);
+        expect(fitting).toEqual([q.answerIndex]);
+        continue;
+      }
+
       const items = q.options.map((o) => {
         if (o.type !== 'emoji') throw new Error('relation seçeneği emoji olmalı');
         return o.item;

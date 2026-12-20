@@ -52,6 +52,17 @@ export function topsVisible(h: number[][]): boolean {
 export const spanFits = (s: Extract<Stimulus, { type: 'span' }>, c: Extract<Choice, { type: 'spanGrid' }>) =>
   c.size === s.size && c.order.join(',') === s.order.join(',');
 
+export const spanMarkedFits = (s: Extract<Stimulus, { type: 'spanMarked' }>, c: Extract<Choice, { type: 'grid' }>) =>
+  gridKey(s.grid) === gridKey(c.grid);
+
+export const spanShapesFits = (s: Extract<Stimulus, { type: 'spanShapes' }>, c: Extract<Choice, { type: 'grid' }>) =>
+  c.grid.size === s.size && c.grid.lit.length === 1 && c.grid.lit[0] === s.items[s.targetIndex].cell;
+
+export const spanSingleFits = (
+  s: Extract<Stimulus, { type: 'spanSingle' }>,
+  c: Extract<Choice, { type: 'pathCell' }>,
+) => c.size === s.size && c.cell === s.cell && c.marker === s.marker && c.color === s.color;
+
 const ROTATABLE = ['arrow', 'triangle', 'stepArrow'];
 const cellKey = (c: DiffCell) =>
   c ? `${c.shape}:${c.color}:${ROTATABLE.includes(c.shape) ? c.rotation : 0}:${c.scale}` : '-';

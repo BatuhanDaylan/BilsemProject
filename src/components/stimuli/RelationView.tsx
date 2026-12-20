@@ -2,8 +2,9 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Polyline } from 'react-native-svg';
 
-import type { EmojiItem } from '@/core/types';
+import type { EmojiItem, Figure } from '@/core/types';
 
+import { describeFigure, FigureView } from '../FigureView';
 import { C, R, SHADOW, useLayout } from '../theme';
 
 export function describeEmoji(item: EmojiItem): string {
@@ -117,7 +118,39 @@ export function EmojiSequenceStimulusView({ items }: { items: (EmojiItem | null)
   );
 }
 
+export function FigurePairsStimulusView({ examples }: { examples: [Figure, Figure][] }) {
+  const { stimW, unit } = useLayout();
+  const figSize = Math.max(42, Math.min(unit * 0.78, Math.floor((stimW - 60) / 4)));
+  const label = `Örnek şekil ikilileri: ${examples
+    .map(([a, b], i) => `${i + 1}. ikili: ${describeFigure(a)} ve ${describeFigure(b)}`)
+    .join('. ')}.`;
+
+  return (
+    <View accessible accessibilityLabel={label} style={[styles.row, { gap: 12, flexWrap: 'wrap' }]}>
+      {examples.map(([a, b], idx) => (
+        <View key={idx} style={styles.pairCard}>
+          <FigureView figure={a} size={figSize} />
+          <FigureView figure={b} size={figSize} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  pairCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: C.card,
+    borderRadius: R.lg,
+    borderWidth: 2,
+    borderBottomWidth: 3,
+    borderColor: C.border,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    ...SHADOW.card,
+  },
   optionWrap: {
     alignItems: 'center',
     justifyContent: 'center',

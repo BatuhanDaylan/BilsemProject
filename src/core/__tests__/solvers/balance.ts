@@ -80,6 +80,41 @@ export function balanceFits(stimulus: Extract<Stimulus, { type: 'balance' }>, it
   });
 }
 
+/** Bağımsız çözücü: birim eşitliğinde tüm pozitif tam sayı atamalarında query aynı değeri vermeli. */
+export function balanceEquationFits(
+  stimulus: Extract<Stimulus, { type: 'balanceEquation' }>,
+  value: number,
+): boolean {
+  const symbolSet = new Set<string>();
+  for (const eq of stimulus.equations) for (const f of eq.left) symbolSet.add(symbolKey(f));
+  for (const f of stimulus.query) symbolSet.add(symbolKey(f));
+  const symbols = [...symbolSet].sort();
+  const idxOf = new Map(symbols.map((k, i) => [k, i]));
+  const eqs = stimulus.equations.map((e) => ({
+    left: e.left.map((f) => idxOf.get(symbolKey(f))!),
+    total: e.total,
+  }));
+  const qIdx = stimulus.query.map((f) => idxOf.get(symbolKey(f))!);
+
+  const k = symbols.length;
+  const cur = new Array<number>(k);
+  const queryVals = new Set<number>();
+  const dfs = (pos: number) => {
+    if (pos === k) {
+      if (eqs.every((e) => e.left.reduce((acc, idx) => acc + cur[idx], 0) === e.total)) {
+        queryVals.add(qIdx.reduce((acc, idx) => acc + cur[idx], 0));
+      }
+      return;
+    }
+    for (let v = 1; v <= 12; v++) {
+      cur[pos] = v;
+      dfs(pos + 1);
+    }
+  };
+  dfs(0);
+  return queryVals.size === 1 && queryVals.has(value);
+}
+
 if (typeof test === 'function') {
   test('balanceFits çözücüsü gizli ağırlıklarla dengeyi doğrular', () => {
     const circle: Figure = { shape: 'circle', color: 'red', rotation: 0 };

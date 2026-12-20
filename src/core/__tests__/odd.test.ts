@@ -13,6 +13,8 @@ const SUPER_TAGS: readonly EmojiOddTag[] = ['bird', 'vehicle', 'stationery', 'cl
 function choiceKey(choice: Choice): string {
   if (choice.type === 'oddItem') return oddChoiceVisualKey(choice.item);
   if (choice.type === 'emoji') return relationChoiceVisualKey(choice.item);
+  if (choice.type === 'figures')
+    return `figures:${choice.figures.map((f) => `${f.shape}:${f.color}:${f.rotation}`).join('|')}`;
   throw new Error(`Beklenmeyen odd seçeneği: ${choice.type}`);
 }
 
@@ -50,7 +52,7 @@ describe('odd (Farklı Olanı Bul) üreteci', () => {
     const emojiCounts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
 
     const oddItemsOf = (q: ReturnType<typeof generateOdd>): OddItem[] | null => {
-      if (q.options.some((o) => o.type === 'emoji')) return null;
+      if (q.options.some((o) => o.type === 'emoji' || o.type === 'figures')) return null;
       return q.options.map((o) => {
         if (o.type !== 'oddItem') throw new Error('oddItem bekleniyordu');
         return o.item;
@@ -77,7 +79,7 @@ describe('odd (Farklı Olanı Bul) üreteci', () => {
         }
 
         const items = oddItemsOf(q);
-        if (!items) continue;
+        if (!items || q.variant === 'fill') continue;
 
         if (d === 1) {
           if (new Set(items.map((x) => x.shape)).size === 2) d1Shape++;

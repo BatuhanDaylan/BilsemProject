@@ -19,7 +19,7 @@ import {
   type SliceCircle,
 } from '../types';
 import { assembleChoiceKey, assembleFits } from './solvers/assemble';
-import { balanceChoiceVisualKey, balanceFits } from './solvers/balance';
+import { balanceChoiceVisualKey, balanceEquationFits, balanceFits } from './solvers/balance';
 import { cubesFits } from './solvers/cubes';
 import { relationChoiceVisualKey, relationFits } from './solvers/relation';
 import { foldChoiceVisualKey, foldFits } from './solvers/fold';
@@ -27,9 +27,20 @@ import { closureChoiceVisualKey, closureFits } from './solvers/closure';
 import { puzzleChoiceVisualKey, puzzleFits } from './solvers/puzzle';
 import { hiddenFits } from './solvers/hidden';
 import { countFits } from './solvers/count';
-import { constancyFits, differenceCount, negativeFits, scaledShapeKey, spanFits, topsVisible, topviewFits } from './solvers/newTypes';
+import {
+  constancyFits,
+  differenceCount,
+  negativeFits,
+  scaledShapeKey,
+  spanFits,
+  spanMarkedFits,
+  spanShapesFits,
+  spanSingleFits,
+  topsVisible,
+  topviewFits,
+} from './solvers/newTypes';
 import { cubeFaceVisualKey, cubenetFits } from './solvers/cubenet';
-import { pathChoiceVisualKey, pathFits } from './solvers/path';
+import { pathChoiceVisualKey, pathFits, pathRouteFits, pathTurnsFits } from './solvers/path';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -187,14 +198,27 @@ function dotMatrixFits(cells: DotCluster[]): boolean {
   return true;
 }
 
-// Matris: her özellik tamamen sabit / satırca sabit / sütunca sabit / latin kare.
+// Matris: her özellik tamamen sabit / satırca sabit / sütunca sabit / latin kare (dönme için sabit açı adımı).
 function matrixFits(cells: Figure[]): boolean {
   const rows = [0, 1, 2].map((r) => cells.slice(r * 3, r * 3 + 3));
   const cols = [0, 1, 2].map((c) => [cells[c], cells[c + 3], cells[c + 6]]);
+  const rotLinear = () => {
+    const r00 = cells[0].rotation;
+    const dr = (cells[3].rotation - r00 + 360) % 360;
+    const dc = (cells[1].rotation - r00 + 360) % 360;
+    if (dr === 0 && dc === 0) return false;
+    return cells.every((f, i) => {
+      const r = Math.floor(i / 3);
+      const c = i % 3;
+      return f.rotation === (r00 + r * dr + c * dc) % 360;
+    });
+  };
   return ATTRS.every((a) => {
     const constant = (g: Figure[]) => g.every((f) => f[a] === g[0][a]);
+    if (rows.every(constant) || cols.every(constant)) return true;
+    if (a === 'rotation') return rotLinear();
     const distinct = (g: Figure[]) => new Set(g.map((f) => f[a])).size === 3;
-    return rows.every(constant) || cols.every(constant) || (rows.every(distinct) && cols.every(distinct));
+    return rows.every(distinct) && cols.every(distinct);
   });
 }
 
@@ -469,6 +493,102 @@ function cipherFits(
   return false;
 }
 
+function countAnalogyFits(a: Figure[], b: Figure[], c: Figure[], d: Figure[]): boolean {
+  const uniform = (arr: Figure[]) =>
+    arr.length > 0 && arr.every((f) => f.shape === arr[0].shape && f.color === arr[0].color);
+  if (!uniform(a) || !uniform(b) || !uniform(c) || !uniform(d)) return false;
+  const shapeOk = a[0].shape === b[0].shape ? d[0].shape === c[0].shape : c[0].shape === a[0].shape && d[0].shape === b[0].shape;
+  const colorOk = a[0].color === b[0].color ? d[0].color === c[0].color : c[0].color === a[0].color && d[0].color === b[0].color;
+  const countOk = a.length === c.length ? d.length === b.length : b.length - a.length === d.length - c.length;
+  return shapeOk && colorOk && countOk;
+}
+
+function fillAnalogyFits(
+  a: { shape: string; color: string; hollow?: boolean },
+  b: { shape: string; color: string; hollow?: boolean },
+  c: { shape: string; color: string; hollow?: boolean },
+  d: { shape: string; color: string; hollow?: boolean },
+): boolean {
+  const shapeOk = a.shape === b.shape ? d.shape === c.shape : c.shape === a.shape && d.shape === b.shape;
+  const colorOk = a.color === b.color ? d.color === c.color : c.color === a.color && d.color === b.color;
+  const fillOk = !!a.hollow === !!b.hollow ? !!d.hollow === !!c.hollow : !!c.hollow === !!a.hollow && !!d.hollow === !!b.hollow;
+  return shapeOk && colorOk && fillOk;
+}
+
+function numberTableFits(cells: number[]): boolean {
+  if (cells.length !== 9) return false;
+  const rows = [0, 1, 2].map((r) => cells.slice(r * 3, r * 3 + 3));
+  const rowSum = rows.every(([a, b, c]) => a + b === c);
+  const rowDiff = rows.every(([a, b, c]) => a - b === c);
+  const rowProd = rows.every(([a, b, c]) => a * b === c);
+  const dr = cells[3] - cells[0];
+  const dc = cells[1] - cells[0];
+  const linear =
+    (dr !== 0 || dc !== 0) &&
+    cells.every((v, i) => v === cells[0] + Math.floor(i / 3) * dr + (i % 3) * dc);
+  return rowSum || rowDiff || rowProd || linear;
+}
+
+function numberMachineFits(
+  examples: { input: number; output: number }[],
+  queryInput: number,
+  value: number,
+): boolean {
+  if (examples.length < 2) return false;
+  const [e0, e1] = examples;
+  const dx = e1.input - e0.input;
+  if (dx === 0) return false;
+  const m = (e1.output - e0.output) / dx;
+  if (!Number.isInteger(m) || m < 1) return false;
+  const c = e0.output - m * e0.input;
+  if (!examples.every((e) => e.input * m + c === e.output)) return false;
+  return queryInput * m + c === value;
+}
+
+const SN_SIDES: Record<string, number> = { triangle: 3, square: 4, pentagon: 5, hexagon: 6 };
+
+function shapeNumberFits(
+  examples: { shape: string; inside: number; result: number }[],
+  query: { shape: string; inside: number },
+  value: number,
+): boolean {
+  const all = [...examples, { ...query, result: value }];
+  const rules: ((s: number, n: number) => number)[] = [
+    (s, n) => s + n,
+    (s, n) => s * n,
+    (s, n) => n - s,
+    (s, n) => 2 * s + n,
+    (s, n) => s * n + 1,
+  ];
+  return rules.some((fn) => all.every((it) => fn(SN_SIDES[it.shape], it.inside) === it.result));
+}
+
+function cipherTableFits(
+  size: 3 | 4,
+  cells: Figure[],
+  example: { figure: Figure; code: number },
+  query: Figure[],
+  value: number,
+): boolean {
+  const findIdx = (f: Figure) => cells.findIndex((c) => c.shape === f.shape && c.color === f.color);
+  const exIdx = findIdx(example.figure);
+  if (exIdx < 0) return false;
+  const exR = Math.floor(exIdx / size) + 1;
+  const exC = (exIdx % size) + 1;
+  const rowFirst = exR * 10 + exC === example.code;
+  const colFirst = exC * 10 + exR === example.code;
+  if (rowFirst === colFirst) return false;
+  const codes = query.map((f) => {
+    const idx = findIdx(f);
+    if (idx < 0) return null;
+    const r = Math.floor(idx / size) + 1;
+    const c = (idx % size) + 1;
+    return rowFirst ? r * 10 + c : c * 10 + r;
+  });
+  if (codes.some((x) => x === null)) return false;
+  return Number(codes.join('')) === value;
+}
+
 function fits(q: Question, choice: Choice): boolean {
   const s = q.stimulus;
   if (s.type === 'sequence' && choice.type === 'figure')
@@ -481,6 +601,12 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'dotMatrix' && choice.type === 'dotCluster')
     return dotMatrixFits(s.cells.map((c) => c ?? choice.cluster));
   if (s.type === 'numbers' && choice.type === 'number') return numbersFit(s.items.map((x) => x ?? choice.value));
+  if (s.type === 'numberTable' && choice.type === 'number')
+    return numberTableFits(s.cells.map((x) => x ?? choice.value));
+  if (s.type === 'numberMachine' && choice.type === 'number')
+    return numberMachineFits(s.examples, s.queryInput, choice.value);
+  if (s.type === 'shapeNumber' && choice.type === 'number')
+    return shapeNumberFits(s.examples, s.query, choice.value);
   if (s.type === 'memory' && choice.type === 'grid')
     return choice.grid.size === s.grid.size && choice.grid.lit.join() === s.grid.lit.join();
   if (s.type === 'shape' && choice.type === 'grid') {
@@ -493,9 +619,15 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'analogy' && choice.type === 'figure') return analogyFits(s.a, s.b, s.c, choice.figure);
   if (s.type === 'overlapAnalogy' && choice.type === 'overlapFigure')
     return overlapAnalogyFits(s.a, s.b, s.c, choice.figure);
+  if (s.type === 'countAnalogy' && choice.type === 'figures')
+    return countAnalogyFits(s.a, s.b, s.c, choice.figures);
+  if (s.type === 'fillAnalogy' && choice.type === 'oddItem')
+    return fillAnalogyFits(s.a, s.b, s.c, choice.item);
   if (s.type === 'sliceMatrix' && choice.type === 'sliceCircle')
     return sliceMatrixFits(s.cells.map((c) => c ?? choice.circle));
   if (s.type === 'cipher') return cipherFits(s.key, s.matchColor, s.query, choice);
+  if (s.type === 'cipherTable' && choice.type === 'number')
+    return cipherTableFits(s.size, s.cells, s.example, s.query, choice.value);
   if (s.type === 'subgrid' && choice.type === 'subgridPatch') return subgridFits(s, choice.cells);
   if (s.type === 'complete' && choice.type === 'completePiece') return completeFits(s, choice.piece);
   if (s.type === 'odd') return oddFits(q, choice);
@@ -505,11 +637,16 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'cubes' && choice.type === 'number') return cubesFits(s.heights, choice.value);
   if (s.type === 'cubes' && choice.type === 'grid') return topsVisible(s.heights) && topviewFits(s, choice.grid);
   if (s.type === 'span' && choice.type === 'spanGrid') return spanFits(s, choice);
+  if (s.type === 'spanMarked' && choice.type === 'grid') return spanMarkedFits(s, choice);
+  if (s.type === 'spanShapes' && choice.type === 'grid') return spanShapesFits(s, choice);
+  if (s.type === 'spanSingle' && choice.type === 'pathCell') return spanSingleFits(s, choice);
   if (s.type === 'difference' && choice.type === 'number') return differenceCount(s) === choice.value;
   if (s.type === 'constancy' && choice.type === 'scaledShape') return constancyFits(s.cells, choice.cells);
   if (s.type === 'negative' && choice.type === 'grid') return negativeFits(s.grid, choice.grid);
-  if (s.type === 'emojiAnalogy' || s.type === 'emojiSequence') return relationFits(q, choice);
+  if (s.type === 'emojiAnalogy' || s.type === 'emojiSequence' || s.type === 'figurePairs')
+    return relationFits(q, choice);
   if (s.type === 'balance' && choice.type === 'balancePan') return balanceFits(s, choice.items);
+  if (s.type === 'balanceEquation' && choice.type === 'number') return balanceEquationFits(s, choice.value);
   if (s.type === 'fold' && choice.type === 'foldPaper') return foldFits(s, choice.paper);
   if (s.type === 'closure' && choice.type === 'closureFigure') return closureFits(s, choice.figure);
   if (s.type === 'puzzle' && choice.type === 'puzzlePiece') return puzzleFits(s, choice.piece);
@@ -517,6 +654,8 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'count' && choice.type === 'number') return countFits(s, choice.value);
   if (s.type === 'cubeNet') return cubenetFits(s, choice);
   if (s.type === 'path' && choice.type === 'pathCell') return pathFits(s, choice);
+  if (s.type === 'pathRoute' && choice.type === 'figures') return pathRouteFits(s, choice.figures);
+  if (s.type === 'pathTurns' && choice.type === 'pathCell') return pathTurnsFits(s, choice);
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 
@@ -570,7 +709,7 @@ test('görsel benzeşim: görsel ayrım, dönmeyen şekil koruması ve yatay/dik
   for (let seed = 1; seed <= 200; seed++) {
     for (const d of [1, 2, 3, 4, 5]) {
       const q = generateQuestion(mulberry32(seed), 'analogy', d);
-      expect(['analogy', 'overlapAnalogy']).toContain(q.stimulus.type);
+      expect(['analogy', 'overlapAnalogy', 'countAnalogy', 'fillAnalogy']).toContain(q.stimulus.type);
       if (q.stimulus.type !== 'analogy') continue;
 
       const { a, b, c } = q.stimulus;
@@ -600,7 +739,7 @@ test('şifreleme: anahtar 1-9 tekrarsız, zorluk kuralları ve görsel ayrım', 
   for (let seed = 1; seed <= 200; seed++) {
     for (const d of [1, 2, 3, 4, 5]) {
       const q = generateQuestion(mulberry32(seed), 'cipher', d);
-      expect(q.stimulus.type).toBe('cipher');
+      expect(['cipher', 'cipherTable']).toContain(q.stimulus.type);
       if (q.stimulus.type !== 'cipher') continue;
 
       const { key, matchColor, query } = q.stimulus;
@@ -1106,4 +1245,40 @@ test('yeni grup-1 tipleri: number (two-op, interleaved), pattern (count-step), m
   expect(counts.patternCountStep).toBeGreaterThan(0);
   expect(counts.matrixCountStep).toBeGreaterThan(0);
   expect(counts.oddDirection).toBeGreaterThan(0);
+});
+
+test('yeni grup-2 tipleri tüm hedeflenen becerilerde üretilir', () => {
+  const seen = new Set<string>();
+  const targets = [
+    ['analogy', 'count'],
+    ['analogy', 'fill'],
+    ['odd', 'fill'],
+    ['odd', 'pair-rule'],
+    ['number', 'table-rule'],
+    ['number', 'number-machine'],
+    ['number', 'shape-number'],
+    ['matrix', 'rotate-step'],
+    ['relation', 'figure-pair'],
+    ['balance', 'equation'],
+    ['cipher', 'table'],
+    ['span', 'marked-cells'],
+    ['span', 'shape-places'],
+    ['span', 'single-place'],
+    ['path', 'route-arrows'],
+    ['path', 'reverse-route'],
+    ['path', 'turns'],
+  ] as const;
+
+  const skills = [...new Set(targets.map(([s]) => s))];
+  for (const skill of skills) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      for (let seed = 1; seed <= 200; seed++) {
+        const q = generateQuestion(mulberry32(seed), skill, d);
+        seen.add(`${skill}:${q.variant}`);
+      }
+    }
+  }
+  for (const [skill, variant] of targets) {
+    expect(seen.has(`${skill}:${variant}`)).toBe(true);
+  }
 });

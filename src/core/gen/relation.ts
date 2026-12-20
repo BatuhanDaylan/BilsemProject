@@ -1,6 +1,6 @@
 import { assemble } from '../generators';
 import { pick, sample, shuffle } from '../random';
-import type { EmojiItem, Question, Rng } from '../types';
+import type { ColorKey, EmojiItem, Figure, Question, Rng, Rotation, ShapeKind } from '../types';
 import {
   EVENT_SEQUENCES,
   RELATION_AVOID_DISTRACTORS,
@@ -289,9 +289,189 @@ function generateEmojiSequence(rng: Rng, d: number): Question {
   );
 }
 
+const PAIR_COLORS: readonly ColorKey[] = ['red', 'blue', 'green', 'orange', 'purple'];
+const PAIR_NON_ROT_SHAPES: readonly ShapeKind[] = ['circle', 'square', 'star', 'diamond', 'pentagon', 'hexagon'];
+const PAIR_ROT_SHAPES: readonly ShapeKind[] = ['arrow', 'triangle', 'stepArrow'];
+const PAIR_POLYGONS: readonly ShapeKind[] = ['triangle', 'square', 'pentagon', 'hexagon'];
+const PAIR_ROTS: readonly Rotation[] = [0, 90, 180, 270];
+const PROMPT_FIGURE_PAIR = 'Yukarıdaki şekil ikililerindeki kuralı bul. Aynı kurala uyan ikili hangisi?';
+
+function generateFigurePairRelation(rng: Rng, d: number): Question {
+  type Rule = 'same-shape' | 'same-color' | 'opposite-dir' | 'plus-one-side';
+  const rule: Rule =
+    d <= 1
+      ? 'same-shape'
+      : d === 2
+        ? rng() < 0.5
+          ? 'same-shape'
+          : 'same-color'
+        : d === 3
+          ? rng() < 0.5
+            ? 'same-color'
+            : 'opposite-dir'
+          : rng() < 0.5
+            ? 'opposite-dir'
+            : 'plus-one-side';
+
+  let examples: [Figure, Figure][];
+  let correct: [Figure, Figure];
+  let distractors: [Figure, Figure][];
+
+  if (rule === 'same-shape') {
+    const [s0, s1, s2, s3, s4] = sample(rng, PAIR_NON_ROT_SHAPES, 5);
+    const [c0, c1, c2, c3, c4] = shuffle(rng, PAIR_COLORS);
+    examples = [
+      [
+        { shape: s0, color: c0, rotation: 0 },
+        { shape: s0, color: c1, rotation: 0 },
+      ],
+      [
+        { shape: s1, color: c2, rotation: 0 },
+        { shape: s1, color: c3, rotation: 0 },
+      ],
+    ];
+    correct = [
+      { shape: s2, color: c4, rotation: 0 },
+      { shape: s2, color: c0, rotation: 0 },
+    ];
+    distractors = [
+      [
+        { shape: s2, color: c4, rotation: 0 },
+        { shape: s3, color: c0, rotation: 0 },
+      ],
+      [
+        { shape: s3, color: c1, rotation: 0 },
+        { shape: s3, color: c1, rotation: 0 },
+      ],
+      [
+        { shape: s4, color: c2, rotation: 0 },
+        { shape: s0, color: c3, rotation: 0 },
+      ],
+    ];
+  } else if (rule === 'same-color') {
+    const [c0, c1, c2, c3, c4] = shuffle(rng, PAIR_COLORS);
+    // Kenar +1 kuralıyla çakışmaması için circle/star/diamond/square havuzu.
+    const [s0, s1, s2, s3] = shuffle(rng, ['circle', 'star', 'diamond', 'square'] as const);
+    examples = [
+      [
+        { shape: s0, color: c0, rotation: 0 },
+        { shape: s1, color: c0, rotation: 0 },
+      ],
+      [
+        { shape: s2, color: c1, rotation: 0 },
+        { shape: s3, color: c1, rotation: 0 },
+      ],
+    ];
+    correct = [
+      { shape: s0, color: c2, rotation: 0 },
+      { shape: s3, color: c2, rotation: 0 },
+    ];
+    distractors = [
+      [
+        { shape: s0, color: c2, rotation: 0 },
+        { shape: s3, color: c3, rotation: 0 },
+      ],
+      [
+        { shape: s1, color: c4, rotation: 0 },
+        { shape: s1, color: c4, rotation: 0 },
+      ],
+      [
+        { shape: s2, color: c0, rotation: 0 },
+        { shape: s1, color: c4, rotation: 0 },
+      ],
+    ];
+  } else if (rule === 'opposite-dir') {
+    const [s0, s1, s2] = shuffle(rng, PAIR_ROT_SHAPES);
+    const [c0, c1, c2, c3, c4] = shuffle(rng, PAIR_COLORS);
+    const [r0, r1, r2] = sample(rng, PAIR_ROTS, 3);
+    const opp = (r: Rotation) => (((r + 180) % 360) as Rotation);
+    examples = [
+      [
+        { shape: s0, color: c0, rotation: r0 },
+        { shape: s0, color: c1, rotation: opp(r0) },
+      ],
+      [
+        { shape: s1, color: c2, rotation: r1 },
+        { shape: s1, color: c3, rotation: opp(r1) },
+      ],
+    ];
+    correct = [
+      { shape: s2, color: c4, rotation: r2 },
+      { shape: s2, color: c0, rotation: opp(r2) },
+    ];
+    distractors = [
+      [
+        { shape: s2, color: c4, rotation: r2 },
+        { shape: s2, color: c0, rotation: r2 },
+      ],
+      [
+        { shape: s2, color: c4, rotation: r2 },
+        { shape: s2, color: c0, rotation: (((r2 + 90) % 360) as Rotation) },
+      ],
+      [
+        { shape: s2, color: c4, rotation: r2 },
+        { shape: s2, color: c0, rotation: (((r2 + 270) % 360) as Rotation) },
+      ],
+    ];
+  } else {
+    const [c0, c1, c2, c3, c4] = shuffle(rng, PAIR_COLORS);
+    const pairs: [ShapeKind, ShapeKind][] = [
+      [PAIR_POLYGONS[0], PAIR_POLYGONS[1]],
+      [PAIR_POLYGONS[1], PAIR_POLYGONS[2]],
+      [PAIR_POLYGONS[2], PAIR_POLYGONS[3]],
+    ];
+    const [p0, p1, p2] = shuffle(rng, pairs);
+    examples = [
+      [
+        { shape: p0[0], color: c0, rotation: 0 },
+        { shape: p0[1], color: c1, rotation: 0 },
+      ],
+      [
+        { shape: p1[0], color: c2, rotation: 0 },
+        { shape: p1[1], color: c3, rotation: 0 },
+      ],
+    ];
+    correct = [
+      { shape: p2[0], color: c4, rotation: 0 },
+      { shape: p2[1], color: c0, rotation: 0 },
+    ];
+    distractors = [
+      [
+        { shape: p2[1], color: c4, rotation: 0 },
+        { shape: p2[0], color: c0, rotation: 0 },
+      ],
+      [
+        { shape: PAIR_POLYGONS[0], color: c4, rotation: 0 },
+        { shape: PAIR_POLYGONS[2], color: c0, rotation: 0 },
+      ],
+      [
+        { shape: p2[0], color: c4, rotation: 0 },
+        { shape: p2[0], color: c0, rotation: 0 },
+      ],
+    ];
+  }
+
+  return assemble(
+    rng,
+    'relation',
+    d,
+    PROMPT_FIGURE_PAIR,
+    { type: 'figurePairs', examples },
+    correct,
+    distractors,
+    (figures) => ({ type: 'figures', figures }),
+    'figure-pair',
+  );
+}
+
 export function generateRelation(rng: Rng, d: number): Question {
-  if (d <= 1) return generateEmojiAnalogy(rng, d);
+  if (d <= 1) {
+    if (rng() < 0.25) return generateFigurePairRelation(rng, d);
+    return generateEmojiAnalogy(rng, d);
+  }
+  const roll = rng();
+  if (roll < 0.22) return generateFigurePairRelation(rng, d);
   const seqProb = d === 2 ? 0.3 : d <= 4 ? 0.25 : 0.2;
-  if (rng() < seqProb) return generateEmojiSequence(rng, d);
+  if (roll < 0.22 + seqProb) return generateEmojiSequence(rng, d);
   return generateEmojiAnalogy(rng, d);
 }

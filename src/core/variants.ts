@@ -22,6 +22,7 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
     slice: 'Dilim birleştirme',
     dots: 'Nokta ve konum',
     'count-step': 'Artan parça sayısı',
+    'rotate-step': 'Adım adım dönen şekil',
   },
   number: {
     add: 'Sabit artış',
@@ -32,6 +33,9 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
     fibonacci: 'İki sayının toplamı',
     'two-op': 'İki işlemli kural',
     interleaved: 'İç içe iki dizi',
+    'table-rule': 'Tablo kuralı',
+    'number-machine': 'Sayı makinesi',
+    'shape-number': 'Şekil ve sayı ilişkisi',
   },
   memory: {
     'grid-recall': 'Kutu ezberleme',
@@ -50,12 +54,15 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
     rotate: 'Dönme değişimi',
     overlap: 'Kesişim değişimi',
     compound: 'Çift değişim',
+    count: 'Sayı değişimi',
+    fill: 'Dolu-boş değişimi',
   },
   cipher: {
     forward: 'Şekilden sayıya',
     'ignore-color': 'Rengi yok sayma',
     reverse: 'Sayıdan şekle',
     'match-color': 'Şekil ve renk eşleme',
+    table: 'Tablo şifresi',
   },
   subgrid: {
     'color-only': 'Renkli desen',
@@ -73,6 +80,8 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
     'sides-dots': 'Kenar-nokta uyumu',
     'inner-shape': 'İç-dış şekil uyumu',
     direction: 'Farklı yön',
+    fill: 'Farklı doluluk',
+    'pair-rule': 'Kuralı farklı ikili',
   },
   shadow: {
     direct: 'Doğrudan gölge',
@@ -89,10 +98,12 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
     analogy: 'Kavram eşleştirme',
     'reverse-analogy': 'Ters eşleştirme',
     sequence: 'Olay sıralama',
+    'figure-pair': 'Şekil ikilisi ilişkisi',
   },
   balance: {
     'single-scale': 'Tek terazi',
     'double-scale': 'Çift terazi',
+    equation: 'Birim eşitliği',
   },
   fold: {
     'single-fold': 'Tek katlama',
@@ -120,6 +131,9 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
   },
   span: {
     'order-recall': 'Sıralı konum',
+    'marked-cells': 'İşaretli kutular',
+    'shape-places': 'Şekillerin yerleri',
+    'single-place': 'Tek konum',
   },
   difference: {
     'count-diff': 'Fark sayma',
@@ -138,6 +152,9 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
   path: {
     arrows: 'Ok takibi',
     repeat: 'Tekrarlı kod',
+    'route-arrows': 'Yolun okları',
+    'reverse-route': 'Ters yol',
+    turns: 'Yön değiştirme',
   },
   verbal: { genel: 'Sözel soru' },
 };
@@ -147,30 +164,15 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
  * kazandırılınca buradan GENERATED_VARIANTS'a taşınır (variantTargeting.test üretecin hepsine ulaştığını denetler).
  */
 export const READY_ONLY_VARIANTS: Partial<Record<Skill, Record<string, string>>> = {
-  number: {
-    'table-rule': 'Tablo kuralı',
-    'number-machine': 'Sayı makinesi',
-    'shape-number': 'Şekil ve sayı ilişkisi',
-  },
-  matrix: { 'rotate-step': 'Adım adım dönen şekil' },
-  analogy: { count: 'Sayı değişimi', fill: 'Dolu-boş değişimi' },
-  odd: { fill: 'Farklı doluluk', 'pair-rule': 'Kuralı farklı ikili' },
-  relation: { 'figure-pair': 'Şekil ikilisi ilişkisi' },
-  balance: { equation: 'Birim eşitliği' },
   memory: {
     'sequence-recall': 'Sıralı görsel',
     'missing-item': 'Eksik görsel',
     'pair-recall': 'Eşli görsel',
     recognize: 'Görseli tanıma',
   },
-  cipher: { table: 'Tablo şifresi' },
   span: {
-    'marked-cells': 'İşaretli kutular',
-    'shape-places': 'Şekillerin yerleri',
-    'single-place': 'Tek konum',
     'lost-place': 'Kaybolan konum',
   },
-  path: { 'route-arrows': 'Yolun okları', 'reverse-route': 'Ters yol', turns: 'Yön değiştirme' },
   complete: { 'jigsaw-square': 'Kesik kare', patterned: 'Desenli kare', 'two-pieces': 'İki parçalı kare' },
   assemble: { 'scrambled-picture': 'Karışık resim', 'which-pieces': 'Hangi parçalar' },
   closure: { 'missing-part': 'Eksik bölüm', wallpaper: 'Duvar kâğıdı' },

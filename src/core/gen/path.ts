@@ -1,6 +1,6 @@
 import { assemble } from '../generators';
 import { pick, randInt, shuffle } from '../random';
-import type { ColorKey, PathDir, PathMarker, PathStep, Question, Rng } from '../types';
+import type { ColorKey, Figure, PathDir, PathMarker, PathStep, PathTurnCommand, Question, Rng, Rotation } from '../types';
 
 /**
  * Yön Takibi: ızgarada başlangıç hücresinden ok dizisini (arrows) veya tekrarlı ok kodunu (repeat)
@@ -300,7 +300,297 @@ function pickThreeDistractors(
   return out;
 }
 
+const DIR_TO_ROT: Record<PathDir, Rotation> = {
+  up: 0,
+  right: 90,
+  down: 180,
+  left: 270,
+};
+const TURN_RIGHT: Record<PathDir, PathDir> = {
+  up: 'right',
+  right: 'down',
+  down: 'left',
+  left: 'up',
+};
+const TURN_LEFT: Record<PathDir, PathDir> = {
+  up: 'left',
+  left: 'down',
+  down: 'right',
+  right: 'up',
+};
+
+const ASK_ROUTE_ARROWS = 'Başlangıçtan yıldıza giden yolun okları hangisi?';
+const ASK_REVERSE_ROUTE = 'Oklara göre ilerleyip yıldıza ulaştın. Hangi kutudan başladın?';
+const ASK_TURNS = 'Okun baktığı yönden başla. Komutlara göre ilerleyince hangi kutuya varırsın?';
+
+function generateRouteArrows(rng: Rng, d: number): Question {
+  const size = d <= 2 ? 3 : d <= 4 ? 4 : 5;
+  const stepCount = d <= 1 ? 2 : d <= 3 ? 3 : 4;
+  let cells: number[] = [];
+  let dirs: PathDir[] = [];
+
+  for (let tries = 0; tries < MAX_TRIES; tries++) {
+    let r = randInt(rng, 0, size - 1);
+    let c = randInt(rng, 0, size - 1);
+    const visited = [r * size + c];
+    const stepDirs: PathDir[] = [];
+    let ok = true;
+    for (let i = 0; i < stepCount; i++) {
+      const valid = DIRS.filter((dir) => {
+        const [dr, dc] = DELTA[dir];
+        const nr = r + dr;
+        const nc = c + dc;
+        return inBounds(size, nr, nc) && !visited.includes(nr * size + nc);
+      });
+      if (valid.length === 0) {
+        ok = false;
+        break;
+      }
+      const dir = pick(rng, valid);
+      const [dr, dc] = DELTA[dir];
+      r += dr;
+      c += dc;
+      visited.push(r * size + c);
+      stepDirs.push(dir);
+    }
+    if (ok && new Set(stepDirs).size >= 2) {
+      cells = visited;
+      dirs = stepDirs;
+      break;
+    }
+  }
+
+  if (cells.length === 0) {
+    const fbDirs: PathDir[] = (['right', 'down', 'right', 'down'] as const).slice(0, stepCount);
+    let r = 0;
+    let c = 0;
+    cells = [0];
+    dirs = fbDirs;
+    for (const dir of fbDirs) {
+      r += DELTA[dir][0];
+      c += DELTA[dir][1];
+      cells.push(r * size + c);
+    }
+  }
+
+  const color = pick(rng, COLORS);
+  const marker: PathMarker = 'star';
+  const dirKey = (arr: PathDir[]) => arr.join(',');
+  const seen = new Set<string>([dirKey(dirs)]);
+  const distDirs: PathDir[][] = [];
+  const add = (cand: PathDir[]) => {
+    const k = dirKey(cand);
+    if (distDirs.length < 3 && !seen.has(k)) {
+      seen.add(k);
+      distDirs.push(cand);
+    }
+  };
+
+  // 1. Ters yönlü yol (bitişten başlangıca)
+  add([...dirs].reverse().map((dir) => OPPOSITE[dir]));
+  // 2. Ters sırada aynı oklar
+  add([...dirs].reverse());
+  // 3. Bir oku değiştir
+  for (let i = dirs.length - 1; i >= 0; i--) {
+    for (const alt of shuffle(rng, DIRS.filter((x) => x !== dirs[i]))) {
+      const next = [...dirs];
+      next[i] = alt;
+      add(next);
+    }
+  }
+
+  const toFigs = (arr: PathDir[]): Figure[] =>
+    arr.map((dir) => ({ shape: 'arrow', color, rotation: DIR_TO_ROT[dir] }));
+
+  return assemble(
+    rng,
+    'path',
+    d,
+    ASK_ROUTE_ARROWS,
+    { type: 'pathRoute', size, cells, color, marker },
+    toFigs(dirs),
+    distDirs.map(toFigs),
+    (figures) => ({ type: 'figures', figures }),
+    'route-arrows',
+  );
+}
+
+function generateReverseRoute(rng: Rng, d: number): Question {
+  const arrowD = Math.min(4, d);
+  let spec: PathSpec | null = null;
+  for (let attempt = 0; attempt < MAX_TRIES; attempt++) {
+    spec = tryBuildArrows(rng, arrowD);
+    if (spec) break;
+  }
+  if (!spec) spec = fallbackPath(arrowD, 'arrows');
+
+  const marker: PathMarker = 'star';
+  const color = pick(rng, COLORS);
+  const { size, start, end, steps } = spec;
+
+  // Çeldiriciler: 1) bitişten ileri gitmek (en yaygın hata), 2) bir oku ters çevirmemek, 3) yakın kutular
+  const isCandidate = (cell: number | null): cell is number => cell !== null && cell !== start && cell !== end;
+  const forwardFromEnd: number[] = [];
+  const fwd = simulate(size, end, steps);
+  if (isCandidate(fwd)) forwardFromEnd.push(fwd);
+
+  const partialRev: number[] = [];
+  const revSteps = [...steps].reverse().map((s) => ({ dir: OPPOSITE[s.dir], count: s.count }));
+  for (let i = 0; i < revSteps.length; i++) {
+    const alt = revSteps.map((s, idx) => (idx === i ? { ...s, dir: OPPOSITE[s.dir] } : s));
+    const cell = simulate(size, end, alt);
+    if (isCandidate(cell)) partialRev.push(cell);
+  }
+
+  const distractors = pickThreeDistractors(rng, size, end, start, [
+    forwardFromEnd,
+    shuffle(rng, partialRev),
+  ]);
+
+  return assemble(
+    rng,
+    'path',
+    d,
+    ASK_REVERSE_ROUTE,
+    { type: 'path', size, start: end, steps, mode: 'reverse', marker, color },
+    start,
+    distractors,
+    (cell) => ({ type: 'pathCell', size, cell, marker, color }),
+    'reverse-route',
+  );
+}
+
+function simulateTurns(
+  size: number,
+  start: number,
+  startDir: PathDir,
+  commands: readonly PathTurnCommand[],
+): number | null {
+  let r = Math.floor(start / size);
+  let c = start % size;
+  let dir = startDir;
+  for (const cmd of commands) {
+    if (cmd === 'turnRight') {
+      dir = TURN_RIGHT[dir];
+    } else if (cmd === 'turnLeft') {
+      dir = TURN_LEFT[dir];
+    } else {
+      const [dr, dc] = DELTA[dir];
+      r += dr;
+      c += dc;
+      if (!inBounds(size, r, c)) return null;
+    }
+  }
+  return r * size + c;
+}
+
+function generateTurns(rng: Rng, d: number): Question {
+  const size = d <= 2 ? 3 : d <= 4 ? 4 : 5;
+  const cmdCount = d <= 2 ? 3 : d === 3 ? 4 : d === 4 ? 5 : 6;
+  let start = 0;
+  let startDir: PathDir = 'right';
+  let commands: PathTurnCommand[] = ['forward', 'turnRight', 'forward'];
+  let end = size + 1;
+
+  for (let tries = 0; tries < MAX_TRIES; tries++) {
+    let r = randInt(rng, 0, size - 1);
+    let c = randInt(rng, 0, size - 1);
+    const s0 = r * size + c;
+    const d0 = pick(rng, DIRS);
+    let dir = d0;
+    const cmds: PathTurnCommand[] = [];
+    let turnsUsed = 0;
+    let ok = true;
+
+    for (let i = 0; i < cmdCount; i++) {
+      const prev = cmds[i - 1];
+      const mustForward = i === 0 || i === cmdCount - 1 || prev === 'turnRight' || prev === 'turnLeft';
+      const [dr, dc] = DELTA[dir];
+      const canForward = inBounds(size, r + dr, c + dc);
+      const wantTurn = !mustForward && (turnsUsed === 0 && i === cmdCount - 2 ? true : rng() < 0.45);
+
+      if (wantTurn || !canForward) {
+        if (mustForward) {
+          ok = false;
+          break;
+        }
+        const turnCmd: PathTurnCommand = rng() < 0.5 ? 'turnRight' : 'turnLeft';
+        dir = turnCmd === 'turnRight' ? TURN_RIGHT[dir] : TURN_LEFT[dir];
+        cmds.push(turnCmd);
+        turnsUsed++;
+      } else {
+        r += dr;
+        c += dc;
+        cmds.push('forward');
+      }
+    }
+    const e0 = r * size + c;
+    if (ok && turnsUsed >= 1 && e0 !== s0) {
+      start = s0;
+      startDir = d0;
+      commands = cmds;
+      end = e0;
+      break;
+    }
+  }
+
+  const marker = pick(rng, MARKERS);
+  const color = pick(rng, COLORS);
+  const isCandidate = (cell: number | null): cell is number => cell !== null && cell !== end && cell !== start;
+
+  const wrongTurn: number[] = [];
+  for (let i = 0; i < commands.length; i++) {
+    if (commands[i] === 'forward') continue;
+    const flipped = commands.map((cmd, idx) =>
+      idx === i ? (cmd === 'turnRight' ? 'turnLeft' : 'turnRight') : cmd,
+    );
+    const cell = simulateTurns(size, start, startDir, flipped);
+    if (isCandidate(cell)) wrongTurn.push(cell);
+  }
+
+  const skipped: number[] = [];
+  for (let i = 0; i < commands.length; i++) {
+    const cell = simulateTurns(
+      size,
+      start,
+      startDir,
+      commands.filter((_, idx) => idx !== i),
+    );
+    if (isCandidate(cell)) skipped.push(cell);
+  }
+
+  const distractors = pickThreeDistractors(rng, size, start, end, [
+    shuffle(rng, wrongTurn),
+    shuffle(rng, skipped),
+  ]);
+
+  return assemble(
+    rng,
+    'path',
+    d,
+    ASK_TURNS,
+    { type: 'pathTurns', size, start, startDir, commands, marker, color },
+    end,
+    distractors,
+    (cell) => ({ type: 'pathCell', size, cell, marker, color }),
+    'turns',
+  );
+}
+
 export function generatePath(rng: Rng, d: number): Question {
+  const roll = rng();
+  if (d <= 1) {
+    if (roll < 0.5) return generateRouteArrows(rng, d);
+  } else if (d === 2) {
+    if (roll < 0.25) return generateRouteArrows(rng, d);
+    if (roll < 0.5) return generateReverseRoute(rng, d);
+    if (roll < 0.75) return generateTurns(rng, d);
+  } else {
+    if (roll < 0.2) return generateRouteArrows(rng, d);
+    if (roll < 0.4) return generateReverseRoute(rng, d);
+    if (roll < 0.6) return generateTurns(rng, d);
+  }
+
   const mode: 'arrows' | 'repeat' =
     d <= 2 ? 'arrows' : rng() < (d === 3 ? 0.5 : d === 4 ? 0.45 : 0.4) ? 'arrows' : 'repeat';
 

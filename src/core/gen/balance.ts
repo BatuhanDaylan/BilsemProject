@@ -314,9 +314,87 @@ function buildFromTemplate(rng: Rng, level: number, template: BalanceTemplate, q
   );
 }
 
+const PROMPT_EQUATION = 'Şekillerin sayı değerini bul. Soru işaretine hangi sayı gelmeli?';
+
+function generateBalanceEquation(rng: Rng, level: number): Question {
+  const k = level <= 1 ? 1 : level <= 3 ? 2 : 3;
+  const pickedShapes = sample(rng, SHAPES, k);
+  const pickedColors = sample(rng, COLORS, k);
+  const figs: Figure[] = pickedShapes.map((shape, i) => ({
+    shape,
+    color: pickedColors[i],
+    rotation: 0,
+  }));
+  const vals = sample(rng, level <= 2 ? [1, 2, 3, 4, 5, 6] : [2, 3, 4, 5, 6, 7], k);
+
+  let equations: { left: Figure[]; total: number }[];
+  let query: Figure[];
+  let correct: number;
+
+  if (level <= 1) {
+    const mult = rng() < 0.5 ? 2 : 3;
+    equations = [{ left: Array.from({ length: mult }, () => figs[0]), total: mult * vals[0] }];
+    query = [figs[0]];
+    correct = vals[0];
+  } else if (level === 2) {
+    equations = [
+      { left: [figs[0], figs[0]], total: 2 * vals[0] },
+      { left: [figs[0], figs[1]], total: vals[0] + vals[1] },
+    ];
+    query = [figs[1]];
+    correct = vals[1];
+  } else if (level === 3) {
+    equations = [
+      { left: [figs[0], figs[0]], total: 2 * vals[0] },
+      { left: [figs[0], figs[1]], total: vals[0] + vals[1] },
+    ];
+    query = [figs[1], figs[1]];
+    correct = 2 * vals[1];
+  } else if (level === 4) {
+    equations = [
+      { left: [figs[0], figs[0]], total: 2 * vals[0] },
+      { left: [figs[0], figs[1]], total: vals[0] + vals[1] },
+      { left: [figs[1], figs[2]], total: vals[1] + vals[2] },
+    ];
+    query = [figs[2]];
+    correct = vals[2];
+  } else {
+    equations = [
+      { left: [figs[0], figs[0], figs[0]], total: 3 * vals[0] },
+      { left: [figs[0], figs[1]], total: vals[0] + vals[1] },
+      { left: [figs[1], figs[2]], total: vals[1] + vals[2] },
+    ];
+    query = [figs[0], figs[2]];
+    correct = vals[0] + vals[2];
+  }
+
+  const distractors: number[] = [];
+  const add = (v: number) => {
+    if (distractors.length < 3 && v > 0 && v !== correct && !distractors.includes(v)) distractors.push(v);
+  };
+  shuffle(rng, [correct + 1, correct - 1, correct + 2, correct - 2, correct + 3, correct - 3]).forEach(add);
+  for (let delta = 1; distractors.length < 3; delta++) {
+    add(correct + delta);
+    add(correct - delta);
+  }
+
+  return assemble(
+    rng,
+    'balance',
+    level,
+    PROMPT_EQUATION,
+    { type: 'balanceEquation', equations, query },
+    correct,
+    distractors,
+    (value) => ({ type: 'number', value }),
+    'equation',
+  );
+}
+
 /** Figürsel Eşitlik: dengedeki terazilerden gizli ağırlıkları çıkarıp soruyu dengeleyen grubu bul. */
 export function generateBalance(rng: Rng, d: number): Question {
   const level = Math.max(1, Math.min(5, Math.round(d)));
+  if (rng() < 0.3) return generateBalanceEquation(rng, level);
   const pool = TEMPLATES[level];
 
   for (let tries = 0; tries < 200; tries++) {

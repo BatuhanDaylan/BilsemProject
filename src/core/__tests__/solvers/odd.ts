@@ -13,7 +13,7 @@ const POLYGON_SIDES: Partial<Record<OddShapeKind, number>> = {
 export function oddChoiceVisualKey(item: OddItem): string {
   const rot = ROTATABLE_SHAPES.includes(item.shape) ? item.rotation : 0;
   const mir = CHIRAL_SHAPES.includes(item.shape) && item.mirrored ? 1 : 0;
-  return `oddItem:${item.shape}:${item.color}:${rot}:${mir}:${item.dots}:${item.innerShape ?? ''}`;
+  return `oddItem:${item.shape}:${item.color}:${rot}:${mir}:${item.dots}:${item.innerShape ?? ''}:${item.hollow ? 1 : 0}`;
 }
 
 function violatesCommonRule(rest: OddItem[], odd: OddItem): boolean {
@@ -89,6 +89,12 @@ function violatesCommonRule(rest: OddItem[], odd: OddItem): boolean {
     return true;
   }
 
+  // 11. Aynı doluluk (içi dolu vs içi boş)
+  const isHollow = (x: OddItem) => !!x.hollow;
+  if (rest.every((x) => isHollow(x) === isHollow(rest[0])) && isHollow(odd) !== isHollow(rest[0])) {
+    return true;
+  }
+
   return false;
 }
 
@@ -106,11 +112,37 @@ function emojiOddFits(q: Question, idx: number): boolean {
   return ALL_EMOJI_ODD_TAGS.some((tag) => !oddTags.has(tag) && restSets.every((s) => s.has(tag)));
 }
 
+function pairRuleOddFits(q: Question, idx: number): boolean {
+  const pairs = q.options.map((o) => (o.type === 'figures' && o.figures.length === 2 ? o.figures : null));
+  if (pairs.some((p) => p === null)) return false;
+  const typed = pairs as [typeof q.options[0] extends never ? never : NonNullable<typeof pairs[0]>][0][];
+  const odd = typed[idx];
+  const rest = typed.filter((_, i) => i !== idx);
+
+  const sameShape = (p: typeof odd) => p[0].shape === p[1].shape;
+  const sameColor = (p: typeof odd) => p[0].color === p[1].color;
+  const bothRot = (p: typeof odd) =>
+    ROTATABLE_SHAPES.includes(p[0].shape) && ROTATABLE_SHAPES.includes(p[1].shape);
+  const sameDir = (p: typeof odd) => bothRot(p) && p[0].rotation === p[1].rotation;
+
+  if (rest.every((p) => sameShape(p) === sameShape(rest[0])) && sameShape(odd) !== sameShape(rest[0])) return true;
+  if (rest.every((p) => sameColor(p) === sameColor(rest[0])) && sameColor(odd) !== sameColor(rest[0])) return true;
+  if (
+    typed.every(bothRot) &&
+    rest.every((p) => sameDir(p) === sameDir(rest[0])) &&
+    sameDir(odd) !== sameDir(rest[0])
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function oddFits(q: Question, choice: Choice): boolean {
   if (q.stimulus.type !== 'odd') return false;
   const idx = q.options.indexOf(choice);
   if (idx < 0) return false;
   if (choice.type === 'emoji') return emojiOddFits(q, idx);
+  if (choice.type === 'figures') return pairRuleOddFits(q, idx);
   if (choice.type !== 'oddItem') return false;
   const items = q.options.map((o) => (o.type === 'oddItem' ? o.item : null));
   if (items.some((x) => x === null)) return false;

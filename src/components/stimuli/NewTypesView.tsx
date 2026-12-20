@@ -1,8 +1,9 @@
 import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Polygon } from 'react-native-svg';
 
-import type { Cell, DiffCell } from '@/core/types';
+import type { Cell, DiffCell, Figure, Grid } from '@/core/types';
 
-import { FigureView } from '../FigureView';
+import { describeFigure, FigureView } from '../FigureView';
 import { C, R, useLayout } from '../theme';
 
 /** Konum Hafızası: ızgarada numaralı hücreler (uyaran ve seçenek aynı çizim). */
@@ -81,6 +82,71 @@ export function ScaledShapeView({ cells, scale, px }: { cells: Cell[]; scale: nu
   );
 }
 
+const STAR_PTS = Array.from({ length: 10 }, (_, i) => {
+  const r = i % 2 ? 18 : 40;
+  const a = (Math.PI / 5) * i - Math.PI / 2;
+  return `${(50 + r * Math.cos(a)).toFixed(1)},${(50 + r * Math.sin(a)).toFixed(1)}`;
+}).join(' ');
+
+/** Konum Hafızası (işaretli kutular): ızgarada yıldızla işaretli kutular. */
+export function SpanMarkedView({ grid, px }: { grid: Grid; px: number }) {
+  const cell = px / grid.size;
+  const litSet = new Set(grid.lit);
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${grid.size}x${grid.size} ızgara, ${grid.lit.length} işaretli kutu`}
+      style={{ width: px, height: px, flexDirection: 'row', flexWrap: 'wrap' }}
+    >
+      {Array.from({ length: grid.size * grid.size }, (_, i) => {
+        const lit = litSet.has(i);
+        return (
+          <View key={i} style={{ width: cell, height: cell, padding: 2 }}>
+            <View style={[styles.cell, lit && styles.cellLit]}>
+              {lit ? (
+                <Svg width={cell * 0.56} height={cell * 0.56} viewBox="0 0 100 100">
+                  <Polygon points={STAR_PTS} fill="#FFFFFF" />
+                </Svg>
+              ) : null}
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Konum Hafızası (şekillerin yerleri): ızgarada belirli kutulara yerleştirilmiş renkli şekiller. */
+export function SpanShapesView({
+  size,
+  items,
+  px,
+}: {
+  size: number;
+  items: { cell: number; figure: Figure }[];
+  px: number;
+}) {
+  const cell = px / size;
+  const byCell = new Map(items.map((it) => [it.cell, it.figure]));
+  const label = `${size}x${size} ızgara, şekiller: ${items
+    .map((it) => `${Math.floor(it.cell / size) + 1}. satır ${(it.cell % size) + 1}. sütunda ${describeFigure(it.figure)}`)
+    .join(', ')}`;
+  return (
+    <View accessible accessibilityLabel={label} style={{ width: px, height: px, flexDirection: 'row', flexWrap: 'wrap' }}>
+      {Array.from({ length: size * size }, (_, i) => {
+        const fig = byCell.get(i);
+        return (
+          <View key={i} style={{ width: cell, height: cell, padding: 2 }}>
+            <View style={[styles.cell, fig && styles.cellShape]}>
+              {fig ? <FigureView figure={fig} size={cell * 0.72} /> : null}
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   cell: {
     flex: 1,
@@ -92,6 +158,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cellLit: { backgroundColor: C.lit, borderColor: C.primaryDark },
+  cellShape: { backgroundColor: C.card, borderColor: C.border },
   num: { fontWeight: '900', color: '#fff' }, // mor kutuda koyu rakam okunmuyordu
   panel: { borderWidth: 2, borderColor: C.border, borderRadius: R.md, backgroundColor: C.card },
   pair: { flexDirection: 'row', gap: 8, justifyContent: 'center' },

@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G, Line, Path, Polygon, Rect } from 'react-native-svg';
 
 import type { BalanceScale, ColorKey, Figure, ShapeKind } from '@/core/types';
@@ -224,7 +224,96 @@ export function BalancePanView({ items, size }: { items: Figure[]; size: number 
   );
 }
 
+export function BalanceEquationStimulusView({
+  equations,
+  query,
+}: {
+  equations: { left: Figure[]; total: number }[];
+  query: Figure[];
+}) {
+  const { stimW } = useLayout();
+  const figSize = Math.max(30, Math.min(40, Math.floor((stimW - 140) / 3)));
+  const label = `Birim eşitliği. ${equations
+    .map((e) => `${describeBalancePan(e.left)} toplamı ${e.total}`)
+    .join('. ')}. Soru: ${describeBalancePan(query)} kaç eder?`;
+
+  const renderRow = (left: Figure[], total: number | null, key: string) => {
+    const isQuery = total === null;
+    return (
+      <View key={key} style={[styles.eqRow, isQuery ? styles.queryCard : undefined]}>
+        {left.map((fig, idx) => (
+          <View key={idx} style={styles.eqItem}>
+            {idx > 0 ? <Text style={styles.eqOp}>+</Text> : null}
+            <Svg width={figSize} height={figSize} viewBox="0 0 100 100">
+              <SvgFigureGlyph figure={fig} x={0} y={0} size={100} />
+            </Svg>
+          </View>
+        ))}
+        <Text style={styles.eqOp}>=</Text>
+        <View style={[styles.eqResult, isQuery ? styles.eqResultQuery : undefined]}>
+          <Text style={[styles.eqNum, isQuery ? styles.eqNumQuery : undefined]}>{isQuery ? '?' : total}</Text>
+        </View>
+      </View>
+    );
+  };
+
+  return (
+    <View accessible accessibilityLabel={label} style={[styles.wrap, { gap: 8, maxWidth: stimW }]}>
+      {equations.map((eq, i) => renderRow(eq.left, eq.total, `eq-${i}`))}
+      {renderRow(query, null, 'query')}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  eqRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: C.card,
+    borderRadius: R.md,
+    borderWidth: 2,
+    borderColor: C.border,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    ...SHADOW.card,
+  },
+  eqItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  eqOp: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: C.muted,
+  },
+  eqResult: {
+    minWidth: 40,
+    height: 38,
+    borderRadius: R.sm,
+    backgroundColor: C.surface,
+    borderWidth: 1.5,
+    borderColor: C.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  eqResultQuery: {
+    backgroundColor: C.accentSoft,
+    borderColor: C.accent,
+    borderStyle: 'dashed',
+  },
+  eqNum: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: C.text,
+    fontVariant: ['tabular-nums'],
+  },
+  eqNumQuery: {
+    color: C.accent,
+  },
   wrap: {
     alignItems: 'center',
     justifyContent: 'center',

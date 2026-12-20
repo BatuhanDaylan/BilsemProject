@@ -30,6 +30,7 @@ import type {
   DotCluster,
   Figure,
   Grid,
+  OddItem,
   OverlapFigure,
   OverlapPolygon,
   PartStrip,
@@ -38,6 +39,7 @@ import type {
   Rng,
   Rotation,
   ShapeKind,
+  ShapeNumberPoly,
   Skill,
   SliceCircle,
 } from './types';
@@ -224,8 +226,117 @@ function generateOverlapAnalogy(rng: Rng, d: number): Question {
   );
 }
 
+function generateCountAnalogy(rng: Rng, d: number): Question {
+  const [s1, s2] = sample(rng, PLAIN_SHAPES, 2);
+  const [c1, c2, c3] = sample(rng, COLORS, 3);
+  const nA = d <= 2 ? pick(rng, [1, 2] as const) : pick(rng, [1, 2, 3, 4] as const);
+  const nB = pick(
+    rng,
+    ([1, 2, 3, 4] as const).filter((n) => n !== nA),
+  );
+  const repeat = (n: number, shape: ShapeKind, color: ColorKey): Figure[] =>
+    Array.from({ length: n }, () => ({ shape, color, rotation: 0 }));
+
+  const colorChanges = d >= 5;
+  const a = repeat(nA, s1, c1);
+  const b = repeat(nB, s1, colorChanges ? c2 : c1);
+  const c = repeat(nA, s2, colorChanges ? c1 : c2);
+  const correct = repeat(nB, s2, c2);
+
+  const otherCounts = shuffle(
+    rng,
+    ([1, 2, 3, 4] as const).filter((n) => n !== nB),
+  );
+  const distractors: Figure[][] = colorChanges
+    ? [
+        repeat(nB, s2, c1),
+        repeat(nA, s2, c2),
+        repeat(otherCounts.find((n) => n !== nA) ?? otherCounts[0], s2, c2),
+      ]
+    : [
+        repeat(nA, s2, c2),
+        repeat(otherCounts.find((n) => n !== nA) ?? otherCounts[0], s2, c2),
+        d >= 3 ? repeat(nB, s1, c1) : repeat(nB, s2, c3),
+      ];
+
+  return assemble(
+    rng,
+    'analogy',
+    d,
+    ASK_ANALOGY,
+    { type: 'countAnalogy', a, b, c },
+    correct,
+    distractors,
+    (figures) => ({ type: 'figures', figures }),
+    'count',
+  );
+}
+
+function generateFillAnalogy(rng: Rng, d: number): Question {
+  const [s1, s2] = sample(rng, PLAIN_SHAPES, 2);
+  const [c1, c2, c3] = sample(rng, COLORS, 3);
+  const startHollow = rng() < 0.5;
+  const mk = (shape: ShapeKind, color: ColorKey, hollow: boolean): OddItem => ({
+    shape,
+    color,
+    rotation: 0,
+    mirrored: false,
+    dots: 0,
+    hollow,
+  });
+
+  if (d >= 4) {
+    const a = mk(s1, c1, startHollow);
+    const b = mk(s1, c2, !startHollow);
+    const c = mk(s2, c1, startHollow);
+    const correct = mk(s2, c2, !startHollow);
+    const distractors: OddItem[] = [
+      mk(s2, c1, !startHollow),
+      mk(s2, c2, startHollow),
+      mk(s1, c2, !startHollow),
+    ];
+    return assemble(
+      rng,
+      'analogy',
+      d,
+      ASK_ANALOGY,
+      { type: 'fillAnalogy', a, b, c },
+      correct,
+      distractors,
+      (item) => ({ type: 'oddItem', item }),
+      'fill',
+    );
+  }
+
+  const a = mk(s1, c1, startHollow);
+  const b = mk(s1, c1, !startHollow);
+  const c = mk(s2, c2, startHollow);
+  const correct = mk(s2, c2, !startHollow);
+  const distractors: OddItem[] = [c, b, mk(s2, c3, !startHollow)];
+  return assemble(
+    rng,
+    'analogy',
+    d,
+    ASK_ANALOGY,
+    { type: 'fillAnalogy', a, b, c },
+    correct,
+    distractors,
+    (item) => ({ type: 'oddItem', item }),
+    'fill',
+  );
+}
+
 export function generateAnalogy(rng: Rng, d: number): Question {
-  if (d >= 2 && rng() < (d === 2 ? 1 / 3 : 0.25)) return generateOverlapAnalogy(rng, d);
+  if (d <= 1) {
+    const r = rng();
+    if (r < 0.2) return generateCountAnalogy(rng, d);
+    if (r < 0.4) return generateFillAnalogy(rng, d);
+  } else {
+    const r = rng();
+    if (r < 0.18) return generateOverlapAnalogy(rng, d);
+    if (r < 0.34) return generateCountAnalogy(rng, d);
+    if (r < 0.5) return generateFillAnalogy(rng, d);
+  }
 
   let a: Figure;
   let b: Figure;
@@ -966,30 +1077,77 @@ function generateCountStepMatrix(rng: Rng, d: number): Question {
   );
 }
 
+function generateRotateStepMatrix(rng: Rng, d: number): Question {
+  const rotShapes = shuffle(rng, ROTATABLE);
+  const palette = sample(rng, COLORS, 3);
+  const start = randInt(rng, 0, 3);
+  const dc = d >= 4 && rng() < 0.5 ? 3 : 1;
+  const dr = d <= 2 ? 1 : pick(rng, [1, 3] as const);
+
+  const shapeAt = (r: number) => (d >= 4 ? rotShapes[r] : rotShapes[0]);
+  const colorAt = (r: number, c: number) =>
+    d <= 2 ? palette[0] : d === 3 ? palette[r] : d === 4 ? palette[c] : palette[(r + c) % 3];
+
+  const cells: Figure[] = Array.from({ length: 9 }, (_, i) => {
+    const r = Math.floor(i / 3);
+    const c = i % 3;
+    return {
+      shape: shapeAt(r),
+      color: colorAt(r, c),
+      rotation: ROTATIONS[(start + r * dr + c * dc) % 4],
+    };
+  });
+
+  const missing = d >= 5 ? pick(rng, [4, 5, 7, 8] as const) : 8;
+  const correct = cells[missing];
+  const shown = cells.map((f, i) => (i === missing ? null : f));
+  const distractors: Figure[] = ROTATIONS.filter((rot) => rot !== correct.rotation).map((rotation) => ({
+    ...correct,
+    rotation,
+  }));
+
+  return assemble(
+    rng,
+    'matrix',
+    d,
+    ASK_FIGURE,
+    { type: 'matrix', cells: shown },
+    correct,
+    distractors,
+    (figure) => ({ type: 'figure', figure }),
+    'rotate-step',
+  );
+}
+
 export function generateMatrix(rng: Rng, d: number): Question {
+  if (d === 2 && rng() < 0.3) return generateRotateStepMatrix(rng, d);
   if (d === 3) {
     const roll = rng();
-    if (roll < 0.25) {
-      const q = generateGridMatrix(rng, d, 'or');
-      if (q) return q;
-    } else if (roll < 0.5) {
-      const q = generateSliceMatrix(rng, d);
-      if (q) return q;
-    } else if (roll < 0.75) {
-      return generateCountStepMatrix(rng, d);
-    }
-  } else if (d >= 4) {
-    const roll = rng();
     if (roll < 0.2) {
-      const q = generateGridMatrix(rng, d, d >= 5 ? 'xor' : 'or');
+      const q = generateGridMatrix(rng, d, 'or');
       if (q) return q;
     } else if (roll < 0.4) {
       const q = generateSliceMatrix(rng, d);
       if (q) return q;
     } else if (roll < 0.6) {
-      return generateDotMatrix(rng, d);
-    } else if (roll < 0.8) {
       return generateCountStepMatrix(rng, d);
+    } else if (roll < 0.8) {
+      return generateRotateStepMatrix(rng, d);
+    }
+  } else if (d >= 4) {
+    const roll = rng();
+    if (roll < 0.17) {
+      const q = generateGridMatrix(rng, d, d >= 5 ? 'xor' : 'or');
+      if (q) return q;
+    } else if (roll < 0.34) {
+      const q = generateSliceMatrix(rng, d);
+      if (q) return q;
+    } else if (roll < 0.51) {
+      return generateDotMatrix(rng, d);
+    } else if (roll < 0.68) {
+      return generateCountStepMatrix(rng, d);
+    } else if (roll < 0.84) {
+      return generateRotateStepMatrix(rng, d);
     }
   }
   const S = sample(rng, PLAIN_SHAPES, 3);
@@ -1010,7 +1168,299 @@ export function generateMatrix(rng: Rng, d: number): Question {
 }
 
 // --- Sayı örüntüsü ----------------------------------------------------------
+const SHAPE_NUMBER_POLYS: readonly ShapeNumberPoly[] = ['triangle', 'square', 'pentagon', 'hexagon'];
+const SHAPE_NUMBER_SIDES: Record<ShapeNumberPoly, number> = {
+  triangle: 3,
+  square: 4,
+  pentagon: 5,
+  hexagon: 6,
+};
+
+function positiveNumberDistractors(rng: Rng, correct: number, preferred: number[]): number[] {
+  const out: number[] = [];
+  const add = (v: number) => {
+    if (out.length < 3 && Number.isInteger(v) && v > 0 && v !== correct && !out.includes(v)) out.push(v);
+  };
+  shuffle(rng, preferred).forEach(add);
+  for (const delta of [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, 7, 8, 9, 10]) add(correct + delta);
+  return out;
+}
+
+function generateNumberTable(rng: Rng, d: number): Question {
+  let cells: number[];
+  let missing = 8;
+
+  if (d <= 2) {
+    // Satır toplamı: a + b = c (satırlar farklı, sütun toplamı çakışmaz)
+    const rows: [number, number, number][] = [];
+    for (let tries = 0; rows.length < 3 && tries < 200; tries++) {
+      const a = randInt(rng, 1, 8);
+      const b = randInt(rng, 1, 8);
+      const c = a + b;
+      if (rows.some((r) => r[0] === a && r[1] === b)) continue;
+      if (rows.length === 2 && rows[0][2] === c && rows[1][2] === c) continue;
+      rows.push([a, b, c]);
+    }
+    while (rows.length < 3) {
+      const a = rows.length + 2;
+      const b = rows.length + 1;
+      rows.push([a, b, a + b]);
+    }
+    cells = rows.flat();
+  } else if (d === 3) {
+    const base = randInt(rng, 1, 6);
+    const dr = randInt(rng, 2, 5);
+    const dc = pick(
+      rng,
+      [1, 2, 3, 4].filter((x) => x !== dr),
+    );
+    cells = Array.from({ length: 9 }, (_, i) => base + Math.floor(i / 3) * dr + (i % 3) * dc);
+  } else if (d === 4) {
+    if (rng() < 0.5) {
+      // Satır farkı: a - b = c
+      const rows: [number, number, number][] = [];
+      for (let tries = 0; rows.length < 3 && tries < 200; tries++) {
+        const b = randInt(rng, 2, 8);
+        const c = randInt(rng, 2, 10);
+        const a = b + c;
+        if (rows.some((r) => r[0] === a && r[1] === b)) continue;
+        rows.push([a, b, c]);
+      }
+      while (rows.length < 3) {
+        const b = rows.length + 2;
+        const c = rows.length + 3;
+        rows.push([b + c, b, c]);
+      }
+      cells = rows.flat();
+    } else {
+      // Satır toplamı, eksik orta veya son hücre
+      const rows: [number, number, number][] = [];
+      for (let tries = 0; rows.length < 3 && tries < 200; tries++) {
+        const a = randInt(rng, 3, 14);
+        const b = randInt(rng, 3, 14);
+        if (rows.some((r) => r[0] === a && r[1] === b)) continue;
+        rows.push([a, b, a + b]);
+      }
+      while (rows.length < 3) {
+        const a = rows.length + 4;
+        const b = rows.length + 5;
+        rows.push([a, b, a + b]);
+      }
+      cells = rows.flat();
+      missing = pick(rng, [7, 8] as const);
+    }
+  } else {
+    if (rng() < 0.5) {
+      // Satır çarpımı: a * b = c
+      const rows: [number, number, number][] = [];
+      for (let tries = 0; rows.length < 3 && tries < 200; tries++) {
+        const a = randInt(rng, 2, 6);
+        const b = randInt(rng, 2, 6);
+        if (rows.some((r) => r[0] === a && r[1] === b)) continue;
+        // Toplam ile çakışmasın (2+2=2*2)
+        if (a === 2 && b === 2) continue;
+        rows.push([a, b, a * b]);
+      }
+      while (rows.length < 3) {
+        const a = rows.length + 2;
+        const b = rows.length + 3;
+        rows.push([a, b, a * b]);
+      }
+      cells = rows.flat();
+    } else {
+      const base = randInt(rng, 2, 8);
+      const dr = randInt(rng, 3, 6);
+      const dc = pick(
+        rng,
+        [2, 3, 4, 5].filter((x) => x !== dr),
+      );
+      cells = Array.from({ length: 9 }, (_, i) => base + Math.floor(i / 3) * dr + (i % 3) * dc);
+      missing = pick(rng, [4, 7, 8] as const);
+    }
+  }
+
+  const correct = cells[missing];
+  const shown = cells.map((v, i) => (i === missing ? null : v));
+  const distractors = positiveNumberDistractors(rng, correct, [
+    correct + 1,
+    correct - 1,
+    correct + 2,
+    correct - 2,
+    correct + 3,
+    correct - 3,
+  ]);
+  return assemble(
+    rng,
+    'number',
+    d,
+    'Tablodaki kuralı bul. Soru işaretinin yerine hangi sayı gelmeli?',
+    { type: 'numberTable', cells: shown },
+    correct,
+    distractors,
+    (value) => ({ type: 'number', value }),
+    'table-rule',
+  );
+}
+
+function generateNumberMachine(rng: Rng, d: number): Question {
+  let m = 1;
+  let c = 0;
+  let inputPool: number[];
+
+  if (d <= 2) {
+    c = randInt(rng, 2, 7);
+    inputPool = Array.from({ length: 12 }, (_, i) => i + 1);
+  } else if (d === 3) {
+    if (rng() < 0.5) {
+      c = -randInt(rng, 2, 5);
+      inputPool = Array.from({ length: 12 }, (_, i) => i + 1 - c);
+    } else {
+      m = 2;
+      inputPool = Array.from({ length: 10 }, (_, i) => i + 1);
+    }
+  } else if (d === 4) {
+    if (rng() < 0.5) {
+      m = 2;
+      c = randInt(rng, 1, 4);
+      inputPool = Array.from({ length: 9 }, (_, i) => i + 1);
+    } else {
+      m = 3;
+      inputPool = Array.from({ length: 8 }, (_, i) => i + 1);
+    }
+  } else {
+    const spec = pick(rng, [
+      { m: 2, c: -1 },
+      { m: 2, c: -2 },
+      { m: 2, c: 3 },
+      { m: 3, c: 1 },
+      { m: 3, c: -1 },
+    ] as const);
+    m = spec.m;
+    c = spec.c;
+    inputPool = Array.from({ length: 8 }, (_, i) => i + 2);
+  }
+
+  const picked = sample(rng, inputPool, 4);
+  const examples = picked.slice(0, 3).map((input) => ({ input, output: input * m + c }));
+  const queryInput = picked[3];
+  const correct = queryInput * m + c;
+  const preferred = [
+    queryInput * m,
+    queryInput * m - c,
+    correct + 1,
+    correct - 1,
+    correct + 2,
+    correct - 2,
+    correct + m,
+    correct - m,
+  ];
+  const distractors = positiveNumberDistractors(rng, correct, preferred);
+
+  return assemble(
+    rng,
+    'number',
+    d,
+    'Sayı makinesi bir kurala göre çalışıyor. Soru işaretine hangi sayı gelmeli?',
+    { type: 'numberMachine', examples, queryInput },
+    correct,
+    distractors,
+    (value) => ({ type: 'number', value }),
+    'number-machine',
+  );
+}
+
+function generateShapeNumber(rng: Rng, d: number): Question {
+  const polys = shuffle(rng, SHAPE_NUMBER_POLYS);
+  const colors = sample(rng, COLORS, 4);
+  type SnRule = 'add' | 'mul' | 'sub' | 'twoSidesAdd' | 'mulPlusOne';
+  const rule: SnRule =
+    d <= 2
+      ? 'add'
+      : d === 3
+        ? rng() < 0.5
+          ? 'add'
+          : 'mul'
+        : d === 4
+          ? rng() < 0.5
+            ? 'mul'
+            : 'sub'
+          : rng() < 0.5
+            ? 'twoSidesAdd'
+            : 'mulPlusOne';
+
+  const evalRule = (sides: number, inside: number): number => {
+    if (rule === 'add') return sides + inside;
+    if (rule === 'mul') return sides * inside;
+    if (rule === 'sub') return inside - sides;
+    if (rule === 'twoSidesAdd') return 2 * sides + inside;
+    return sides * inside + 1;
+  };
+
+  const range: [number, number] =
+    rule === 'add'
+      ? [1, d <= 2 ? 6 : 9]
+      : rule === 'mul'
+        ? [2, d <= 3 ? 4 : 5]
+        : rule === 'sub'
+          ? [7, 14]
+          : rule === 'twoSidesAdd'
+            ? [1, 6]
+            : [2, 4];
+
+  const s0 = SHAPE_NUMBER_SIDES[polys[0]];
+  const s1 = SHAPE_NUMBER_SIDES[polys[1]];
+  const s2 = SHAPE_NUMBER_SIDES[polys[2]];
+
+  let ins: [number, number, number] = [range[0], range[0] + 1, range[0]];
+  for (let tries = 0; tries < 200; tries++) {
+    const i0 = randInt(rng, range[0], range[1]);
+    const i1 = randInt(rng, range[0], range[1]);
+    const i2 = randInt(rng, range[0], range[1]);
+    // 3 örnek (sides, inside) düzleminde doğrusal olmasın → kural tekil belirlenir.
+    if ((s1 - s0) * (i2 - i0) !== (s2 - s0) * (i1 - i0)) {
+      ins = [i0, i1, i2];
+      break;
+    }
+  }
+  const queryInside = randInt(rng, range[0], range[1]);
+  const examples = [0, 1, 2].map((k) => ({
+    shape: polys[k],
+    color: colors[k],
+    inside: ins[k],
+    result: evalRule(SHAPE_NUMBER_SIDES[polys[k]], ins[k]),
+  }));
+  const query = { shape: polys[3], color: colors[3], inside: queryInside };
+  const correct = evalRule(SHAPE_NUMBER_SIDES[query.shape], queryInside);
+  const distractors = positiveNumberDistractors(rng, correct, [
+    correct + 1,
+    correct - 1,
+    correct + 2,
+    correct - 2,
+    SHAPE_NUMBER_SIDES[query.shape] + queryInside,
+    SHAPE_NUMBER_SIDES[query.shape] * queryInside,
+  ]);
+
+  return assemble(
+    rng,
+    'number',
+    d,
+    'Şekil ve sayılar arasındaki kuralı bul. Soru işaretine hangi sayı gelmeli?',
+    { type: 'shapeNumber', examples, query },
+    correct,
+    distractors,
+    (value) => ({ type: 'number', value }),
+    'shape-number',
+  );
+}
+
 export function generateNumber(rng: Rng, d: number): Question {
+  if (d >= 2) {
+    const extraRoll = rng();
+    const share = d === 2 ? 0.16 : 0.15;
+    if (extraRoll < share) return generateNumberTable(rng, d);
+    if (extraRoll < share * 2) return generateNumberMachine(rng, d);
+    if (extraRoll < share * 3) return generateShapeNumber(rng, d);
+  }
   let items: number[];
   let variant: string;
   if (d <= 1) {
@@ -1644,7 +2094,80 @@ function cipherFigureDistractors(rng: Rng, key: CipherEntry[], seq: CipherEntry[
   return out.map((arr) => arr.map((e) => e.figure));
 }
 
+function generateCipherTable(rng: Rng, d: number): Question {
+  const size: 3 | 4 = d === 3 || d >= 5 ? 4 : 3;
+  const shapes = sample(rng, PLAIN_SHAPES, size);
+  const colors = sample(rng, COLORS, size);
+  const allFigs: Figure[] = [];
+  for (const shape of shapes) {
+    for (const color of colors) allFigs.push({ shape, color, rotation: 0 });
+  }
+  const cells = shuffle(rng, allFigs);
+  const codeOf = (idx: number) => (Math.floor(idx / size) + 1) * 10 + ((idx % size) + 1);
+  const swapCodeOf = (idx: number) => ((idx % size) + 1) * 10 + (Math.floor(idx / size) + 1);
+
+  const offDiag = Array.from({ length: size * size }, (_, i) => i).filter(
+    (i) => Math.floor(i / size) !== i % size,
+  );
+  const exampleIdx = pick(rng, offDiag);
+  const example = { figure: cells[exampleIdx], code: codeOf(exampleIdx) };
+
+  const queryLen = d >= 4 ? 2 : 1;
+  const queryPool =
+    queryLen === 1
+      ? offDiag.filter((i) => i !== exampleIdx)
+      : Array.from({ length: size * size }, (_, i) => i).filter((i) => i !== exampleIdx);
+  const queryIndices = sample(rng, queryPool, queryLen);
+  const query = queryIndices.map((i) => cells[i]);
+  const correct = Number(queryIndices.map(codeOf).join(''));
+
+  const preferred: number[] = [];
+  if (queryLen === 1) {
+    const idx = queryIndices[0];
+    const r = Math.floor(idx / size);
+    const c = idx % size;
+    preferred.push(swapCodeOf(idx));
+    for (let cc = 0; cc < size; cc++) if (cc !== c) preferred.push((r + 1) * 10 + (cc + 1));
+    for (let rr = 0; rr < size; rr++) if (rr !== r) preferred.push((rr + 1) * 10 + (c + 1));
+  } else {
+    const [i0, i1] = queryIndices;
+    preferred.push(
+      Number(`${codeOf(i1)}${codeOf(i0)}`),
+      Number(`${swapCodeOf(i0)}${codeOf(i1)}`),
+      Number(`${codeOf(i0)}${swapCodeOf(i1)}`),
+      Number(`${swapCodeOf(i0)}${swapCodeOf(i1)}`),
+    );
+    const alt = pick(
+      rng,
+      Array.from({ length: size * size }, (_, i) => i).filter((i) => i !== i0 && i !== i1),
+    );
+    preferred.push(Number(`${codeOf(alt)}${codeOf(i1)}`), Number(`${codeOf(i0)}${codeOf(alt)}`));
+  }
+
+  const distractors: number[] = [];
+  const add = (v: number) => {
+    if (distractors.length < 3 && v !== correct && !distractors.includes(v)) distractors.push(v);
+  };
+  shuffle(rng, preferred).forEach(add);
+  for (let i = 0; distractors.length < 3 && i < size * size; i++) {
+    add(queryLen === 1 ? codeOf(i) : Number(`${codeOf(i)}${codeOf(queryIndices[1])}`));
+  }
+
+  return assemble(
+    rng,
+    'cipher',
+    d,
+    'Tabloya ve örneğe bak. Soru işaretine hangi sayı gelmeli?',
+    { type: 'cipherTable', size, cells, example, query },
+    correct,
+    distractors,
+    (value) => ({ type: 'number', value }),
+    'table',
+  );
+}
+
 export function generateCipher(rng: Rng, d: number): Question {
+  if (d >= 2 && rng() < 0.25) return generateCipherTable(rng, d);
   if (d === 4) {
     const key = buildDistinctKey(rng, 4);
     const seq = pickCipherSequence(rng, key, 3);

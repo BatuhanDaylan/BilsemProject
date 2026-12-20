@@ -227,6 +227,7 @@ export function describeOddItem(item: OddItem): string {
   const parts: string[] = [];
   if (item.rotation !== 0) parts.push(ROTATION_NAMES[item.rotation]);
   if (item.mirrored) parts.push('ayna görüntüsü');
+  if (item.hollow) parts.push('içi boş');
   parts.push(COLOR_NAMES[item.color]);
   parts.push(SHAPE_NAMES[item.shape]);
   if (item.dots > 0) parts.push(`${item.dots} noktalı`);
@@ -235,8 +236,9 @@ export function describeOddItem(item: OddItem): string {
 }
 
 export function OddItemView({ item, size }: { item: OddItem; size: number }) {
-  const fill = FIGURE_COLORS[item.color];
-  const stroke = FIGURE_STROKES[item.color];
+  const fill = item.hollow ? '#FFFFFF' : FIGURE_COLORS[item.color];
+  const stroke = item.hollow ? FIGURE_COLORS[item.color] : FIGURE_STROKES[item.color];
+  const strokeWidth = item.hollow ? 7.5 : 3.5;
   const dots = item.dots > 0 ? (item.shape === 'triangle' ? TRIANGLE_DOTS[item.dots] : CENTER_DOTS[item.dots]) : undefined;
   const dotR = item.shape === 'triangle' ? 4.2 : 4.8;
 
@@ -244,15 +246,15 @@ export function OddItemView({ item, size }: { item: OddItem; size: number }) {
     <Svg width={size} height={size} viewBox="0 0 100 100">
       <G transform={`rotate(${item.rotation} 50 50)`}>
         {item.shape === 'circle' ? (
-          <Circle cx={50} cy={50} r={37} fill={fill} stroke={stroke} strokeWidth={3.5} />
+          <Circle cx={50} cy={50} r={37} fill={fill} stroke={stroke} strokeWidth={strokeWidth} />
         ) : item.shape === 'square' ? (
-          <Rect x={15} y={15} width={70} height={70} rx={10} fill={fill} stroke={stroke} strokeWidth={3.5} />
+          <Rect x={15} y={15} width={70} height={70} rx={10} fill={fill} stroke={stroke} strokeWidth={strokeWidth} />
         ) : (
           <Polygon
             points={toPointsAttr(POLYGON_PTS[item.shape], item.mirrored)}
             fill={fill}
             stroke={stroke}
-            strokeWidth={3.5}
+            strokeWidth={strokeWidth}
             strokeLinejoin="round"
           />
         )}

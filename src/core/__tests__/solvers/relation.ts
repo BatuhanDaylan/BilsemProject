@@ -1,11 +1,42 @@
 import { EVENT_SEQUENCES, RELATION_GROUPS } from '../../gen/relationData';
-import type { Choice, EmojiItem, Question } from '../../types';
+import type { Choice, EmojiItem, Figure, Question, ShapeKind } from '../../types';
+
+const PAIR_ROTATABLE: readonly ShapeKind[] = ['arrow', 'triangle', 'stepArrow'];
+const PAIR_SIDES: Partial<Record<ShapeKind, number>> = {
+  triangle: 3,
+  square: 4,
+  pentagon: 5,
+  hexagon: 6,
+};
+
+function figurePairsFit(examples: [Figure, Figure][], cand: Figure[]): boolean {
+  if (cand.length !== 2 || examples.length === 0) return false;
+  const rules: ((p: readonly [Figure, Figure]) => boolean)[] = [
+    ([a, b]) => a.shape === b.shape && a.color !== b.color,
+    ([a, b]) => a.shape !== b.shape && a.color === b.color,
+    ([a, b]) =>
+      a.shape === b.shape &&
+      PAIR_ROTATABLE.includes(a.shape) &&
+      (b.rotation - a.rotation + 360) % 360 === 180,
+    ([a, b]) => {
+      const sa = PAIR_SIDES[a.shape];
+      const sb = PAIR_SIDES[b.shape];
+      return sa !== undefined && sb !== undefined && sb === sa + 1;
+    },
+  ];
+  const matched = rules.filter((r) => examples.every(r));
+  if (matched.length === 0) return false;
+  return matched.every((r) => r([cand[0], cand[1]]));
+}
 
 export function relationChoiceVisualKey(item: EmojiItem): string {
   return `emoji:${item.emoji}`;
 }
 
 export function relationFits(q: Question, choice: Choice): boolean {
+  if (q.stimulus.type === 'figurePairs' && choice.type === 'figures') {
+    return figurePairsFit(q.stimulus.examples, choice.figures);
+  }
   if (choice.type !== 'emoji') return false;
 
   if (q.stimulus.type === 'emojiAnalogy') {

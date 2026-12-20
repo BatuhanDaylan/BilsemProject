@@ -143,6 +143,7 @@ export type OddItem = {
   mirrored: boolean;
   dots: number; // 0 = noktasız, 1..6 = iç nokta sayısı
   innerShape?: ShapeKind; // varsa içteki küçük şekil
+  hollow?: boolean; // true = içi boş (yalnızca renkli kenar)
 };
 
 /** Gölge eşleştirme: parametrik parçalardan oluşan bileşik figür ve silüet parçaları. */
@@ -253,10 +254,12 @@ export type CubeFaceColor = ColorKey | 'gray';
 export type CubeFaceSymbol = 'star' | 'circle' | 'triangle' | 'square' | 'plus' | 'heart';
 export type CubeNetFace = { color: CubeFaceColor; symbol: CubeFaceSymbol };
 export type CubeNetCell = { row: number; col: number; face: CubeNetFace };
-/** Yön takibi: ok yönü, işaretçi biçimi ve tekrarlı adım. */
+/** Yön takibi: ok yönü, işaretçi biçimi, tekrarlı adım ve yön değiştirme komutu. */
 export type PathDir = 'up' | 'right' | 'down' | 'left';
 export type PathMarker = 'circle' | 'star';
 export type PathStep = { dir: PathDir; count: number };
+export type PathTurnCommand = 'forward' | 'turnRight' | 'turnLeft';
+export type ShapeNumberPoly = 'triangle' | 'square' | 'pentagon' | 'hexagon';
 
 /** Hazır (paketten gelen) soru görseli: Supabase Storage'daki dosya adı ve piksel boyutu (yerleşim oranı için). */
 export type ReadyImage = { file: string; w: number; h: number };
@@ -315,7 +318,44 @@ export type Stimulus =
       size: number;
       start: number;
       steps: PathStep[];
-      mode: 'arrows' | 'repeat';
+      mode: 'arrows' | 'repeat' | 'reverse';
+      marker: PathMarker;
+      color: ColorKey;
+    }
+  | { type: 'countAnalogy'; a: Figure[]; b: Figure[]; c: Figure[] }
+  | { type: 'fillAnalogy'; a: OddItem; b: OddItem; c: OddItem }
+  | { type: 'numberTable'; cells: (number | null)[] }
+  | { type: 'numberMachine'; examples: { input: number; output: number }[]; queryInput: number }
+  | {
+      type: 'shapeNumber';
+      examples: { shape: ShapeNumberPoly; color: ColorKey; inside: number; result: number }[];
+      query: { shape: ShapeNumberPoly; color: ColorKey; inside: number };
+    }
+  | { type: 'figurePairs'; examples: [Figure, Figure][] }
+  | { type: 'balanceEquation'; equations: { left: Figure[]; total: number }[]; query: Figure[] }
+  | {
+      type: 'cipherTable';
+      size: 3 | 4;
+      cells: Figure[];
+      example: { figure: Figure; code: number };
+      query: Figure[];
+    }
+  | { type: 'spanMarked'; grid: Grid; memorizeMs: number }
+  | {
+      type: 'spanShapes';
+      size: number;
+      items: { cell: number; figure: Figure }[];
+      targetIndex: number;
+      memorizeMs: number;
+    }
+  | { type: 'spanSingle'; size: number; cell: number; marker: PathMarker; color: ColorKey; memorizeMs: number }
+  | { type: 'pathRoute'; size: number; cells: number[]; color: ColorKey; marker: PathMarker }
+  | {
+      type: 'pathTurns';
+      size: number;
+      start: number;
+      startDir: PathDir;
+      commands: PathTurnCommand[];
       marker: PathMarker;
       color: ColorKey;
     };

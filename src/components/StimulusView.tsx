@@ -22,17 +22,39 @@ import { CompleteStimulusView } from './stimuli/CompleteView';
 import { SubgridStimulusView } from './stimuli/SubgridView';
 import { ShadowSilhouetteView } from './stimuli/Shadow';
 import { AssembleStimulusView } from './stimuli/AssembleView';
-import { BalanceStimulusView } from './stimuli/BalanceView';
+import { BalanceEquationStimulusView, BalanceStimulusView } from './stimuli/BalanceView';
 import { CubesStimulusView } from './stimuli/CubesView';
-import { EmojiAnalogyStimulusView, EmojiSequenceStimulusView } from './stimuli/RelationView';
+import {
+  EmojiAnalogyStimulusView,
+  EmojiSequenceStimulusView,
+  FigurePairsStimulusView,
+} from './stimuli/RelationView';
 import { FoldStimulusView } from './stimuli/FoldView';
 import { ClosureStimulusView } from './stimuli/ClosureView';
 import { PuzzleStimulusView } from './stimuli/PuzzleView';
-import { DifferenceStimulusView, ScaledShapeView, SpanGridView } from './stimuli/NewTypesView';
+import {
+  DifferenceStimulusView,
+  ScaledShapeView,
+  SpanGridView,
+  SpanMarkedView,
+  SpanShapesView,
+} from './stimuli/NewTypesView';
 import { HiddenStimulusView } from './stimuli/HiddenView';
 import { CountStimulusView } from './stimuli/CountView';
 import { CubeNetStimulusView } from './stimuli/CubeNetView';
-import { PathStimulusView } from './stimuli/PathView';
+import {
+  PathGridView,
+  PathRouteStimulusView,
+  PathStimulusView,
+  PathTurnsStimulusView,
+} from './stimuli/PathView';
+import {
+  CipherTableStimulusView,
+  NumberMachineStimulusView,
+  NumberTableStimulusView,
+  ShapeNumberStimulusView,
+} from './stimuli/NumberExtrasView';
+import { describeOddItem, OddItemView } from './stimuli/Odd';
 import { ReadyStimulusView } from './stimuli/ReadyImageView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 
@@ -271,6 +293,114 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
       </View>
     );
   }
+  if (stimulus.type === 'countAnalogy') {
+    const arrowW = 40;
+    const colGap = 12;
+    const rowGap = 14;
+    const maxW = (stimW - arrowW - colGap * 2) / 2;
+    const maxH = ((landscape ? height - 220 : height * 0.38) - rowGap) / 2;
+    const size = Math.max(64, Math.min(unit * 1.15, maxW, maxH));
+    const countCell = (figs: Figure[] | null, i: number) => {
+      if (!figs) return <Cell key={i} size={size} />;
+      const n = figs.length;
+      const perRow = n <= 2 ? n : 2;
+      const figPx = Math.round(size * (n === 1 ? 0.64 : n === 2 ? 0.38 : 0.34));
+      return (
+        <Cell key={i} size={size}>
+          <Rows
+            items={figs}
+            perRow={perRow}
+            gap={3}
+            render={(f, k) => <FigureView key={k} figure={f} size={figPx} />}
+          />
+        </Cell>
+      );
+    };
+    return (
+      <View
+        accessible
+        accessibilityLabel={`Birinci çift: ${stimulus.a.length} ${describeFigure(stimulus.a[0])} değişip ${stimulus.b.length} ${describeFigure(stimulus.b[0])} oluyor. İkinci çift: ${stimulus.c.length} ${describeFigure(stimulus.c[0])} soru işaretine.`}
+        style={[styles.analogyWrap, { gap: rowGap }]}
+      >
+        <View style={[styles.analogyRow, { gap: colGap }]}>
+          {countCell(stimulus.a, 0)}
+          <AnalogyArrow width={arrowW} />
+          {countCell(stimulus.b, 1)}
+        </View>
+        <View style={[styles.analogyRow, { gap: colGap }]}>
+          {countCell(stimulus.c, 2)}
+          <AnalogyArrow width={arrowW} />
+          {countCell(null, 3)}
+        </View>
+      </View>
+    );
+  }
+  if (stimulus.type === 'fillAnalogy') {
+    const arrowW = 40;
+    const colGap = 12;
+    const rowGap = 14;
+    const maxW = (stimW - arrowW - colGap * 2) / 2;
+    const maxH = ((landscape ? height - 220 : height * 0.38) - rowGap) / 2;
+    const size = Math.max(56, Math.min(unit * 1.1, maxW, maxH));
+    const fillCell = (item: typeof stimulus.a | null, i: number) => (
+      <Cell key={i} size={size}>
+        {item ? <OddItemView item={item} size={size * 0.82} /> : undefined}
+      </Cell>
+    );
+    return (
+      <View
+        accessible
+        accessibilityLabel={`Birinci çift: ${describeOddItem(stimulus.a)} değişip ${describeOddItem(stimulus.b)} oluyor. İkinci çift: ${describeOddItem(stimulus.c)} soru işaretine.`}
+        style={[styles.analogyWrap, { gap: rowGap }]}
+      >
+        <View style={[styles.analogyRow, { gap: colGap }]}>
+          {fillCell(stimulus.a, 0)}
+          <AnalogyArrow width={arrowW} />
+          {fillCell(stimulus.b, 1)}
+        </View>
+        <View style={[styles.analogyRow, { gap: colGap }]}>
+          {fillCell(stimulus.c, 2)}
+          <AnalogyArrow width={arrowW} />
+          {fillCell(null, 3)}
+        </View>
+      </View>
+    );
+  }
+  if (stimulus.type === 'numberTable') return <NumberTableStimulusView cells={stimulus.cells} />;
+  if (stimulus.type === 'numberMachine')
+    return <NumberMachineStimulusView examples={stimulus.examples} queryInput={stimulus.queryInput} />;
+  if (stimulus.type === 'shapeNumber')
+    return <ShapeNumberStimulusView examples={stimulus.examples} query={stimulus.query} />;
+  if (stimulus.type === 'cipherTable')
+    return (
+      <CipherTableStimulusView
+        size={stimulus.size}
+        cells={stimulus.cells}
+        example={stimulus.example}
+        query={stimulus.query}
+      />
+    );
+  if (stimulus.type === 'figurePairs') return <FigurePairsStimulusView examples={stimulus.examples} />;
+  if (stimulus.type === 'balanceEquation')
+    return <BalanceEquationStimulusView equations={stimulus.equations} query={stimulus.query} />;
+  if (stimulus.type === 'spanMarked')
+    return <SpanMarkedView grid={stimulus.grid} px={Math.min(stimW, unit * 3.2)} />;
+  if (stimulus.type === 'spanShapes')
+    return <SpanShapesView size={stimulus.size} items={stimulus.items} px={Math.min(stimW, unit * 3.2)} />;
+  if (stimulus.type === 'spanSingle')
+    return (
+      <View style={styles.gridFrame}>
+        <PathGridView
+          size={stimulus.size}
+          cell={stimulus.cell}
+          marker={stimulus.marker}
+          color={stimulus.color}
+          px={Math.min(stimW - 16, unit * 3.0)}
+        />
+      </View>
+    );
+  if (stimulus.type === 'pathRoute') return <PathRouteStimulusView stimulus={stimulus} />;
+  if (stimulus.type === 'pathTurns') return <PathTurnsStimulusView stimulus={stimulus} />;
   if (stimulus.type === 'analogy') {
     const arrowW = 40;
     const colGap = 12;
