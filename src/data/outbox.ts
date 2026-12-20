@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { createOutbox } from './outboxCore';
-import { pushAnswers, pushProfile } from './remote';
+import { pushAnswers, pushProfile, pushTestResults } from './remote';
 import { supabase } from './supabase';
 
 /*
@@ -44,7 +44,11 @@ export function outboxFor(userId: string) {
     const key = `bilsem.outbox.v1.${userId}`;
     box = createOutbox(
       { get: () => AsyncStorage.getItem(key), set: (v) => (forgotten.has(userId) ? Promise.resolve() : AsyncStorage.setItem(key, v)) },
-      { answers: asUser(userId, pushAnswers), profile: asUser(userId, pushProfile) },
+      {
+        answers: asUser(userId, pushAnswers),
+        profile: asUser(userId, pushProfile),
+        results: asUser(userId, pushTestResults),
+      },
       (kind, item, error) => console.warn(`[outbox] kalıcı hata, ${kind} atıldı`, error, item),
     );
     boxes.set(userId, box);

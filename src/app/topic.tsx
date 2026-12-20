@@ -15,6 +15,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { CategoryIcon, PlayIcon, StarIcon } from '@/components/HomeIcons';
 import { C, R, S, SHADOW, T, useLayout } from '@/components/theme';
+import { TestList } from '@/components/TestList';
 import { Card } from '@/components/ui';
 import { useReduceMotion } from '@/components/useReduceMotion';
 import { FEATURES, hasLesson } from '@/config/features';
@@ -22,9 +23,11 @@ import { LESSONS } from '@/content/lessons';
 import { CATEGORY_LABELS, categoryOf, type Category } from '@/core/categories';
 import { TOPIC_INFO } from '@/core/topicInfo';
 import { isTopicVisible, TOPIC_TEST_LENGTH } from '@/core/topicTest';
+import { skillStars, testsForSkill } from '@/core/topicTests';
 import { SKILL_LABELS, SKILLS, type Skill } from '@/core/types';
 import { useBank } from '@/state/bank';
 import { useProgress } from '@/state/progress';
+import { useTests } from '@/state/tests';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const STAR_SLOTS = [1, 2, 3] as const;
@@ -49,7 +52,12 @@ function TopicScreen({ skill }: { skill: Skill }) {
   const { width } = useLayout();
   const narrow = width < 380;
   const reduceMotion = useReduceMotion();
-  const { topicStars } = useProgress();
+  const { topicStars, testResults } = useProgress();
+  const { tests } = useTests();
+  // Numaralı testler (DECISIONS #8); yüklenmediyse (ilk açılış çevrimdışı) eski tek konu testi.
+  const ordered = testsForSkill(tests, skill);
+  const hasTests = ordered.length > 0;
+  const total = skillStars(ordered, testResults);
 
   const category = categoryOf(skill);
   const heroTheme = CATEGORY_HERO_THEMES[category];
@@ -181,7 +189,7 @@ function TopicScreen({ skill }: { skill: Skill }) {
               <View
                 style={[styles.infoBox, narrow ? styles.infoBoxNarrow : null]}
                 accessible
-                accessibilityLabel={`${TOPIC_TEST_LENGTH} soru`}
+                accessibilityLabel={hasTests ? `${ordered.length} test, her biri ${TOPIC_TEST_LENGTH} soru` : `${TOPIC_TEST_LENGTH} soru`}
               >
                 <Text style={styles.infoLabel}>Test</Text>
                 <Text
@@ -190,7 +198,7 @@ function TopicScreen({ skill }: { skill: Skill }) {
                   adjustsFontSizeToFit
                   minimumFontScale={0.8}
                 >
-                  {TOPIC_TEST_LENGTH} soru
+                  {hasTests ? `${ordered.length} test` : `${TOPIC_TEST_LENGTH} soru`}
                 </Text>
               </View>
 
@@ -210,6 +218,23 @@ function TopicScreen({ skill }: { skill: Skill }) {
                 </Text>
               </View>
 
+              {hasTests ? (
+                <View
+                  style={[styles.infoBox, narrow ? styles.infoBoxNarrow : null]}
+                  accessible
+                  accessibilityLabel={`${total.max} yıldızdan ${total.stars} yıldız`}
+                >
+                  <Text style={styles.infoLabel}>Yıldız</Text>
+                  <Text
+                    style={[styles.infoValue, narrow ? styles.infoValueNarrow : null]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                  >
+                    {`${total.stars}/${total.max}`}
+                  </Text>
+                </View>
+              ) : (
               <View
                 style={[styles.infoBox, narrow ? styles.infoBoxNarrow : null]}
                 accessible
@@ -239,6 +264,7 @@ function TopicScreen({ skill }: { skill: Skill }) {
                   </Text>
                 )}
               </View>
+              )}
             </View>
 
             <View style={styles.actions}>
@@ -256,15 +282,32 @@ function TopicScreen({ skill }: { skill: Skill }) {
                 </Pressable>
               ) : null}
 
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Teste başla"
-                onPress={() => router.push({ pathname: '/study', params: { topic: skill } })}
-                style={({ pressed }) => [styles.ctaButton, pressed ? styles.ctaButtonPressed : null]}
-              >
-                <PlayIcon size={18} color={C.primaryText} />
-                <Text style={styles.ctaText}>Teste başla</Text>
-              </Pressable>
+              {hasTests ? (
+                <>
+                  <TestList tests={ordered} results={testResults} />
+                  {/* Testler bitse de çalışma sürsün: üreteç + hazır sorular, zayıf tipe göre uyarlanır. */}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Sınırsız pratik"
+                    accessibilityHint="Bu konudan sana göre seçilen sorularla süresiz çalış"
+                    onPress={() => router.push({ pathname: '/study', params: { focus: skill } })}
+                    style={({ pressed }) => [styles.lessonButton, pressed ? styles.lessonButtonPressed : null]}
+                  >
+                    <PlayIcon size={16} color={C.primary} />
+                    <Text style={styles.lessonButtonText}>Sınırsız pratik</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Teste başla"
+                  onPress={() => router.push({ pathname: '/study', params: { topic: skill } })}
+                  style={({ pressed }) => [styles.ctaButton, pressed ? styles.ctaButtonPressed : null]}
+                >
+                  <PlayIcon size={18} color={C.primaryText} />
+                  <Text style={styles.ctaText}>Teste başla</Text>
+                </Pressable>
+              )}
             </View>
           </Card>
         </View>

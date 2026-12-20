@@ -12,6 +12,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.batuhandaylan.bilsem",
       "adaptiveIcon": {
         "backgroundColor": "#FFF8EC",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

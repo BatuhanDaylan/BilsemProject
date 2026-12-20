@@ -5,9 +5,11 @@ import { CATEGORIES, CATEGORY_LABELS, CATEGORY_SKILLS, type Category } from '@/c
 import { HOME_CATEGORY_SHORT_LABELS } from '@/core/homeSummary';
 import { TOPIC_INFO } from '@/core/topicInfo';
 import { isTopicVisible, topicProgress } from '@/core/topicTest';
+import { testsProgress } from '@/core/topicTests';
 import { SKILL_LABELS, type Skill } from '@/core/types';
 import { useBank } from '@/state/bank';
 import { useProgress } from '@/state/progress';
+import { useTests } from '@/state/tests';
 
 import { CategoryIcon, StarIcon } from './HomeIcons';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
@@ -42,7 +44,8 @@ function chunkSkills(skills: readonly Skill[], columns: number): Skill[][] {
 export function TopicsTab({ landscape, narrow, onOpenTopic }: TopicsTabProps) {
   const { width } = useLayout();
   const bank = useBank();
-  const { topicStars } = useProgress();
+  const { topicStars, testResults } = useProgress();
+  const { tests } = useTests();
   const reduceMotion = useReduceMotion();
   const [activeCategory, setActiveCategory] = useState<Category>('logic');
   const [gridOpacity] = useState(() => new Animated.Value(1));
@@ -53,10 +56,10 @@ export function TopicsTab({ landscape, narrow, onOpenTopic }: TopicsTabProps) {
     skills: CATEGORY_SKILLS[category].filter((skill) => isTopicVisible(skill, bank)),
   })).filter((section) => section.skills.length > 0);
 
-  const progress = topicProgress(
-    categorySections.flatMap((sec) => sec.skills),
-    topicStars,
-  );
+  // Numaralı testler yüklendiyse ilerleme testlerden (DECISIONS #8), yoksa eski konu yıldızlarından.
+  const visibleSkills = categorySections.flatMap((sec) => sec.skills);
+  const byTests = tests.length ? testsProgress(visibleSkills, tests, testResults) : null;
+  const progress = byTests ?? topicProgress(visibleSkills, topicStars);
   const progressPct = progress.max > 0 ? (progress.earned / progress.max) * 100 : 0;
 
   const activeSection =
@@ -174,11 +177,15 @@ export function TopicsTab({ landscape, narrow, onOpenTopic }: TopicsTabProps) {
                 <View key={`${effectiveActiveCategory}-row-${rowIndex}`} style={styles.gridRow}>
                   {row.map((skill) => {
                     const stars = topicStars[skill] ?? 0;
+                    const testStars = byTests?.bySkill[skill];
+                    const hasTests = Boolean(testStars && testStars.max > 0);
                     return (
                       <Pressable
                         key={skill}
                         accessibilityRole="button"
-                        accessibilityLabel={`${SKILL_LABELS[skill]}, ${TOPIC_INFO[skill].rule}, ${stars} / 3 yıldız, konuyu aç`}
+                        accessibilityLabel={`${SKILL_LABELS[skill]}, ${TOPIC_INFO[skill].rule}, ${
+                          hasTests && testStars ? `${testStars.max} yıldızdan ${testStars.stars}` : `${stars} / 3`
+                        } yıldız, konuyu aç`}
                         onPress={() => onOpenTopic(skill)}
                         style={({ pressed }) => [
                           styles.topicCard,
@@ -208,9 +215,14 @@ export function TopicsTab({ landscape, narrow, onOpenTopic }: TopicsTabProps) {
                           accessibilityElementsHidden
                           importantForAccessibility="no-hide-descendants"
                         >
-                          {STAR_SLOTS.map((slot) => (
-                            <StarIcon key={slot} size={15} filled={slot <= stars} />
-                          ))}
+                          {hasTests && testStars ? (
+                            <>
+                              <StarIcon size={15} filled={testStars.stars > 0} />
+                              <Text style={styles.testStarsText}>{`${testStars.stars}/${testStars.max}`}</Text>
+                            </>
+                          ) : (
+                            STAR_SLOTS.map((slot) => <StarIcon key={slot} size={15} filled={slot <= stars} />)
+                          )}
                         </View>
                       </Pressable>
                     );
@@ -232,6 +244,7 @@ export function TopicsTab({ landscape, narrow, onOpenTopic }: TopicsTabProps) {
 }
 
 const styles = StyleSheet.create({
+  testStarsText: { fontSize: 13, fontWeight: '800', color: C.text, fontVariant: ['tabular-nums'] },
   root: {
     width: '100%',
     gap: S.md,

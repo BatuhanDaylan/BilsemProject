@@ -15,12 +15,15 @@ import { CATEGORY_LABELS, isCategory } from '@/core/categories';
 import { nextQuestion, nextTopicQuestion, parseLevel } from '@/core/next';
 import { mulberry32 } from '@/core/random';
 import { isTopicVisible, TOPIC_TEST_LENGTH, testOutcome, topicExitAction } from '@/core/topicTest';
+import { resolveTest, type TopicTest } from '@/core/topicTests';
+import type { Question } from '@/core/types';
 import { SKILLS } from '@/core/types';
 import { useBank } from '@/state/bank';
 import { useReady } from '@/state/ready';
 import { useProgress, type Answer } from '@/state/progress';
 import { useSession } from '@/state/session';
 import { useSoundSetting } from '@/state/sound';
+import { useTests } from '@/state/tests';
 
 /**
  * İlk soru profilden üretilir; çocuk yeni seçildiyse profil yüklenene kadar bekle. Yoksa önceki çocuğun profiliyle
@@ -29,12 +32,37 @@ import { useSoundSetting } from '@/state/sound';
 export default function Study() {
   const { ready } = useProgress();
   const bank = useBank();
-  const { topic: topicParam } = useLocalSearchParams<{ topic?: string }>();
+  const readyPool = useReady();
+  const { tests, frozen, loaded } = useTests();
+  const { topic: topicParam, test: testParam } = useLocalSearchParams<{ topic?: string; test?: string }>();
   const topic = SKILLS.find((s) => s === topicParam);
+  // Numaralı test: 10 sorusu önceden belli (DECISIONS #8). Her çizimde yeniden çözülür (ucuz: 10 eşleme), çünkü
+  // açılışta önbellekler henüz gelmemiş olabilir; banka şıkları test kimliğinden tohumla karışır (her çizimde aynı).
+  const test = tests.find((x) => x.id === testParam);
+  const questions = test
+    ? resolveTest(
+        test,
+        { ready: new Map(readyPool.map((r) => [r.id, r])), frozen, bank: new Map(bank.map((b) => [b.id, b])) },
+        mulberry32(seedOf(test.id)),
+      )
+    : null;
+  const testRun = test && questions ? { test, questions } : null;
+  if (testParam && !testRun) {
+    // Test yok (kaldırılmış) ya da havuzlar yüklendiği hâlde bir sorusu bulunamıyor (soru yayından kalkmış):
+    // ana sayfaya. Havuzlar henüz yükleniyorsa bekle (sonsuz beklemesin).
+    const poolsReady = readyPool.length > 0 && (!test?.items.some((i) => i.startsWith('b:')) || bank.length > 0);
+    if (loaded && (!test || poolsReady)) return <Redirect href="/" />;
+    return (
+      <SafeAreaView style={styles.page}>
+        <LoadingState message="Test hazırlanıyor..." />
+      </SafeAreaView>
+    );
+  }
   // Banka konusu (sözel) için yeterli soru yoksa (banka boş/yükleniyor) soru üretilemez: çökmesin, ana ekrana dön.
   if (topic && !isTopicVisible(topic, bank)) return <Redirect href="/" />;
   return ready ? (
-    <StudySession />
+    // Anahtar: başka teste/konuya geçilirse oturum (cevaplar, soru) sıfırdan başlar.
+    <StudySession key={testParam ?? topicParam ?? ''} testRun={testRun} />
   ) : (
     <SafeAreaView style={styles.page}>
       <LoadingState message="Sorular hazırlanıyor..." />
@@ -42,8 +70,15 @@ export default function Study() {
   );
 }
 
+/** Test kimliğinden sabit tohum (banka şıklarının sırası aynı testte hep aynı). */
+function seedOf(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
 /** Uyarlanan çalışma: her cevaptan sonra yetenek güncellenir, sıradaki soru ona göre seçilir. */
-function StudySession() {
+function StudySession({ testRun }: { testRun: { test: TopicTest; questions: Question[] } | null }) {
   const {
     focus: focusParam,
     level: levelParam,
@@ -57,7 +92,7 @@ function StudySession() {
     topic?: string;
     stop?: string;
   }>();
-  const topic = SKILLS.find((s) => s === topicParam);
+  const topic = testRun ? testRun.test.skill : SKILLS.find((s) => s === topicParam);
   const stop = topic ? null : parseStop(stopParam);
   const structured = Boolean(topic) || stop !== null;
   const totalSteps = topic ? TOPIC_TEST_LENGTH : stop !== null ? STOP_LENGTH : 0;
@@ -71,8 +106,10 @@ function StudySession() {
     profile,
     variants,
     topicStars,
+    testResults,
     record,
     saveTopicOutcome,
+    saveTestResult,
     completeAdventureStop,
     setLastSession,
   } = useProgress();
@@ -84,7 +121,9 @@ function StudySession() {
   const finishedRef = useRef(false);
   // Tip istatistiği bir cevap geriden gelebilir (state); pekiştirme için önemsiz.
   const next = (p: Profile, step: number) =>
-    topic
+    testRun
+      ? testRun.questions[step]
+      : topic
       ? nextTopicQuestion(rng, bank, recent, topic, step, variants, ready)
       : nextQuestion(rng, p, bank, recent, focus, level, category, variants, ready);
   const [question, setQuestion] = useState(() => next(profile, 0));
@@ -119,11 +158,20 @@ function StudySession() {
       difficulty: question.difficulty,
       correct,
       variant: question.variant,
+      ...(testRun ? { test_id: testRun.test.id } : {}),
     };
     const updated = record(a, 'study');
     const nextAnswers = [...answers, a];
     if (topic && nextAnswers.length >= TOPIC_TEST_LENGTH) {
       finishedRef.current = true;
+      if (testRun) {
+        const { id } = testRun.test;
+        const outcome = testOutcome(topic, nextAnswers, testResults[id]?.bestStars ?? 0);
+        saveTestResult(id, outcome.correct);
+        setLastSession({ mode: 'study', answers: nextAnswers, topic: { ...outcome, testId: id, testNumber: testRun.test.number } });
+        router.replace('/results');
+        return;
+      }
       const outcome = testOutcome(topic, nextAnswers, topicStars[topic] ?? 0);
       saveTopicOutcome(outcome);
       setLastSession({ mode: 'study', answers: nextAnswers, topic: outcome });

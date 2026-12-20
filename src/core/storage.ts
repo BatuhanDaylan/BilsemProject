@@ -9,6 +9,7 @@ import type { IntroStore } from './intro';
 import { sanitizeMissionCounts, type MissionCounts } from './missions';
 import { parsePendingChild, serializePendingChild, type PendingChildStore } from './pendingChild';
 import { sanitizeTopicStars, type TopicStars } from './topicTest';
+import { sanitizeResults, type TestResults } from './topicTests';
 import { sanitizeVariantStats, type VariantStats } from './variantStats';
 
 /** Çocuk başına cihaz önbelleği; asıl kayıt Supabase'te. */
@@ -21,6 +22,7 @@ const variantsKey = (childId: string) => `bilsem.variants.v1.${childId}`;
 const dailyKey = (childId: string) => `bilsem.daily.v1.${childId}`;
 /** Konu testi en iyi yıldızları (topicTest.ts): cihazda çocuk başına. */
 const topicStarsKey = (childId: string) => `bilsem.topicStars.v1.${childId}`;
+const testResultsKey = (childId: string) => `bilsem.testResults.v1.${childId}`;
 /** Günlük hedef serisi (dayStreak.ts): cihazda çocuk başına. */
 const streakKey = (childId: string) => `bilsem.streak.v1.${childId}`;
 /** Numaralı denemelerin en iyi doğru sayıları (exam.ts): cihazda çocuk başına. */
@@ -115,6 +117,23 @@ export async function saveTopicStars(childId: string, s: TopicStars): Promise<vo
   }
 }
 
+export async function loadTestResults(childId: string): Promise<TestResults> {
+  try {
+    const raw = await AsyncStorage.getItem(testResultsKey(childId));
+    return raw ? sanitizeResults(JSON.parse(raw)) : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function saveTestResults(childId: string, r: TestResults): Promise<void> {
+  try {
+    await AsyncStorage.setItem(testResultsKey(childId), JSON.stringify(r));
+  } catch {
+    // Önbellek yazılamazsa sonuçlar bu oturumda bellek içi çalışır; sunucuya kuyrukla gider.
+  }
+}
+
 export async function loadDaily(childId: string): Promise<DailyCount | null> {
   try {
     const raw = await AsyncStorage.getItem(dailyKey(childId));
@@ -167,6 +186,7 @@ export async function clearProfile(childId: string): Promise<void> {
       variantsKey(childId),
       dailyKey(childId),
       topicStarsKey(childId),
+      testResultsKey(childId),
       streakKey(childId),
       examBestKey(childId),
       adventureKey(childId),
@@ -187,6 +207,7 @@ export async function clearAllProfiles(): Promise<void> {
         k.startsWith(variantsKey('')) ||
         k.startsWith(dailyKey('')) ||
         k.startsWith(topicStarsKey('')) ||
+        k.startsWith(testResultsKey('')) ||
         k.startsWith(streakKey('')) ||
         k.startsWith(examBestKey('')) ||
         k.startsWith(adventureKey('')) ||

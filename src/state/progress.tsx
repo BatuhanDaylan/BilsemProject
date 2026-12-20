@@ -15,6 +15,7 @@ import {
   loadMissions,
   loadProfile,
   loadStreak,
+  loadTestResults,
   loadTopicStars,
   loadVariants,
   saveAdventure,
@@ -23,16 +24,18 @@ import {
   saveMissions,
   saveProfile,
   saveStreak,
+  saveTestResults,
   saveTopicStars,
   saveVariants,
 } from '@/core/storage';
 import { applyResult, type Stars, type TopicOutcome, type TopicStars } from '@/core/topicTest';
+import { mergeResult, mergeResults, type TestResults } from '@/core/topicTests';
 import type { Skill } from '@/core/types';
 import { mergeVariantStats, recordVariant, type VariantStats } from '@/core/variantStats';
 import { outboxFor } from '@/data/outbox';
-import { fetchProfile, fetchVariantStats } from '@/data/remote';
+import { fetchProfile, fetchTestResults, fetchVariantStats } from '@/data/remote';
 
-export type Answer = { skill: Skill; difficulty: number; correct: boolean; variant?: string };
+export type Answer = { skill: Skill; difficulty: number; correct: boolean; variant?: string; test_id?: string };
 export type Mode = 'study' | 'exam';
 export type Session = {
   mode: Mode;
@@ -45,6 +48,7 @@ export type Session = {
 
 const EMPTY_TOPIC_STARS: TopicStars = {};
 const EMPTY_EXAM_BEST: ExamBest = {};
+const EMPTY_TEST_RESULTS: TestResults = {};
 
 function mergeTopicStars(loaded: TopicStars, live: TopicStars): TopicStars {
   const liveEntries = Object.entries(live) as [Skill, TopicStars[Skill]][];
@@ -111,6 +115,10 @@ type Ctx = {
   record: (a: Answer, mode: Mode) => Profile;
   /** Tamamlanan konu testi sonucunu rekor ise kaydeder. */
   saveTopicOutcome: (o: TopicOutcome) => void;
+  /** Numaralı testlerin en iyi sonuçları (cihaz + sunucu birleşimi; DECISIONS #8). */
+  testResults: TestResults;
+  /** Biten numaralı testi kaydeder (en iyi sonuç geri gitmez) ve sunucuya kuyruklar. */
+  saveTestResult: (testId: string, correct: number) => void;
   /** Seçili çocuğun numaralı denemelerdeki en iyi doğru sayıları (cihazda saklanır). */
   examBest: ExamBest;
   /** Biten deneme sonucunu rekor ise kaydeder. */
@@ -166,6 +174,10 @@ export function ProgressProvider({
   const topicStars =
     childId !== null && topicStarsState?.childId === childId ? topicStarsState.value : EMPTY_TOPIC_STARS;
   const topicStarsRef = useRef<TopicStars>({});
+  const [testResultsState, setTestResultsState] = useState<{ childId: string; value: TestResults } | null>(null);
+  const testResults =
+    childId !== null && testResultsState?.childId === childId ? testResultsState.value : EMPTY_TEST_RESULTS;
+  const testResultsRef = useRef<TestResults>({});
   const [examBestState, setExamBestState] = useState<{ childId: string; value: ExamBest } | null>(null);
   const examBest = childId !== null && examBestState?.childId === childId ? examBestState.value : EMPTY_EXAM_BEST;
   const examBestRef = useRef<ExamBest>({});
@@ -185,6 +197,7 @@ export function ProgressProvider({
     if (!childId || !userId) {
       dailyRef.current = null;
       topicStarsRef.current = {};
+      testResultsRef.current = {};
       examBestRef.current = {};
       streakRef.current = null;
       adventureRef.current = initialAdventure;
@@ -243,6 +256,21 @@ export function ProgressProvider({
         if (merged !== loaded) saveTopicStars(childId, merged);
       })
       .catch(() => {});
+    // Test sonuçları: önbellek → kuyruğu gönder → sunucu; her adımda canlı kayıtlarla birleştir (en iyi kazanır).
+    testResultsRef.current = {};
+    const applyResults = (incoming: TestResults) => {
+      if (cancelled) return;
+      const merged = mergeResults(incoming, testResultsRef.current);
+      testResultsRef.current = merged;
+      setTestResultsState({ childId, value: merged });
+      saveTestResults(childId, merged);
+    };
+    loadTestResults(childId)
+      .then(applyResults)
+      .then(() => outbox.flush())
+      .then(() => fetchTestResults(childId))
+      .then(applyResults)
+      .catch(() => {}); // çevrimdışı: önbellekle devam
     // Deneme rekorları: önbellek gelince canlı kayıtlarla birleştir (yüksek olan kazanır).
     examBestRef.current = {};
     loadExamBest(childId)
@@ -359,6 +387,28 @@ export function ProgressProvider({
     saveTopicStars(childId, next);
   };
 
+  const saveTestResult = (testId: string, correct: number) => {
+    if (!childId) return;
+    recordMissions(['topicTests']);
+    const r = mergeResult(testResultsRef.current[testId], testId, correct);
+    const next = { ...testResultsRef.current, [testId]: r };
+    testResultsRef.current = next;
+    setTestResultsState({ childId, value: next });
+    saveTestResults(childId, next);
+    if (userId) {
+      const outbox = outboxFor(userId);
+      outbox
+        .enqueueResult({
+          child_id: childId,
+          test_id: testId,
+          best_correct: r.bestCorrect,
+          best_stars: r.bestStars,
+          attempts: r.attempts,
+        })
+        .then(outbox.flush);
+    }
+  };
+
   const saveExamOutcome = (outcome: ExamOutcome) => {
     if (!childId) return;
     recordMissions(['exams']);
@@ -390,6 +440,8 @@ export function ProgressProvider({
     ready,
     record,
     saveTopicOutcome,
+    testResults,
+    saveTestResult,
     examBest,
     saveExamOutcome,
     adventure,
