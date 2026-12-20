@@ -12,6 +12,7 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
     'shape-color': 'Şekil ve renk',
     rotate: 'Dönen şekil',
     'part-removal': 'Parça eksiltme',
+    'count-step': 'Sayısı değişen şekil',
   },
   matrix: {
     'row-col': 'Satır ve sütun',
@@ -20,6 +21,7 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
     xor: 'Çakışanı silme',
     slice: 'Dilim birleştirme',
     dots: 'Nokta ve konum',
+    'count-step': 'Artan parça sayısı',
   },
   number: {
     add: 'Sabit artış',
@@ -28,6 +30,8 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
     double: 'İki katına çıkma',
     'growing-step': 'Artan fark',
     fibonacci: 'İki sayının toplamı',
+    'two-op': 'İki işlemli kural',
+    interleaved: 'İç içe iki dizi',
   },
   memory: {
     'grid-recall': 'Kutu ezberleme',
@@ -68,6 +72,7 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
     mirror: 'Ayna görüntüsü',
     'sides-dots': 'Kenar-nokta uyumu',
     'inner-shape': 'İç-dış şekil uyumu',
+    direction: 'Farklı yön',
   },
   shadow: {
     direct: 'Doğrudan gölge',
@@ -142,17 +147,14 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
  * kazandırılınca buradan GENERATED_VARIANTS'a taşınır (variantTargeting.test üretecin hepsine ulaştığını denetler).
  */
 export const READY_ONLY_VARIANTS: Partial<Record<Skill, Record<string, string>>> = {
-  pattern: { 'count-step': 'Sayısı değişen şekil' },
   number: {
-    'two-op': 'İki işlemli kural',
-    interleaved: 'İç içe iki dizi',
     'table-rule': 'Tablo kuralı',
     'number-machine': 'Sayı makinesi',
     'shape-number': 'Şekil ve sayı ilişkisi',
   },
-  matrix: { 'rotate-step': 'Adım adım dönen şekil', 'count-step': 'Artan parça sayısı' },
+  matrix: { 'rotate-step': 'Adım adım dönen şekil' },
   analogy: { count: 'Sayı değişimi', fill: 'Dolu-boş değişimi' },
-  odd: { direction: 'Farklı yön', fill: 'Farklı doluluk', 'pair-rule': 'Kuralı farklı ikili' },
+  odd: { fill: 'Farklı doluluk', 'pair-rule': 'Kuralı farklı ikili' },
   relation: { 'figure-pair': 'Şekil ikilisi ilişkisi' },
   balance: { equation: 'Birim eşitliği' },
   memory: {

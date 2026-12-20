@@ -42,6 +42,9 @@ const CLOSE_INNER_MISMATCH: Record<string, ShapeKind> = {
 };
 
 export const ODD_CHIRAL_SHAPES: readonly OddShapeKind[] = ['stepArrow', 'flag', 'fBlock', 'lBlock'];
+const DIRECTION_SIMPLE_SHAPES: readonly OddShapeKind[] = ['arrow', 'triangle'];
+const DIRECTION_MID_SHAPES: readonly OddShapeKind[] = ['arrow', 'triangle', 'stepArrow', 'flag'];
+const DIRECTION_ALL_SHAPES: readonly OddShapeKind[] = ['arrow', 'triangle', 'stepArrow', 'flag', 'fBlock', 'lBlock'];
 
 export const ODD_POLYGON_SIDES: Partial<Record<OddShapeKind, number>> = {
   triangle: 3,
@@ -171,9 +174,38 @@ function makeD1(rng: Rng): { odd: OddItem; rest: OddItem[]; variant: string } {
   };
 }
 
+function makeDirectionOdd(rng: Rng, d: number): { odd: OddItem; rest: OddItem[]; variant: string } {
+  const count = d >= 5 ? 5 : 4;
+  const shapePool =
+    d <= 2 ? DIRECTION_SIMPLE_SHAPES : d === 3 ? DIRECTION_MID_SHAPES : DIRECTION_ALL_SHAPES;
+  const shape = pick(rng, shapePool);
+  const colors = sample(rng, COLORS, count);
+  const mainRot = pick(rng, ROTATIONS);
+  const delta =
+    d <= 2
+      ? 180
+      : d >= 5
+        ? pick(rng, [90, 270] as const)
+        : pick(rng, [90, 180, 270] as const);
+  const oddRot = (((mainRot + delta) % 360) as Rotation);
+  return {
+    rest: colors.slice(0, count - 1).map((color) => ({
+      shape,
+      color,
+      rotation: mainRot,
+      mirrored: false,
+      dots: 0,
+    })),
+    odd: { shape, color: colors[count - 1], rotation: oddRot, mirrored: false, dots: 0 },
+    variant: 'direction',
+  };
+}
+
 function makeD2(rng: Rng): { odd: OddItem; rest: OddItem[]; variant: string } {
+  const roll = rng();
+  if (roll < 1 / 3) return makeDirectionOdd(rng, 2);
   const colors = sample(rng, COLORS, 4);
-  if (rng() < 0.5) {
+  if (roll < 2 / 3) {
     const shape = pick(rng, DOT_SHAPES);
     const mainDots = pick(rng, [1, 2, 3, 4, 5] as const);
     const oddDots = pick(rng, [1, 2, 3, 4, 5, 6].filter((n) => n !== mainDots));
@@ -192,6 +224,7 @@ function makeD2(rng: Rng): { odd: OddItem; rest: OddItem[]; variant: string } {
 }
 
 function makeD3(rng: Rng): { odd: OddItem; rest: OddItem[]; variant: string } {
+  if (rng() < 0.5) return makeDirectionOdd(rng, 3);
   const shape = pick(rng, ODD_CHIRAL_SHAPES);
   const color = pick(rng, COLORS);
   const rots = shuffle(rng, ROTATIONS);
@@ -246,8 +279,9 @@ function makeD4(rng: Rng): { odd: OddItem; rest: OddItem[]; variant: string } {
 
 function makeD5(rng: Rng): { odd: OddItem; rest: OddItem[]; variant: string } {
   const roll = rng();
+  if (roll < 0.25) return makeDirectionOdd(rng, 5);
   const colors = shuffle(rng, COLORS);
-  if (roll < 1 / 3) {
+  if (roll < 0.5) {
     const validPolygons = shuffle(rng, POLYGONS);
     const oddShape = pick(rng, validPolygons);
     const s = ODD_POLYGON_SIDES[oddShape]!;
@@ -264,7 +298,7 @@ function makeD5(rng: Rng): { odd: OddItem; rest: OddItem[]; variant: string } {
       variant: 'sides-dots',
     };
   }
-  if (roll < 2 / 3) {
+  if (roll < 0.75) {
     const shapes = shuffle(rng, CLOSE_POLYGONS);
     const oddIdx = randInt(rng, 0, 4);
     const rest: OddItem[] = [];

@@ -109,7 +109,7 @@ function sequenceFits(seq: Figure[]): boolean {
   });
 }
 
-// Sıralı parça eksiltme: sabit sıralamayla her adımda aritmetik ilerleyen tek parça eksilir.
+// Sıralı parça eksiltme veya parça artırma: her adımda sabit sayıda parça eksilir (1) veya eklenir (1-2).
 function partSequenceFits(items: PartStrip[]): boolean {
   if (items.length < 3) return false;
   const { rows, colors } = items[0];
@@ -117,17 +117,44 @@ function partSequenceFits(items: PartStrip[]): boolean {
     return false;
   }
   const removed: number[] = [];
+  let allRemove = true;
   for (let i = 0; i < items.length - 1; i++) {
     const prev = items[i].visible;
     const next = new Set(items[i + 1].visible);
-    if (!items[i + 1].visible.every((x) => prev.includes(x))) return false;
+    if (!items[i + 1].visible.every((x) => prev.includes(x))) {
+      allRemove = false;
+      break;
+    }
     const diff = prev.filter((x) => !next.has(x));
-    if (diff.length !== 1) return false;
+    if (diff.length !== 1) {
+      allRemove = false;
+      break;
+    }
     removed.push(diff[0]);
   }
-  if (removed.length < 2) return false;
-  const delta = removed[1] - removed[0];
-  return delta !== 0 && removed.every((val, i) => i === 0 || val - removed[i - 1] === delta);
+  if (allRemove && removed.length >= 2) {
+    const delta = removed[1] - removed[0];
+    if (delta !== 0 && removed.every((val, i) => i === 0 || val - removed[i - 1] === delta)) return true;
+  }
+
+  // Parça artırma (count-step): her adımda sabit sayıda (step >= 1) parça sırayla eklenir.
+  const addedGroups: number[][] = [];
+  for (let i = 0; i < items.length - 1; i++) {
+    const prev = new Set(items[i].visible);
+    const next = items[i + 1].visible;
+    if (!items[i].visible.every((x) => next.includes(x))) return false;
+    const diff = next.filter((x) => !prev.has(x)).sort((a, b) => a - b);
+    if (diff.length < 1) return false;
+    addedGroups.push(diff);
+  }
+  if (addedGroups.length < 2) return false;
+  const step = addedGroups[0].length;
+  if (!addedGroups.every((g) => g.length === step)) return false;
+  const delta = addedGroups[1][0] - addedGroups[0][0];
+  return (
+    delta !== 0 &&
+    addedGroups.every((g, i) => i === 0 || g.every((val, j) => val - addedGroups[i - 1][j] === delta))
+  );
 }
 
 // 3×3 nokta matrisi: sayı ve köşe satır+sütun boyunca doğrusal/mod 4 ilerler; renk sabit, satır/sütun sabit ya da latin kare.
@@ -236,18 +263,73 @@ function deduceSliceMatrixOps(cells: (SliceCircle | null)[]): GridOp[] {
   );
 }
 
+function arcMask(slices: number, start: number, count: number): number {
+  let mask = 0;
+  for (let i = 0; i < count; i++) mask |= 1 << ((start + i) % slices);
+  return mask;
+}
+
+function sliceCountStepFits(cells: SliceCircle[]): boolean {
+  const slices = cells[0].slices;
+  const rows = [0, 1, 2].map((r) => cells.slice(r * 3, r * 3 + 3));
+  const cols = [0, 1, 2].map((c) => [cells[c], cells[c + 3], cells[c + 6]]);
+  const allSameColor = cells.every((c) => c.color === cells[0].color);
+  const rowConstColor = rows.every((g) => g.every((x) => x.color === g[0].color));
+  const colConstColor = cols.every((g) => g.every((x) => x.color === g[0].color));
+  const latinColor =
+    rows.every((g) => new Set(g.map((x) => x.color)).size === 3) &&
+    cols.every((g) => new Set(g.map((x) => x.color)).size === 3);
+  if (!allSameColor && !rowConstColor && !colConstColor && !latinColor) return false;
+
+  for (let start = 0; start < slices; start++) {
+    const counts: number[] = [];
+    let validArcs = true;
+    for (const cell of cells) {
+      let found = -1;
+      for (let cnt = 1; cnt <= slices; cnt++) {
+        if (arcMask(slices, start, cnt) === cell.mask) {
+          found = cnt;
+          break;
+        }
+      }
+      if (found < 0) {
+        validArcs = false;
+        break;
+      }
+      counts.push(found);
+    }
+    if (!validArcs) continue;
+    const dr = counts[3] - counts[0];
+    const dc = counts[1] - counts[0];
+    if (dr < 0 || dc < 0 || dr + dc <= 0) continue;
+    let linear = true;
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        if (counts[r * 3 + c] !== counts[0] + r * dr + c * dc) linear = false;
+      }
+    }
+    if (linear) return true;
+  }
+  return false;
+}
+
 function sliceMatrixFits(cells: SliceCircle[]): boolean {
   if (cells.length !== 9) return false;
   const slices = cells[0].slices;
   if (!cells.every((c) => c.slices === slices)) return false;
   const rows = [0, 1, 2].map((r) => cells.slice(r * 3, r * 3 + 3));
-  if (!rows.every(([a, b, c]) => a.color === b.color && a.color === c.color)) return false;
-  return (['or', 'xor', 'and'] as const).some((op) =>
-    rows.every(([a, b, c]) => combineSliceMask(a.mask, b.mask, op) === c.mask),
-  );
+  if (
+    rows.every(([a, b, c]) => a.color === b.color && a.color === c.color) &&
+    (['or', 'xor', 'and'] as const).some((op) =>
+      rows.every(([a, b, c]) => combineSliceMask(a.mask, b.mask, op) === c.mask),
+    )
+  ) {
+    return true;
+  }
+  return sliceCountStepFits(cells);
 }
 
-// Sayı: aritmetik / periyot-2 farklar / sabit ikinci fark / tam sayı oranlı / Fibonacci.
+// Sayı: aritmetik / periyot-2 farklar / sabit ikinci fark / tam sayı oranlı / Fibonacci / iki işlemli (×m+c) / iç içe iki dizi.
 function numbersFit(n: number[]): boolean {
   const diffs = n.slice(1).map((x, i) => x - n[i]);
   const second = diffs.slice(1).map((x, i) => x - diffs[i]);
@@ -256,7 +338,22 @@ function numbersFit(n: number[]): boolean {
   const ratio = n[1] / n[0];
   const geo = Number.isInteger(ratio) && ratio > 1 && n.every((x, i) => i === 0 || x === n[i - 1] * ratio);
   const fib = n.every((x, i) => i < 2 || x === n[i - 1] + n[i - 2]);
-  return allEq(diffs) || alt || allEq(second) || geo || fib;
+  const d0 = n[1] - n[0];
+  const m = d0 !== 0 ? (n[2] - n[1]) / d0 : NaN;
+  const c = n[1] - m * n[0];
+  const twoOp =
+    Number.isInteger(m) &&
+    m >= 2 &&
+    Number.isInteger(c) &&
+    c !== 0 &&
+    n.every((x, i) => i === 0 || x === n[i - 1] * m + c);
+  const isArith = (arr: number[]) =>
+    arr.length >= 3 && arr.every((x, i) => i < 2 || x - arr[i - 1] === arr[1] - arr[0]);
+  const interleaved =
+    n.length >= 6 &&
+    isArith(n.filter((_, i) => i % 2 === 0)) &&
+    isArith(n.filter((_, i) => i % 2 === 1));
+  return allEq(diffs) || alt || allEq(second) || geo || fib || twoOp || interleaved;
 }
 
 // Şekil ızgarası: kaydırmadan bağımsız karşılaştır (çocuğun gözünde kaydırılmış şekil aynıdır).
@@ -772,7 +869,7 @@ test('örüntü varyantları: blok şablonları, 90° saat yönü asimetrik dön
     for (const d of [1, 2, 3, 4, 5]) {
       const q = generateQuestion(mulberry32(seed), 'pattern', d);
       if (q.stimulus.type === 'partSequence') {
-        seen.partRemoval++;
+        if (q.variant === 'part-removal') seen.partRemoval++;
         continue;
       }
       if (q.stimulus.type !== 'sequence') continue;
@@ -907,7 +1004,7 @@ test('matris dilimli daire OR varyantı: dilim sayısı, satır rengi, OR kural�
   for (let seed = 1; seed <= 200; seed++) {
     for (const d of [1, 2, 3, 4, 5]) {
       const q = generateQuestion(mulberry32(seed), 'matrix', d);
-      if (q.stimulus.type !== 'sliceMatrix') continue;
+      if (q.stimulus.type !== 'sliceMatrix' || q.variant !== 'slice') continue;
       counts[d]++;
       const { cells } = q.stimulus;
       expect(cells).toHaveLength(9);
@@ -966,7 +1063,7 @@ test('matris dilimli daire OR varyantı: dilim sayısı, satır rengi, OR kural�
 
 test('yeni ve güncellenen üreteçler sabit RNG ile de sonlanır', () => {
   const stuckValues = [0, 0.1, 0.5, 0.99];
-  const skills = ['analogy', 'matrix', 'pattern', 'mirror'] as const;
+  const skills = ['analogy', 'matrix', 'pattern', 'mirror', 'number', 'odd'] as const;
   for (const val of stuckValues) {
     const stuck = () => val;
     for (const skill of skills) {
@@ -978,4 +1075,35 @@ test('yeni ve güncellenen üreteçler sabit RNG ile de sonlanır', () => {
       }
     }
   }
+});
+
+test('yeni grup-1 tipleri: number (two-op, interleaved), pattern (count-step), matrix (count-step), odd (direction)', () => {
+  const counts = {
+    twoOp: 0,
+    interleaved: 0,
+    patternCountStep: 0,
+    matrixCountStep: 0,
+    oddDirection: 0,
+  };
+  for (let seed = 1; seed <= 200; seed++) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      const qNum = generateQuestion(mulberry32(seed), 'number', d);
+      if (qNum.variant === 'two-op') counts.twoOp++;
+      if (qNum.variant === 'interleaved') counts.interleaved++;
+
+      const qPat = generateQuestion(mulberry32(seed), 'pattern', d);
+      if (qPat.variant === 'count-step') counts.patternCountStep++;
+
+      const qMat = generateQuestion(mulberry32(seed), 'matrix', d);
+      if (qMat.variant === 'count-step') counts.matrixCountStep++;
+
+      const qOdd = generateQuestion(mulberry32(seed), 'odd', d);
+      if (qOdd.variant === 'direction') counts.oddDirection++;
+    }
+  }
+  expect(counts.twoOp).toBeGreaterThan(0);
+  expect(counts.interleaved).toBeGreaterThan(0);
+  expect(counts.patternCountStep).toBeGreaterThan(0);
+  expect(counts.matrixCountStep).toBeGreaterThan(0);
+  expect(counts.oddDirection).toBeGreaterThan(0);
 });
