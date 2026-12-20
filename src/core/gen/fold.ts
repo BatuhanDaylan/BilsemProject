@@ -350,6 +350,11 @@ function buildFoldQuestion(
 export function generateFold(rng: Rng, d: number): Question {
   const level = Math.max(1, Math.min(5, Math.round(d)));
 
+  const roll = rng();
+  if (roll < 0.16) return generateFoldHoles(rng, level);
+  if (roll < 0.34) return generateFoldEdgeCut(rng, level);
+  if (roll < 0.52) return generateFoldTransparent(rng, level);
+
   for (let tries = 0; tries < 200; tries++) {
     let size: number;
     let folds: FoldStep[];
@@ -394,4 +399,230 @@ export function generateFold(rng: Rng, d: number): Question {
   const fallbackFolds: FoldStep[] = level <= 3 ? ['leftToRight'] : ['leftToRight', 'topToBottom'];
   const fallbackSize = level >= 3 ? 6 : 4;
   return buildFoldQuestion(rng, level, fallbackSize, fallbackFolds, 1)!;
+}
+
+function generateFoldHoles(rng: Rng, level: number): Question {
+  const size = level <= 2 ? 4 : 6;
+  const folds: FoldStep[] =
+    level <= 2
+      ? [pick(rng, ORTHO_SINGLE_FOLDS)]
+      : level === 3
+        ? rng() < 0.5
+          ? [pick(rng, H_FOLDS), pick(rng, V_FOLDS)]
+          : [pick(rng, V_FOLDS), pick(rng, H_FOLDS)]
+        : rng() < 0.65
+          ? [pick(rng, H_FOLDS), pick(rng, V_FOLDS)]
+          : [pick(rng, DIAG_MAIN_FOLDS), pick(rng, DIAG_ANTI_FOLDS)];
+  const pool = activePunchPool(size, folds);
+  const maxP = Math.min(pool.length, level <= 1 ? 2 : 3);
+  const minP = level <= 1 ? 1 : 2;
+  const punchCount = Math.min(pool.length, minP + Math.floor(rng() * (maxP - minP + 1)));
+  const punches = shuffle(rng, pool)
+    .slice(0, Math.max(1, punchCount))
+    .sort((a, b) => a - b);
+  const correct = unfoldHoles(size, folds, punches).length;
+
+  const rawCands = [
+    punches.length,
+    Math.floor(correct / 2),
+    correct + 2,
+    correct - 2,
+    correct + 1,
+    correct - 1,
+    correct + 4,
+    correct * 2,
+  ];
+  const distractors: number[] = [];
+  for (const v of shuffle(rng, rawCands)) {
+    if (distractors.length < 3 && v > 0 && v !== correct && !distractors.includes(v)) {
+      distractors.push(v);
+    }
+  }
+  for (let v = 1; distractors.length < 3; v++) {
+    if (v !== correct && !distractors.includes(v)) distractors.push(v);
+  }
+
+  return assemble(
+    rng,
+    'fold',
+    level,
+    'Kağıt açılınca toplam kaç delik olur?',
+    { type: 'fold', size, folds, punches },
+    correct,
+    distractors,
+    (value) => ({ type: 'number', value }),
+    'holes',
+  );
+}
+
+function boundaryActivePool(size: number, folds: readonly FoldStep[]): number[] {
+  const pool = activePunchPool(size, folds);
+  const activeSet = new Set(pool);
+  const edge = pool.filter((idx) => {
+    const r = Math.floor(idx / size);
+    const c = idx % size;
+    if (r === 0 || r === size - 1 || c === 0 || c === size - 1) return true;
+    // Katlama çizgisine komşu hücreler de kenar/kat izi kesimidir.
+    return (
+      !activeSet.has((r - 1) * size + c) ||
+      !activeSet.has((r + 1) * size + c) ||
+      !activeSet.has(r * size + (c - 1)) ||
+      !activeSet.has(r * size + (c + 1))
+    );
+  });
+  return edge.length > 0 ? edge : pool;
+}
+
+function generateFoldEdgeCut(rng: Rng, level: number): Question {
+  for (let tries = 0; tries < 100; tries++) {
+    const size = level <= 2 ? 4 : level === 3 ? (rng() < 0.5 ? 4 : 6) : 6;
+    const folds: FoldStep[] =
+      level <= 2
+        ? [pick(rng, ORTHO_SINGLE_FOLDS)]
+        : level === 3 && size === 6
+          ? [pick(rng, ORTHO_SINGLE_FOLDS)]
+          : rng() < 0.5
+            ? [pick(rng, H_FOLDS), pick(rng, V_FOLDS)]
+            : [pick(rng, V_FOLDS), pick(rng, H_FOLDS)];
+    const cutCount = level === 1 ? 1 : level <= 3 ? (folds.length === 1 ? 2 : 1) : 2;
+    const pool = boundaryActivePool(size, folds);
+    if (pool.length < cutCount) continue;
+    const cuts = shuffle(rng, pool)
+      .slice(0, cutCount)
+      .sort((a, b) => a - b);
+    const correct = unfoldHoles(size, folds, cuts);
+    const distractors = buildFoldDistractors(rng, level, size, folds, cuts, correct);
+    if (distractors.length !== 3) continue;
+
+    return assemble(
+      rng,
+      'fold',
+      level,
+      'Katlanan kağıdın işaretli yerleri kesiliyor. Kağıt açılınca nasıl görünür?',
+      { type: 'foldCut', size, folds, cuts },
+      { size, holes: [], cuts: correct },
+      distractors.map((dCuts) => ({ size, holes: [], cuts: dCuts })),
+      (paper) => ({ type: 'foldPaper', paper }),
+      'edge-cut',
+    );
+  }
+  const folds: FoldStep[] = ['leftToRight'];
+  const cuts = [2];
+  const correct = unfoldHoles(4, folds, cuts);
+  const distractors = buildFoldDistractors(rng, level, 4, folds, cuts, correct);
+  return assemble(
+    rng,
+    'fold',
+    level,
+    'Katlanan kağıdın işaretli yerleri kesiliyor. Kağıt açılınca nasıl görünür?',
+    { type: 'foldCut', size: 4, folds, cuts },
+    { size: 4, holes: [], cuts: correct },
+    distractors.map((dCuts) => ({ size: 4, holes: [], cuts: dCuts })),
+    (paper) => ({ type: 'foldPaper', paper }),
+    'edge-cut',
+  );
+}
+
+export function foldTransparentCells(size: number, fold: FoldStep, lit: readonly number[]): number[] {
+  const out = new Set<number>();
+  for (const idx of lit) {
+    const r = Math.floor(idx / size);
+    const c = idx % size;
+    if (inActiveRegion(size, fold, r, c)) {
+      out.add(idx);
+    } else {
+      const [nr, nc] = reflectCell(size, fold, r, c);
+      out.add(nr * size + nc);
+    }
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+function translateToActive(size: number, fold: FoldStep, lit: readonly number[]): number[] {
+  const half = size / 2;
+  const out = new Set<number>();
+  for (const idx of lit) {
+    const r = Math.floor(idx / size);
+    const c = idx % size;
+    if (inActiveRegion(size, fold, r, c)) {
+      out.add(idx);
+    } else if (fold === 'leftToRight' || fold === 'rightToLeft') {
+      const nc = c >= half ? c - half : c + half;
+      out.add(r * size + nc);
+    } else {
+      const nr = r >= half ? r - half : r + half;
+      out.add(nr * size + c);
+    }
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+function generateFoldTransparent(rng: Rng, level: number): Question {
+  const size = level <= 3 ? 4 : 6;
+  const fold = level <= 2 ? pick(rng, V_FOLDS) : pick(rng, ORTHO_SINGLE_FOLDS);
+  const activePool = activePunchPool(size, [fold]);
+  const activeSet = new Set(activePool);
+  const foldedPool: number[] = [];
+  for (let i = 0; i < size * size; i++) {
+    if (!activeSet.has(i)) foldedPool.push(i);
+  }
+
+  const perSide = level <= 1 ? 2 : level <= 3 ? 2 : 3;
+  let lit: number[] = [foldedPool[0], foldedPool[1], activePool[0]];
+  for (let tries = 0; tries < 100; tries++) {
+    const fPick = shuffle(rng, foldedPool).slice(0, perSide);
+    const aPick = shuffle(rng, activePool).slice(0, Math.max(1, perSide - (level === 1 ? 1 : 0)));
+    const cand = [...fPick, ...aPick].sort((a, b) => a - b);
+    const res = foldTransparentCells(size, fold, cand);
+    const tr = translateToActive(size, fold, cand);
+    if (holesKey(res) !== holesKey(tr) && res.length > aPick.length) {
+      lit = cand;
+      break;
+    }
+  }
+
+  const correct = foldTransparentCells(size, fold, lit);
+  const keepOnly = lit.filter((i) => activeSet.has(i)).sort((a, b) => a - b);
+  const reflectOnly = foldTransparentCells(
+    size,
+    fold,
+    lit.filter((i) => !activeSet.has(i)),
+  );
+  const translated = translateToActive(size, fold, lit);
+
+  const cands: number[][] = [translated, keepOnly, reflectOnly];
+  // Bir hücreyi aktif bölgede kaydırılmış çeldiriciler
+  const correctSet = new Set(correct);
+  for (const h of correct) {
+    for (const a of activePool) {
+      if (!correctSet.has(a)) {
+        cands.push([...correct.filter((x) => x !== h), a].sort((x, y) => x - y));
+      }
+    }
+  }
+
+  const distractors: number[][] = [];
+  const seen = new Set<string>([holesKey(correct)]);
+  const tryAdd = (arr: number[]) => {
+    if (distractors.length >= 3 || arr.length === 0) return;
+    const k = holesKey(arr);
+    if (seen.has(k)) return;
+    seen.add(k);
+    distractors.push(arr);
+  };
+  tryAdd(translated);
+  shuffle(rng, cands).forEach(tryAdd);
+  for (const a of activePool) tryAdd([a]);
+
+  return assemble(
+    rng,
+    'fold',
+    level,
+    'Saydam kağıt ok yönünde katlanınca nasıl görünür?',
+    { type: 'foldTransparent', size, fold, lit },
+    { size, holes: correct, activeFold: fold },
+    distractors.map((holes) => ({ size, holes, activeFold: fold })),
+    (paper) => ({ type: 'foldPaper', paper }),
+    'transparent',
+  );
 }

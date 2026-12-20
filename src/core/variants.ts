@@ -43,6 +43,12 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
   mirror: {
     grid: 'Kareli şekil',
     compound: 'Katmanlı şekil',
+    diagonal: 'Çapraz ayna',
+    double: 'Çift ayna',
+    clock: 'Aynadaki saat',
+    text: 'Aynadaki yazı ve sayı',
+    water: 'Sudaki yansıma',
+    symmetric: 'Simetri',
   },
   rotation: {
     'grid-rotate': 'Şekil döndürme',
@@ -67,9 +73,14 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
   subgrid: {
     'color-only': 'Renkli desen',
     symbol: 'Sembollü desen',
+    'count-sequence': 'Diziyi sayma',
+    'same-sequence': 'Aynı dizi',
   },
   complete: {
     'missing-piece': 'Eksik parça',
+    'jigsaw-square': 'Kesik kare',
+    patterned: 'Desenli kare',
+    'two-pieces': 'İki parçalı kare',
   },
   odd: {
     emoji: 'Kavram grubu',
@@ -109,6 +120,9 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
     'single-fold': 'Tek katlama',
     'double-fold': 'Çift katlama',
     'diagonal-fold': 'Çapraz katlama',
+    holes: 'Delik açma',
+    'edge-cut': 'Kenar kesme',
+    transparent: 'Saydam kâğıt',
   },
   closure: {
     'masked-figure': 'Örtülü figür',
@@ -141,9 +155,12 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
   constancy: {
     scale: 'Yalnızca ölçek',
     'scale-rotate': 'Ölçek ve dönme',
+    embedded: 'Gizlenmiş şekil',
   },
   negative: {
     'invert-grid': 'Renk tersleme',
+    cutout: 'Kesilen parça',
+    'invert-half': 'Ters renkli yarım',
   },
   cubenet: {
     'valid-net': 'Küp olan açınım',
@@ -173,12 +190,10 @@ export const READY_ONLY_VARIANTS: Partial<Record<Skill, Record<string, string>>>
   span: {
     'lost-place': 'Kaybolan konum',
   },
-  complete: { 'jigsaw-square': 'Kesik kare', patterned: 'Desenli kare', 'two-pieces': 'İki parçalı kare' },
   assemble: { 'scrambled-picture': 'Karışık resim', 'which-pieces': 'Hangi parçalar' },
   closure: { 'missing-part': 'Eksik bölüm', wallpaper: 'Duvar kâğıdı' },
   puzzle: { jigsaw: 'Düz yapboz', 'picture-jigsaw': 'Resimli yapboz', 'piece-place': 'Parçanın yeri' },
   shadow: { 'whose-shadow': 'Gölge kimin', group: 'Grup gölgesi', stacked: 'Üst üste şekiller' },
-  subgrid: { 'count-sequence': 'Diziyi sayma', 'same-sequence': 'Aynı dizi' },
   hidden: {
     'paint-letter': 'Boyayınca çıkan harf',
     'letter-filter': 'Harf eleme',
@@ -187,8 +202,6 @@ export const READY_ONLY_VARIANTS: Partial<Record<Skill, Record<string, string>>>
   },
   count: { 'picture-shapes': 'Resimdeki şekiller', objects: 'Nesne sayma' },
   difference: { identical: 'Tıpatıp aynısı', 'where-changed': 'Değişen yer', 'odd-ornament': 'Farklı süsleme' },
-  constancy: { embedded: 'Gizlenmiş şekil' },
-  negative: { cutout: 'Kesilen parça', 'invert-half': 'Ters renkli yarım' },
   rotation: {
     object: 'Nesne döndürme',
     'odd-mirror': 'Ayna olanı bulma',
@@ -200,13 +213,7 @@ export const READY_ONLY_VARIANTS: Partial<Record<Skill, Record<string, string>>>
     'rotate-sequence': 'Dönme dizisi',
   },
   mirror: {
-    diagonal: 'Çapraz ayna',
-    double: 'Çift ayna',
-    clock: 'Aynadaki saat',
     object: 'Nesnenin aynası',
-    text: 'Aynadaki yazı ve sayı',
-    water: 'Sudaki yansıma',
-    symmetric: 'Simetri',
   },
   cubes: {
     'color-count': 'Renkli küp sayma',
@@ -215,7 +222,6 @@ export const READY_ONLY_VARIANTS: Partial<Record<Skill, Record<string, string>>>
     'fill-box': 'Kutuyu doldurma',
     neighbors: 'Komşu küpler',
   },
-  fold: { holes: 'Delik açma', 'edge-cut': 'Kenar kesme', transparent: 'Saydam kâğıt' },
   topview: {
     'objects-top': 'Cisimleri tepeden',
     map: 'Kuşbakışı harita',

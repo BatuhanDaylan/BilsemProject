@@ -1,6 +1,6 @@
 // Bağımsız çözücüler: kuşbakışı, konum hafızası, fark bulma, biçim sabitliği, negatif şekil.
 // Üreteç kodunu içe aktarmaz; yalnızca uyaran + seçeneğe bakar.
-import type { Cell, Choice, DiffCell, Grid, Stimulus } from '../../types';
+import type { Cell, Choice, CompletePiece, DiffCell, Grid, Stimulus } from '../../types';
 
 const gridKey = (g: Grid) => `${g.size}:${[...g.lit].sort((a, b) => a - b).join(',')}`;
 
@@ -95,6 +95,55 @@ export const scaledShapeKey = (c: Extract<Choice, { type: 'scaledShape' }>) => `
 export function negativeFits(g: Grid, option: Grid): boolean {
   const inverse = Array.from({ length: g.size * g.size }, (_, i) => i).filter((i) => !g.lit.includes(i));
   return gridKey({ size: g.size, lit: inverse }) === gridKey(option);
+}
+
+export function negativeCutoutFits(
+  s: Extract<Stimulus, { type: 'negativeCutout' }>,
+  piece: CompletePiece,
+): boolean {
+  if (piece.color !== s.color) return false;
+  const normIdx = (cols: number, indices: readonly number[]) => {
+    const coords = indices.map((i) => [Math.floor(i / cols), i % cols] as const);
+    const minR = Math.min(...coords.map(([r]) => r));
+    const minC = Math.min(...coords.map(([, c]) => c));
+    return coords
+      .map(([r, c]) => `${r - minR},${c - minC}`)
+      .sort()
+      .join(';');
+  };
+  return normIdx(s.size, s.cutout) === normIdx(piece.cols, piece.cells);
+}
+
+export function negativeHalfFits(s: Extract<Stimulus, { type: 'negativeHalf' }>, option: Grid): boolean {
+  const n = s.grid.size;
+  const mid = n / 2;
+  const litSet = new Set(s.grid.lit);
+  const expected: number[] = [];
+  for (let i = 0; i < n * n; i++) {
+    const r = Math.floor(i / n);
+    const c = i % n;
+    const inHalf =
+      s.half === 'left' ? c < mid : s.half === 'right' ? c >= mid : s.half === 'top' ? r < mid : r >= mid;
+    const isLit = litSet.has(i);
+    if (inHalf ? !isLit : isLit) expected.push(i);
+  }
+  return gridKey({ size: n, lit: expected }) === gridKey(option);
+}
+
+export function constancyEmbeddedFits(target: Cell[], option: Grid): boolean {
+  const set = new Set(option.lit);
+  const n = option.size;
+  const r0 = Math.min(...target.map(([r]) => r));
+  const c0 = Math.min(...target.map(([, c]) => c));
+  const normT = target.map(([r, c]) => [r - r0, c - c0] as const);
+  const maxR = Math.max(...normT.map(([r]) => r));
+  const maxC = Math.max(...normT.map(([, c]) => c));
+  for (let dr = 0; dr <= n - 1 - maxR; dr++) {
+    for (let dc = 0; dc <= n - 1 - maxC; dc++) {
+      if (normT.every(([r, c]) => set.has((r + dr) * n + (c + dc)))) return true;
+    }
+  }
+  return false;
 }
 
 test('yeni tür çözücüleri elle kurulmuş örneklerde doğru', () => {

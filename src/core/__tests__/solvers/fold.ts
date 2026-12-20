@@ -1,7 +1,9 @@
 import type { FoldPaper, FoldStep, Stimulus } from '../../types';
 
 export function foldChoiceVisualKey(paper: FoldPaper): string {
-  return `foldPaper:${paper.size}:${[...paper.holes].sort((a, b) => a - b).join(',')}`;
+  const holes = [...paper.holes].sort((a, b) => a - b).join(',');
+  const cuts = paper.cuts ? [...paper.cuts].sort((a, b) => a - b).join(',') : '';
+  return `foldPaper:${paper.size}:${holes}:${cuts}:${paper.activeFold ?? ''}`;
 }
 
 function insideFoldKeepHalf(size: number, step: FoldStep, r: number, c: number): boolean {
@@ -69,11 +71,45 @@ export function unfoldPaperHoles(size: number, folds: readonly FoldStep[], punch
 
 /** Bağımsız geometri çözücüsü: delikler katlama eksenlerinin tüm yansımalarını içermeli. */
 export function foldFits(stimulus: Extract<Stimulus, { type: 'fold' }>, paper: FoldPaper): boolean {
-  if (paper.size !== stimulus.size) return false;
+  if (paper.size !== stimulus.size || paper.cuts || paper.activeFold) return false;
   const expected = unfoldPaperHoles(stimulus.size, stimulus.folds, stimulus.punches);
   if (!expected) return false;
   const actual = [...new Set(paper.holes)].sort((a, b) => a - b);
   return actual.length === expected.length && actual.every((v, i) => v === expected[i]);
+}
+
+export function foldHoleCountFits(stimulus: Extract<Stimulus, { type: 'fold' }>, count: number): boolean {
+  const expected = unfoldPaperHoles(stimulus.size, stimulus.folds, stimulus.punches);
+  return expected !== null && expected.length === count;
+}
+
+export function foldCutFits(stimulus: Extract<Stimulus, { type: 'foldCut' }>, paper: FoldPaper): boolean {
+  if (paper.size !== stimulus.size || !paper.cuts || paper.holes.length > 0 || paper.activeFold) return false;
+  const expected = unfoldPaperHoles(stimulus.size, stimulus.folds, stimulus.cuts);
+  if (!expected) return false;
+  const actual = [...new Set(paper.cuts)].sort((a, b) => a - b);
+  return actual.length === expected.length && actual.every((v, i) => v === expected[i]);
+}
+
+export function foldTransparentFits(
+  stimulus: Extract<Stimulus, { type: 'foldTransparent' }>,
+  paper: FoldPaper,
+): boolean {
+  if (paper.size !== stimulus.size || paper.activeFold !== stimulus.fold || paper.cuts) return false;
+  const expected = new Set<number>();
+  for (const idx of stimulus.lit) {
+    const r = Math.floor(idx / stimulus.size);
+    const c = idx % stimulus.size;
+    if (insideFoldKeepHalf(stimulus.size, stimulus.fold, r, c)) {
+      expected.add(idx);
+    } else {
+      const [nr, nc] = reflectOverFold(stimulus.size, stimulus.fold, r, c);
+      expected.add(nr * stimulus.size + nc);
+    }
+  }
+  const expArr = [...expected].sort((a, b) => a - b);
+  const actual = [...new Set(paper.holes)].sort((a, b) => a - b);
+  return actual.length === expArr.length && actual.every((v, i) => v === expArr[i]);
 }
 
 if (typeof test === 'function') {

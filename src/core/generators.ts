@@ -17,6 +17,14 @@ import { generateDifference } from './gen/difference';
 import { generateConstancy } from './gen/constancy';
 import { generateNegative } from './gen/negative';
 import { generateCubenet } from './gen/cubenet';
+import {
+  generateMirrorClock,
+  generateMirrorDiagonal,
+  generateMirrorDouble,
+  generateMirrorSymmetric,
+  generateMirrorText,
+  generateMirrorWater,
+} from './gen/mirror';
 import { generatePath } from './gen/path';
 import { allTransformKeys, mirror, nearMiss, randomPolyomino, rotate, shapeKey } from './gridShapes';
 import { pick, randInt, sample, shuffle } from './random';
@@ -1810,7 +1818,34 @@ function generateCompoundMirror(rng: Rng, d: number): Question {
 }
 
 export function generateMirror(rng: Rng, d: number): Question {
-  if (d >= 4 && rng() < 0.5) return generateCompoundMirror(rng, d);
+  const roll = rng();
+  if (d <= 1) {
+    if (roll < 0.2) return generateMirrorWater(rng, d);
+    if (roll < 0.4) return generateMirrorClock(rng, d);
+    if (roll < 0.6) return generateMirrorText(rng, d);
+    if (roll < 0.8) return generateMirrorSymmetric(rng, d);
+  } else if (d === 2) {
+    if (roll < 0.16) return generateMirrorWater(rng, d);
+    if (roll < 0.32) return generateMirrorDiagonal(rng, d);
+    if (roll < 0.48) return generateMirrorClock(rng, d);
+    if (roll < 0.64) return generateMirrorText(rng, d);
+    if (roll < 0.8) return generateMirrorSymmetric(rng, d);
+  } else if (d === 3) {
+    if (roll < 0.14) return generateMirrorWater(rng, d);
+    if (roll < 0.28) return generateMirrorDiagonal(rng, d);
+    if (roll < 0.42) return generateMirrorDouble(rng, d);
+    if (roll < 0.56) return generateMirrorClock(rng, d);
+    if (roll < 0.7) return generateMirrorText(rng, d);
+    if (roll < 0.84) return generateMirrorSymmetric(rng, d);
+  } else {
+    if (roll < 0.2) return generateCompoundMirror(rng, d);
+    if (roll < 0.32) return generateMirrorWater(rng, d);
+    if (roll < 0.44) return generateMirrorDiagonal(rng, d);
+    if (roll < 0.56) return generateMirrorDouble(rng, d);
+    if (roll < 0.68) return generateMirrorClock(rng, d);
+    if (roll < 0.8) return generateMirrorText(rng, d);
+    if (roll < 0.9) return generateMirrorSymmetric(rng, d);
+  }
   const size = shapeSize(d);
   const count = shapeCount(d);
   let p = randomPolyomino(rng, size, count);

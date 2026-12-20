@@ -195,7 +195,7 @@ export type FoldStep =
   | 'diagMainToTR'
   | 'diagAntiToBR'
   | 'diagAntiToTL';
-export type FoldPaper = { size: number; holes: number[] };
+export type FoldPaper = { size: number; holes: number[]; cuts?: number[]; activeFold?: FoldStep };
 /** Görsel tamamlama: kısmen beyaz maskeyle örtülü parametrik figür. */
 export type ClosureTheme = 'owl' | 'robot' | 'fish';
 export type ClosureTop = 'a' | 'b' | 'c';
@@ -358,7 +358,33 @@ export type Stimulus =
       commands: PathTurnCommand[];
       marker: PathMarker;
       color: ColorKey;
-    };
+    }
+  | { type: 'mirrorGrid'; grid: Grid; axis: 'diagMain' | 'diagAnti' | 'water' | 'double' }
+  | { type: 'mirrorClock'; hour: number; minute: number }
+  | { type: 'mirrorText'; text: string }
+  | { type: 'mirrorSymmetric'; axis: 'vertical' | 'horizontal' }
+  | { type: 'foldCut'; size: number; folds: FoldStep[]; cuts: number[] }
+  | { type: 'foldTransparent'; size: number; fold: FoldStep; lit: number[] }
+  | {
+      type: 'jigsawSquare';
+      piece: PuzzlePoint[];
+      cut: PuzzlePoint[];
+      side: 'left' | 'top';
+      color: ColorKey;
+    }
+  | {
+      type: 'patternedSquare';
+      size: number;
+      cells: (SubgridCell | null)[];
+      missingTop: number;
+      missingLeft: number;
+    }
+  | { type: 'twoPiecesSquare'; piece: CompletePiece; targetSize: number }
+  | { type: 'subgridCountSeq'; target: Figure[]; items: Figure[]; perRow: number }
+  | { type: 'subgridSameSeq'; items: Figure[] }
+  | { type: 'negativeCutout'; size: number; cutout: number[]; color: ColorKey }
+  | { type: 'negativeHalf'; grid: Grid; half: 'left' | 'right' | 'top' | 'bottom' }
+  | { type: 'constancyEmbedded'; cells: Cell[] };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }

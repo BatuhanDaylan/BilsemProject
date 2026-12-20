@@ -1,7 +1,18 @@
 import { generateQuestion, ROTATABLE } from '../generators';
 import { mulberry32 } from '../random';
-import { completeChoiceVisualKey, completeFits } from './solvers/complete';
-import { subgridChoiceVisualKey, subgridFits } from './solvers/subgrid';
+import {
+  completeChoiceVisualKey,
+  completeFits,
+  jigsawSquareFits,
+  patternedSquareFits,
+  twoPiecesSquareFits,
+} from './solvers/complete';
+import {
+  subgridChoiceVisualKey,
+  subgridCountSeqFits,
+  subgridFits,
+  subgridSameSeqFits,
+} from './solvers/subgrid';
 import { oddChoiceVisualKey, oddFits } from './solvers/odd';
 import { shadowChoiceVisualKey, shadowFits } from './solvers/shadow';
 import {
@@ -22,15 +33,24 @@ import { assembleChoiceKey, assembleFits } from './solvers/assemble';
 import { balanceChoiceVisualKey, balanceEquationFits, balanceFits } from './solvers/balance';
 import { cubesFits } from './solvers/cubes';
 import { relationChoiceVisualKey, relationFits } from './solvers/relation';
-import { foldChoiceVisualKey, foldFits } from './solvers/fold';
+import {
+  foldChoiceVisualKey,
+  foldCutFits,
+  foldFits,
+  foldHoleCountFits,
+  foldTransparentFits,
+} from './solvers/fold';
 import { closureChoiceVisualKey, closureFits } from './solvers/closure';
 import { puzzleChoiceVisualKey, puzzleFits } from './solvers/puzzle';
 import { hiddenFits } from './solvers/hidden';
 import { countFits } from './solvers/count';
 import {
+  constancyEmbeddedFits,
   constancyFits,
   differenceCount,
+  negativeCutoutFits,
   negativeFits,
+  negativeHalfFits,
   scaledShapeKey,
   spanFits,
   spanMarkedFits,
@@ -614,6 +634,34 @@ function fits(q: Question, choice: Choice): boolean {
     if (q.skill === 'mirror') return option === normalize(flip(cellsOf(s.grid), s.grid.size));
     return rotationsOf(s.grid).includes(option); // döndürme: herhangi bir açı doğru sayılır
   }
+  if (s.type === 'mirrorGrid' && choice.type === 'grid') {
+    const n = s.grid.size;
+    const base = cellsOf(s.grid);
+    const expected =
+      s.axis === 'water'
+        ? base.map(([r, c]) => [n - 1 - r, c])
+        : s.axis === 'double'
+          ? base.map(([r, c]) => [n - 1 - r, n - 1 - c])
+          : s.axis === 'diagMain'
+            ? base.map(([r, c]) => [c, r])
+            : base.map(([r, c]) => [n - 1 - c, n - 1 - r]);
+    return normalize(cellsOf(choice.grid)) === normalize(expected);
+  }
+  if (s.type === 'mirrorClock' && choice.type === 'text') {
+    const total = (s.hour % 12) * 60 + s.minute;
+    const m = (720 - total) % 720;
+    const mh = Math.floor(m / 60) || 12;
+    const mm = m % 60;
+    return choice.value === `${String(mh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  }
+  if (s.type === 'mirrorText' && choice.type === 'text') return choice.value === s.text;
+  if (s.type === 'mirrorSymmetric' && choice.type === 'grid') {
+    const n = choice.grid.size;
+    const cells = cellsOf(choice.grid);
+    const ref =
+      s.axis === 'vertical' ? cells.map(([r, c]) => [r, n - 1 - c]) : cells.map(([r, c]) => [n - 1 - r, c]);
+    return normalize(cells) === normalize(ref);
+  }
   if (s.type === 'compoundShape' && choice.type === 'compoundShape')
     return compoundMirrorFits(s.shape, choice.shape);
   if (s.type === 'analogy' && choice.type === 'figure') return analogyFits(s.a, s.b, s.c, choice.figure);
@@ -629,7 +677,12 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'cipherTable' && choice.type === 'number')
     return cipherTableFits(s.size, s.cells, s.example, s.query, choice.value);
   if (s.type === 'subgrid' && choice.type === 'subgridPatch') return subgridFits(s, choice.cells);
+  if (s.type === 'subgridCountSeq' && choice.type === 'number') return subgridCountSeqFits(s, choice.value);
+  if (s.type === 'subgridSameSeq' && choice.type === 'figures') return subgridSameSeqFits(s, choice.figures);
   if (s.type === 'complete' && choice.type === 'completePiece') return completeFits(s, choice.piece);
+  if (s.type === 'jigsawSquare' && choice.type === 'puzzlePiece') return jigsawSquareFits(s, choice.piece);
+  if (s.type === 'patternedSquare' && choice.type === 'subgridPatch') return patternedSquareFits(s, choice.cells);
+  if (s.type === 'twoPiecesSquare' && choice.type === 'completePiece') return twoPiecesSquareFits(s, choice.piece);
   if (s.type === 'odd') return oddFits(q, choice);
   if (s.type === 'shadow' && choice.type === 'shadowFigure') return shadowFits(s, choice);
   if (s.type === 'assemble' && choice.type === 'assembleGrid')
@@ -642,12 +695,18 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'spanSingle' && choice.type === 'pathCell') return spanSingleFits(s, choice);
   if (s.type === 'difference' && choice.type === 'number') return differenceCount(s) === choice.value;
   if (s.type === 'constancy' && choice.type === 'scaledShape') return constancyFits(s.cells, choice.cells);
+  if (s.type === 'constancyEmbedded' && choice.type === 'grid') return constancyEmbeddedFits(s.cells, choice.grid);
   if (s.type === 'negative' && choice.type === 'grid') return negativeFits(s.grid, choice.grid);
+  if (s.type === 'negativeCutout' && choice.type === 'completePiece') return negativeCutoutFits(s, choice.piece);
+  if (s.type === 'negativeHalf' && choice.type === 'grid') return negativeHalfFits(s, choice.grid);
   if (s.type === 'emojiAnalogy' || s.type === 'emojiSequence' || s.type === 'figurePairs')
     return relationFits(q, choice);
   if (s.type === 'balance' && choice.type === 'balancePan') return balanceFits(s, choice.items);
   if (s.type === 'balanceEquation' && choice.type === 'number') return balanceEquationFits(s, choice.value);
   if (s.type === 'fold' && choice.type === 'foldPaper') return foldFits(s, choice.paper);
+  if (s.type === 'fold' && choice.type === 'number') return foldHoleCountFits(s, choice.value);
+  if (s.type === 'foldCut' && choice.type === 'foldPaper') return foldCutFits(s, choice.paper);
+  if (s.type === 'foldTransparent' && choice.type === 'foldPaper') return foldTransparentFits(s, choice.paper);
   if (s.type === 'closure' && choice.type === 'closureFigure') return closureFits(s, choice.figure);
   if (s.type === 'puzzle' && choice.type === 'puzzlePiece') return puzzleFits(s, choice.piece);
   if (s.type === 'hidden' && choice.type === 'text') return hiddenFits(s, choice.value);
@@ -1275,6 +1334,47 @@ test('yeni grup-2 tipleri tüm hedeflenen becerilerde üretilir', () => {
       for (let seed = 1; seed <= 200; seed++) {
         const q = generateQuestion(mulberry32(seed), skill, d);
         seen.add(`${skill}:${q.variant}`);
+      }
+    }
+  }
+  for (const [skill, variant] of targets) {
+    expect(seen.has(`${skill}:${variant}`)).toBe(true);
+  }
+});
+
+test('yeni grup-3 (geometrik) tipleri tüm hedeflenen becerilerde üretilir ve sabit RNG ile sonlanır', () => {
+  const seen = new Set<string>();
+  const targets = [
+    ['mirror', 'diagonal'],
+    ['mirror', 'double'],
+    ['mirror', 'clock'],
+    ['mirror', 'text'],
+    ['mirror', 'water'],
+    ['mirror', 'symmetric'],
+    ['fold', 'holes'],
+    ['fold', 'edge-cut'],
+    ['fold', 'transparent'],
+    ['complete', 'jigsaw-square'],
+    ['complete', 'patterned'],
+    ['complete', 'two-pieces'],
+    ['subgrid', 'count-sequence'],
+    ['subgrid', 'same-sequence'],
+    ['negative', 'cutout'],
+    ['negative', 'invert-half'],
+    ['constancy', 'embedded'],
+  ] as const;
+
+  const skills = [...new Set(targets.map(([s]) => s))];
+  for (const skill of skills) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      for (let seed = 1; seed <= 200; seed++) {
+        const q = generateQuestion(mulberry32(seed), skill, d);
+        seen.add(`${skill}:${q.variant}`);
+      }
+      for (const val of [0, 0.1, 0.5, 0.99]) {
+        const q = generateQuestion(() => val, skill, d);
+        expect(q.options).toHaveLength(4);
+        expect(new Set(q.options.map(choiceVisualKey)).size).toBe(4);
       }
     }
   }
