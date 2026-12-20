@@ -539,31 +539,81 @@ function makePartRemovalPattern(rng: Rng, d: number): Question {
   );
 }
 
+function makeCountStepPattern(rng: Rng, d: number): Question {
+  const rows = d >= 4 ? 5 : 4;
+  const total = rows * 2;
+  const step = d >= 4 ? 2 : 1;
+  const start = d <= 2 ? 1 : d === 3 ? randInt(rng, 1, 3) : pick(rng, [1, 2] as const);
+  const reverse = d >= 3 && rng() < 0.5;
+  const order = Array.from({ length: total }, (_, i) => (reverse ? total - 1 - i : i));
+  const [c1, c2] = sample(rng, COLORS, 2);
+  const mk = (count: number): PartStrip => ({
+    rows,
+    colors: [c1, c2],
+    visible: order.slice(0, count).sort((a, b) => a - b),
+  });
+  const items: PartStrip[] = Array.from({ length: 5 }, (_, i) => mk(start + i * step));
+  const missing = d >= 5 ? 3 : 4;
+  const correctCount = start + missing * step;
+  const correct = items[missing];
+  const shown = items.map((s, i) => (i === missing ? null : s));
+
+  const countCandidates = [
+    correctCount - 1,
+    correctCount + 1,
+    correctCount - 2,
+    correctCount + 2,
+    correctCount - 3,
+    correctCount + 3,
+  ].filter((n) => n >= 1 && n <= total && n !== correctCount);
+  const distCounts: number[] = [];
+  for (const n of countCandidates) {
+    if (distCounts.length < 3 && !distCounts.includes(n)) distCounts.push(n);
+  }
+  const distractors = distCounts.map(mk);
+
+  return assemble(
+    rng,
+    'pattern',
+    d,
+    ASK_FIGURE,
+    { type: 'partSequence', items: shown },
+    correct,
+    distractors,
+    (strip) => ({ type: 'partStrip', strip }),
+    'count-step',
+  );
+}
+
 export function generatePattern(rng: Rng, d: number): Question {
   if (d <= 1 && rng() < 0.5) return makeBlockPattern(rng, d, 'AB');
   if (d === 2) {
     const roll = rng();
-    if (roll < 1 / 3) return makeBlockPattern(rng, d, 'AABB');
-    if (roll < 2 / 3) return makeAsymmetricRotationPattern(rng, d);
+    if (roll < 0.25) return makeBlockPattern(rng, d, 'AABB');
+    if (roll < 0.5) return makeAsymmetricRotationPattern(rng, d);
+    if (roll < 0.75) return makeCountStepPattern(rng, d);
   } else if (d === 3) {
     const roll = rng();
-    if (roll < 0.25) {
+    if (roll < 0.2) {
       const t = rng();
       const tmpl: BlockTemplate = t < 0.35 ? 'ABC' : t < 0.65 ? 'AAB' : t < 0.9 ? 'ABB' : 'AAABBB';
       return makeBlockPattern(rng, d, tmpl);
     }
-    if (roll < 0.5) return makeAsymmetricRotationPattern(rng, d);
-    if (roll < 0.75) return makePartRemovalPattern(rng, d);
+    if (roll < 0.4) return makeAsymmetricRotationPattern(rng, d);
+    if (roll < 0.6) return makePartRemovalPattern(rng, d);
+    if (roll < 0.8) return makeCountStepPattern(rng, d);
   } else if (d === 4) {
     const roll = rng();
-    if (roll < 0.25) return makeBlockPattern(rng, d, 'AAABBB');
-    if (roll < 0.5) return makeAsymmetricRotationPattern(rng, d);
-    if (roll < 0.75) return makePartRemovalPattern(rng, d);
+    if (roll < 0.2) return makeBlockPattern(rng, d, 'AAABBB');
+    if (roll < 0.4) return makeAsymmetricRotationPattern(rng, d);
+    if (roll < 0.6) return makePartRemovalPattern(rng, d);
+    if (roll < 0.8) return makeCountStepPattern(rng, d);
   } else if (d >= 5) {
     const roll = rng();
-    if (roll < 0.25) return makeBlockPattern(rng, d, 'AABBCC');
-    if (roll < 0.5) return makeBlockPattern(rng, d, 'AAABBB');
-    if (roll < 0.75) return makePartRemovalPattern(rng, d);
+    if (roll < 0.2) return makeBlockPattern(rng, d, 'AABBCC');
+    if (roll < 0.4) return makeBlockPattern(rng, d, 'AAABBB');
+    if (roll < 0.6) return makePartRemovalPattern(rng, d);
+    if (roll < 0.8) return makeCountStepPattern(rng, d);
   }
 
   const shapes = sample(rng, PLAIN_SHAPES, 3);
@@ -845,26 +895,101 @@ function generateSliceMatrix(rng: Rng, d: number): Question | null {
   );
 }
 
+function arcSliceMask(slices: 4 | 6, start: number, count: number): number {
+  let mask = 0;
+  for (let i = 0; i < count; i++) mask |= 1 << ((start + i) % slices);
+  return mask;
+}
+
+function generateCountStepMatrix(rng: Rng, d: number): Question {
+  const slices = 6 as const;
+  const startOffset = d <= 3 ? 0 : randInt(rng, 0, slices - 1);
+  const base = d <= 3 ? 1 : pick(rng, [1, 2] as const);
+  const palette = sample(rng, COLORS, 3);
+  const latin = d >= 5;
+  const colorAt = (r: number, c: number) => (latin ? palette[(r + c) % 3] : palette[r]);
+
+  const cells: SliceCircle[] = Array.from({ length: 9 }, (_, i) => {
+    const r = Math.floor(i / 3);
+    const c = i % 3;
+    return { slices, mask: arcSliceMask(slices, startOffset, base + r + c), color: colorAt(r, c) };
+  });
+
+  const missing = d >= 5 ? pick(rng, [4, 5, 7, 8] as const) : 8;
+  const missR = Math.floor(missing / 3);
+  const missC = missing % 3;
+  const correctCount = base + missR + missC;
+  const correct = cells[missing];
+  const shown = cells.map((cell, i) => (i === missing ? null : cell));
+
+  const otherCounts = [1, 2, 3, 4, 5, 6].filter((n) => n !== correctCount);
+  let distractors: SliceCircle[];
+  if (latin) {
+    const wrongColor: SliceCircle = {
+      slices,
+      mask: correct.mask,
+      color: palette[(missR + missC + 1) % 3],
+    };
+    const preferredCounts = [
+      ...[correctCount - 1, correctCount + 1].filter((n) => n >= 1 && n <= 6),
+      ...shuffle(
+        rng,
+        otherCounts.filter((n) => Math.abs(n - correctCount) > 1),
+      ),
+    ];
+    distractors = [
+      wrongColor,
+      ...preferredCounts.slice(0, 4).map((cnt) => ({
+        slices,
+        mask: arcSliceMask(slices, startOffset, cnt),
+        color: correct.color,
+      })),
+    ];
+  } else {
+    distractors = otherCounts.map((cnt) => ({
+      slices,
+      mask: arcSliceMask(slices, startOffset, cnt),
+      color: correct.color,
+    }));
+  }
+
+  return assemble(
+    rng,
+    'matrix',
+    d,
+    ASK_FIGURE,
+    { type: 'sliceMatrix', cells: shown },
+    correct,
+    distractors,
+    (circle) => ({ type: 'sliceCircle', circle }),
+    'count-step',
+  );
+}
+
 export function generateMatrix(rng: Rng, d: number): Question {
   if (d === 3) {
     const roll = rng();
-    if (roll < 1 / 3) {
-      const q = generateGridMatrix(rng, d, 'or');
-      if (q) return q;
-    } else if (roll < 2 / 3) {
-      const q = generateSliceMatrix(rng, d);
-      if (q) return q;
-    }
-  } else if (d >= 4) {
-    const roll = rng();
     if (roll < 0.25) {
-      const q = generateGridMatrix(rng, d, d >= 5 ? 'xor' : 'or');
+      const q = generateGridMatrix(rng, d, 'or');
       if (q) return q;
     } else if (roll < 0.5) {
       const q = generateSliceMatrix(rng, d);
       if (q) return q;
     } else if (roll < 0.75) {
+      return generateCountStepMatrix(rng, d);
+    }
+  } else if (d >= 4) {
+    const roll = rng();
+    if (roll < 0.2) {
+      const q = generateGridMatrix(rng, d, d >= 5 ? 'xor' : 'or');
+      if (q) return q;
+    } else if (roll < 0.4) {
+      const q = generateSliceMatrix(rng, d);
+      if (q) return q;
+    } else if (roll < 0.6) {
       return generateDotMatrix(rng, d);
+    } else if (roll < 0.8) {
+      return generateCountStepMatrix(rng, d);
     }
   }
   const S = sample(rng, PLAIN_SHAPES, 3);
@@ -897,28 +1022,66 @@ export function generateNumber(rng: Rng, d: number): Question {
     items = Array.from({ length: 5 }, (_, i) => s + k * i);
     variant = k < 0 ? 'sub' : 'add';
   } else if (d === 3) {
-    const a = randInt(rng, 1, 5);
-    let b = randInt(rng, 1, 5);
-    if (b === a) b = a + 1;
-    items = [randInt(rng, 1, 10)];
-    for (let i = 1; i < 6; i++) items.push(items[i - 1] + (i % 2 ? a : b));
-    variant = 'alternating';
-  } else if (d === 4) {
     if (rng() < 0.5) {
+      const a = randInt(rng, 1, 5);
+      let b = randInt(rng, 1, 5);
+      if (b === a) b = a + 1;
+      items = [randInt(rng, 1, 10)];
+      for (let i = 1; i < 6; i++) items.push(items[i - 1] + (i % 2 ? a : b));
+      variant = 'alternating';
+    } else {
+      const de = randInt(rng, 1, 3);
+      const doStep = pick(rng, [4, 5, 10] as const);
+      const e0 = randInt(rng, 1, 5);
+      const o0 = randInt(rng, 10, 20);
+      items = [e0, o0, e0 + de, o0 + doStep, e0 + 2 * de, o0 + 2 * doStep];
+      variant = 'interleaved';
+    }
+  } else if (d === 4) {
+    const roll = rng();
+    if (roll < 1 / 3) {
       const s = randInt(rng, 1, 3);
       items = Array.from({ length: 5 }, (_, i) => s * 2 ** i);
       variant = 'double';
-    } else {
+    } else if (roll < 2 / 3) {
       const d0 = randInt(rng, 1, 3);
       // Başlangıç ≥3: 2,3,5,8 (s=2,d0=1) Fibonacci'ye de uyar → iki doğru cevap olurdu.
       items = [randInt(rng, 3, 10)];
       for (let i = 1; i < 5; i++) items.push(items[i - 1] + d0 + i - 1);
       variant = 'growing-step';
+    } else {
+      const c = pick(rng, [1, 2, -1] as const);
+      const s = c < 0 ? randInt(rng, 2, 4) : randInt(rng, 1, 3);
+      items = [s];
+      for (let i = 1; i < 5; i++) items.push(items[i - 1] * 2 + c);
+      variant = 'two-op';
     }
   } else {
-    items = [randInt(rng, 1, 4), randInt(rng, 1, 4)];
-    for (let i = 2; i < 6; i++) items.push(items[i - 1] + items[i - 2]);
-    variant = 'fibonacci';
+    const roll = rng();
+    if (roll < 1 / 3) {
+      items = [randInt(rng, 1, 4), randInt(rng, 1, 4)];
+      for (let i = 2; i < 6; i++) items.push(items[i - 1] + items[i - 2]);
+      variant = 'fibonacci';
+    } else if (roll < 2 / 3) {
+      const spec = pick(rng, [
+        { m: 2, c: -2, s: randInt(rng, 4, 5) },
+        { m: 2, c: -1, s: randInt(rng, 2, 4) },
+        { m: 2, c: 3, s: randInt(rng, 1, 2) },
+        { m: 3, c: 1, s: 1 },
+        { m: 3, c: -1, s: 2 },
+      ]);
+      items = [spec.s];
+      for (let i = 1; i < 5; i++) items.push(items[i - 1] * spec.m + spec.c);
+      variant = 'two-op';
+    } else {
+      const de = randInt(rng, 2, 4);
+      const dec = rng() < 0.5;
+      const doStep = dec ? -randInt(rng, 2, 5) : pick(rng, [3, 4, 5, 6, 7].filter((x) => x !== de));
+      const e0 = randInt(rng, 2, 8);
+      const o0 = dec ? randInt(rng, 30, 45) : randInt(rng, 20, 30);
+      items = [e0, o0, e0 + de, o0 + doStep, e0 + 2 * de, o0 + 2 * doStep];
+      variant = 'interleaved';
+    }
   }
 
   const missing = d >= 5 ? randInt(rng, 3, items.length - 1) : items.length - 1;
@@ -934,6 +1097,21 @@ export function generateNumber(rng: Rng, d: number): Question {
   if (variant === 'add' || variant === 'sub') {
     const k = items[1] - items[0];
     smartRaw.push(prev + k + 1, prev + k - 1, prev + k + 2, prev + k - 2, prev + 2 * k);
+  } else if (variant === 'interleaved') {
+    const parity = missing % 2;
+    const ownStep = items[parity + 2] - items[parity];
+    const otherStep = items[1 - parity + 2] - items[1 - parity];
+    smartRaw.push(
+      correct + ownStep,
+      correct - ownStep,
+      prev + otherStep,
+      correct + 1,
+      correct - 1,
+      correct + 2,
+      correct - 2,
+      correct + 3,
+      correct - 3,
+    );
   } else if (variant === 'alternating' || variant === 'double' || variant === 'growing-step') {
     smartRaw.push(prev + prevDiff, correct + 1, correct - 1, correct + 2, correct - 2, correct + 3, correct - 3);
   } else {
@@ -941,7 +1119,10 @@ export function generateNumber(rng: Rng, d: number): Question {
   }
 
   const isValidDir = (v: number) =>
-    v > 0 && v !== correct && !shownSet.has(v) && (increasing ? v > prev : v < prev);
+    v > 0 &&
+    v !== correct &&
+    !shownSet.has(v) &&
+    (variant === 'interleaved' || (increasing ? v > prev : v < prev));
 
   const distractors: number[] = [];
   const tryAdd = (v: number) => {
@@ -951,12 +1132,17 @@ export function generateNumber(rng: Rng, d: number): Question {
   const fallbackOffsets = [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8, 9, 10, 11, 12];
   const candidates = [...shuffle(rng, smartRaw), ...fallbackOffsets.map((dx) => correct + dx)];
 
-  if (next !== null) {
+  if (next !== null && variant !== 'interleaved') {
     candidates.filter((v) => v < next).forEach(tryAdd);
   }
   candidates.forEach(tryAdd);
   for (let step = 1; distractors.length < 3 && step <= 30; step++) {
-    tryAdd(increasing ? prev + step : prev - step);
+    if (variant === 'interleaved') {
+      tryAdd(correct + step);
+      tryAdd(correct - step);
+    } else {
+      tryAdd(increasing ? prev + step : prev - step);
+    }
   }
 
   return assemble(rng, 'number', d, 'Soru işaretinin yerine hangi sayı gelmeli?',
