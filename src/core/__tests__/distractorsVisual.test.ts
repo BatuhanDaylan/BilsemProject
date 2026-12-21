@@ -143,6 +143,7 @@ describe('çeldirici kalitesi (fold, closure, assemble, puzzle)', () => {
     for (const d of [1, 2, 3, 4, 5]) {
       for (let seed = 1; seed <= SEEDS; seed++) {
         const q = generateQuestion(mulberry32(seed), 'closure', d);
+        if (q.variant === 'wallpaper' || q.variant === 'missing-part') continue;
         expect(q.variant).toBe('masked-figure');
         expect(q.stimulus.type).toBe('closure');
         if (q.stimulus.type !== 'closure') continue;
@@ -163,6 +164,7 @@ describe('çeldirici kalitesi (fold, closure, assemble, puzzle)', () => {
     for (const d of [1, 2, 3, 4, 5]) {
       for (let seed = 1; seed <= SEEDS; seed++) {
         const q = generateQuestion(mulberry32(seed), 'assemble', d);
+        if (q.variant === 'which-pieces' || q.variant === 'scrambled-picture') continue;
         expect(q.stimulus.type).toBe('assemble');
         if (q.stimulus.type !== 'assemble') continue;
 
@@ -188,8 +190,8 @@ describe('çeldirici kalitesi (fold, closure, assemble, puzzle)', () => {
     for (const d of [1, 2, 3, 4, 5]) {
       for (let seed = 1; seed <= SEEDS; seed++) {
         const q = generateQuestion(mulberry32(seed), 'puzzle', d);
+        if (d <= 2 && !['jigsaw', 'picture-jigsaw', 'piece-place'].includes(q.variant)) rectCutCounts[d] += q.variant === 'rect-cut' ? 1 : -SEEDS;
         if (q.variant !== 'rect-cut') continue;
-        if (d <= 2) rectCutCounts[d]++;
 
         const polys = q.options.map((o) => {
           if (o.type !== 'puzzlePiece') throw new Error('puzzlePiece seçeneği bekleniyordu');
@@ -211,8 +213,9 @@ describe('çeldirici kalitesi (fold, closure, assemble, puzzle)', () => {
       }
     }
 
-    expect(rectCutCounts[1]).toBe(SEEDS);
-    expect(rectCutCounts[2]).toBe(SEEDS);
+    // Kolay düzeyde klasik yapboz yalnız dik kesimlidir (başka klasik tip sayacı eksiye düşürür).
+    expect(rectCutCounts[1]).toBeGreaterThan(SEEDS / 4);
+    expect(rectCutCounts[2]).toBeGreaterThan(SEEDS / 4);
   });
 
   test('puzzle angled-cut d5: üçgen boşlukta tüm çeldiriciler üçgen ve açı/yönelimle ayrışır', () => {
@@ -220,6 +223,7 @@ describe('çeldirici kalitesi (fold, closure, assemble, puzzle)', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const q = generateQuestion(mulberry32(seed), 'puzzle', 5);
+      if (['jigsaw', 'picture-jigsaw', 'piece-place'].includes(q.variant)) continue;
       expect(q.variant).toBe('angled-cut');
       expect(q.stimulus.type).toBe('puzzle');
       if (q.stimulus.type !== 'puzzle') continue;

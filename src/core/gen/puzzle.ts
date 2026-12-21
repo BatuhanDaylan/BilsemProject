@@ -1,8 +1,29 @@
 import { assemble } from '../generators';
 import { pick, randInt, sample, shuffle } from '../random';
-import type { ColorKey, PuzzlePiece, PuzzlePoint, Question, Rng } from '../types';
+import type {
+  ColorKey,
+  JigsawEdge,
+  JigsawEdges,
+  JigsawTabs,
+  PuzzlePiece,
+  PuzzlePoint,
+  Question,
+  Rng,
+  VectorPicture,
+} from '../types';
+import {
+  colorSimilarity,
+  foregroundRatio,
+  grid3CellCrop,
+  jigsawCellEdges,
+  pixelDiffRatio,
+  sampleCropGrid,
+  VECTOR_PICTURES,
+} from './vectorPictures';
 
 const PROMPT_PUZZLE = 'İşaretli yere hangi parça gelir?';
+const PROMPT_PICTURE_JIGSAW = 'Yapbozun eksik parçası hangisidir?';
+const PROMPT_PIECE_PLACE = 'Alttaki parça resimde kaç numaralı yere aittir?';
 const COLORS: readonly ColorKey[] = ['red', 'blue', 'green', 'orange', 'purple'];
 const EPS = 1e-6;
 
@@ -684,7 +705,163 @@ function buildFallbackRegions(d: number): PuzzlePoint[][] {
   return regions;
 }
 
-/** Düz kesimlerle bölünmüş poligon yapboz sorusu üretir. */
+const CELLS_9 = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
+
+function randomTab(rng: Rng): JigsawEdge {
+  return rng() < 0.5 ? 1 : -1;
+}
+
+function makeJigsawTabs(rng: Rng): JigsawTabs {
+  return {
+    v: [
+      [randomTab(rng), randomTab(rng)],
+      [randomTab(rng), randomTab(rng)],
+      [randomTab(rng), randomTab(rng)],
+    ],
+    h: [
+      [randomTab(rng), randomTab(rng), randomTab(rng)],
+      [randomTab(rng), randomTab(rng), randomTab(rng)],
+    ],
+  };
+}
+
+type JigsawOption = { picture: VectorPicture; cell: number; edges: JigsawEdges };
+
+export function generatePictureJigsaw(rng: Rng, d: number): Question {
+  const targetPic = pick(rng, VECTOR_PICTURES);
+  const tabs = makeJigsawTabs(rng);
+  const scored = CELLS_9.map((cell) => {
+    const samples = sampleCropGrid(targetPic, grid3CellCrop(cell), 12, false);
+    return { cell, samples, fg: foregroundRatio(samples) };
+  });
+  const good = scored.filter((c) => c.fg >= 0.25);
+  const missing = pick(rng, good.length > 0 ? good : scored);
+  const edges = jigsawCellEdges(tabs, missing.cell);
+
+  const correct: JigsawOption = { picture: targetPic, cell: missing.cell, edges };
+  const accepted: JigsawOption[] = [correct];
+  const acceptedSamples: (readonly string[])[] = [missing.samples];
+
+  const tryAdd = (opt: JigsawOption, samples: readonly string[], minDiff: number): boolean => {
+    if (accepted.length >= 4) return false;
+    if (foregroundRatio(samples) < 0.2) return false;
+    if (acceptedSamples.some((prev) => pixelDiffRatio(prev, samples) < minDiff)) return false;
+    accepted.push(opt);
+    acceptedSamples.push(samples);
+    return true;
+  };
+
+  const samePicMax = d >= 3 ? 3 : 2;
+  for (const cand of shuffle(rng, scored.filter((c) => c.cell !== missing.cell))) {
+    if (accepted.length - 1 >= samePicMax) break;
+    tryAdd({ picture: targetPic, cell: cand.cell, edges }, cand.samples, 0.14);
+  }
+
+  if (accepted.length < 4) {
+    const others = VECTOR_PICTURES.filter((p) => p.id !== targetPic.id)
+      .map((p) => ({ p, sim: colorSimilarity(targetPic, p) }))
+      .sort((a, b) => b.sim - a.sim)
+      .map((x) => x.p);
+    for (const pic of [...shuffle(rng, others.slice(0, 6)), ...others.slice(6)]) {
+      if (accepted.length >= 4) break;
+      for (const cell of shuffle(rng, CELLS_9)) {
+        if (accepted.length >= 4) break;
+        const s = sampleCropGrid(pic, grid3CellCrop(cell), 12, false);
+        if (tryAdd({ picture: pic, cell, edges }, s, 0.14)) break;
+      }
+    }
+  }
+
+  // Deterministik yedek
+  if (accepted.length < 4) {
+    for (const pic of VECTOR_PICTURES) {
+      if (accepted.length >= 4) break;
+      for (const cell of CELLS_9) {
+        if (accepted.length >= 4) break;
+        const s = sampleCropGrid(pic, grid3CellCrop(cell), 12, false);
+        tryAdd({ picture: pic, cell, edges }, s, 0.08);
+      }
+    }
+  }
+
+  return assemble(
+    rng,
+    'puzzle',
+    d,
+    PROMPT_PICTURE_JIGSAW,
+    { type: 'pictureJigsaw', picture: targetPic, missingCell: missing.cell, tabs },
+    correct,
+    accepted.slice(1, 4),
+    (opt) => ({ type: 'jigsawPiece', picture: opt.picture, cell: opt.cell, edges: opt.edges }),
+    'picture-jigsaw',
+  );
+}
+
+function pickFourDistinctHoles(rng: Rng, pic: VectorPicture, minDiff: number): number[] | null {
+  const scored = shuffle(rng, CELLS_9).map((cell) => {
+    const samples = sampleCropGrid(pic, grid3CellCrop(cell), 12, false);
+    return { cell, samples, fg: foregroundRatio(samples) };
+  });
+  const chosen: { cell: number; samples: readonly string[] }[] = [];
+  for (const item of scored) {
+    if (item.fg < 0.2) continue;
+    if (chosen.every((prev) => pixelDiffRatio(prev.samples, item.samples) >= minDiff)) {
+      chosen.push({ cell: item.cell, samples: item.samples });
+      if (chosen.length === 4) {
+        return chosen.map((c) => c.cell).sort((a, b) => a - b);
+      }
+    }
+  }
+  return null;
+}
+
+export function generatePiecePlace(rng: Rng, d: number): Question {
+  const startIdx = Math.floor(rng() * VECTOR_PICTURES.length);
+  let targetPic = VECTOR_PICTURES[startIdx];
+  let holeList: number[] | null = null;
+
+  for (let i = 0; i < VECTOR_PICTURES.length; i++) {
+    const cand = VECTOR_PICTURES[(startIdx + i) % VECTOR_PICTURES.length];
+    const found = pickFourDistinctHoles(rng, cand, 0.14);
+    if (found) {
+      targetPic = cand;
+      holeList = found;
+      break;
+    }
+  }
+
+  if (!holeList) {
+    // Deterministik yedek (daha gevşek eşikle)
+    for (const cand of VECTOR_PICTURES) {
+      const found = pickFourDistinctHoles(() => 0.5, cand, 0.08);
+      if (found) {
+        targetPic = cand;
+        holeList = found;
+        break;
+      }
+    }
+  }
+
+  const holes = (holeList ?? [0, 2, 4, 8]) as [number, number, number, number];
+  const targetIdx = randInt(rng, 0, 3);
+  const correct = targetIdx + 1;
+  const distractors = [1, 2, 3, 4].filter((n) => n !== correct);
+  const pieceCrop = grid3CellCrop(holes[targetIdx]);
+
+  return assemble(
+    rng,
+    'puzzle',
+    d,
+    PROMPT_PIECE_PLACE,
+    { type: 'piecePlace', picture: targetPic, holes, pieceCrop },
+    correct,
+    distractors,
+    (value) => ({ type: 'number', value }),
+    'piece-place',
+  );
+}
+
+/** Düz kesim, resimli yapboz veya parçanın yeri (Yapboz) sorusu üretir. */
 export function generatePuzzle(rng: Rng, d: number): Question {
   let chosenRegions: PuzzlePoint[][] | null = null;
   let built: { targetIndex: number; correct: PuzzlePoint[]; distractors: PuzzlePoint[][] } | null = null;

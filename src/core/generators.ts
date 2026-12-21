@@ -1,17 +1,18 @@
 import { generateComplete } from './gen/complete';
 import { generateSubgrid } from './gen/subgrid';
 import { generateOdd } from './gen/odd';
-import { generateShadow } from './gen/shadow';
-import { generateAssemble } from './gen/assemble';
+import { generateShadow, generateShadowGroup, generateWhoseShadow } from './gen/shadow';
+import { generateAssemble, generateScrambledPicture } from './gen/assemble';
 import { generateBalance } from './gen/balance';
 import { generateCubeBlock } from './gen/cube3d';
 import { generateCubes } from './gen/cubes';
 import { generateRelation } from './gen/relation';
 import { generateFold } from './gen/fold';
-import { generateClosure } from './gen/closure';
-import { generatePuzzle } from './gen/puzzle';
+import { generateClosure, generateMissingPart } from './gen/closure';
+import { generateJigsaw, generateStacked, generateWallpaper, generateWhichPieces } from './gen/pieces';
+import { generatePuzzle, generatePictureJigsaw, generatePiecePlace } from './gen/puzzle';
 import { generateHidden } from './gen/hidden';
-import { generateCount } from './gen/count';
+import { generateCount, generatePictureShapes } from './gen/count';
 import { generateTopview } from './gen/topview';
 import { generateSpan } from './gen/span';
 import { generateDifference } from './gen/difference';
@@ -2330,6 +2331,12 @@ export function generateCipher(rng: Rng, d: number): Question {
   );
 }
 
+/** Yeni tiplerin her biri beşte bir payla karışır; kalan pay klasik üretecindir. */
+const withNew =
+  (classic: (rng: Rng, d: number) => Question, ...extra: ((rng: Rng, d: number) => Question)[]) =>
+  (rng: Rng, d: number): Question =>
+    (extra[Math.floor(rng() * 5)] ?? classic)(rng, d);
+
 const GENERATORS: Record<ProceduralSkill, (rng: Rng, d: number) => Question> = {
   pattern: generatePattern,
   matrix: generateMatrix,
@@ -2342,16 +2349,16 @@ const GENERATORS: Record<ProceduralSkill, (rng: Rng, d: number) => Question> = {
   subgrid: generateSubgrid,
   complete: generateComplete,
   odd: generateOdd,
-  shadow: generateShadow,
-  assemble: generateAssemble,
+  shadow: withNew(generateShadow, generateStacked, generateWhoseShadow, generateShadowGroup),
+  assemble: withNew(generateAssemble, generateWhichPieces, generateScrambledPicture),
   cubes: generateCubes,
   relation: generateRelation,
   balance: generateBalance,
   fold: generateFold,
-  closure: generateClosure,
-  puzzle: generatePuzzle,
+  closure: withNew(generateClosure, generateWallpaper, generateMissingPart),
+  puzzle: withNew(generatePuzzle, generateJigsaw, generatePictureJigsaw, generatePiecePlace),
   hidden: generateHidden,
-  count: generateCount,
+  count: withNew(generateCount, generatePictureShapes),
   topview: generateTopview,
   span: generateSpan,
   difference: generateDifference,

@@ -21,7 +21,7 @@ describe('count (Şekil Sayma) üreteci', () => {
       for (const d of [1, 2, 3, 4, 5]) {
         const q = generateQuestion(mulberry32(seed), 'count', d);
         expect(q.skill).toBe('count');
-        if (q.variant === 'objects') continue; // nesne sayma: generators.test'te bağımsız çözücüyle
+        if (q.variant === 'objects' || q.variant === 'picture-shapes') continue; // nesne ve resimdeki şekil sayma: generators.test'te bağımsız çözücüyle
         if (q.stimulus.type !== 'count') throw new Error('count uyaranı bekleniyordu');
 
         const stim = q.stimulus;
@@ -81,7 +81,7 @@ describe('count (Şekil Sayma) üreteci', () => {
       for (const d of [1, 2, 3, 4, 5]) {
         const q = generateQuestion(stuck, 'count', d);
         expect(q.skill).toBe('count');
-        if (q.variant === 'objects') continue; // nesne sayma: generators.test'te bağımsız çözücüyle
+        if (q.variant === 'objects' || q.variant === 'picture-shapes') continue; // nesne ve resimdeki şekil sayma: generators.test'te bağımsız çözücüyle
         if (q.stimulus.type !== 'count') throw new Error('count uyaranı bekleniyordu');
 
         const stim = q.stimulus;

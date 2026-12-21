@@ -32,6 +32,8 @@ import { CompletePieceView, describeCompletePiece } from './stimuli/CompleteView
 import { describePuzzlePiece, PuzzlePieceView } from './stimuli/PuzzleView';
 import { describeSubgridPatch, SubgridPatchView } from './stimuli/SubgridView';
 import { describeOrnament, describeSpanGrid, OrnamentView, ScaledShapeView, SpanGridView } from './stimuli/NewTypesView';
+import { describeTiles, TabPieceView, PieceSetView, SilhouetteView, TilesView } from './stimuli/PiecesView';
+import { BoardPlanView, describeBoard } from './stimuli/BoardView';
 import { ColorCubeView, CubeFaceView, describeColorCube, describeCubeFace } from './stimuli/CubeNetView';
 import { CubesSvg, HeightPlanView, describeCubes } from './stimuli/CubesView';
 import { describePathCell, PathGridView } from './stimuli/PathView';
@@ -45,6 +47,16 @@ import {
   TransformedEmojiView,
 } from './stimuli/RotationView';
 import { ReadyImageView } from './stimuli/ReadyImageView';
+import {
+  describeJigsawPiece,
+  describePictureCrop,
+  describeShadowGroup,
+  describeVectorPicture,
+  JigsawPieceChoiceView,
+  PictureCropChoiceView,
+  VectorPictureView,
+  VectorShadowGroupChoiceView,
+} from './stimuli/VectorPictureView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 import { Button } from './ui';
 
@@ -71,6 +83,11 @@ export function describeChoice(choice: Choice): string {
   if (choice.type === 'spanGrid') return describeSpanGrid(choice.size, choice.order);
   if (choice.type === 'scaledShape') return `${choice.cells.length} kareden şekil`;
   if (choice.type === 'cubeFace') return describeCubeFace(choice.face);
+  if (choice.type === 'tiles') return describeTiles(choice.tiles);
+  if (choice.type === 'tabPiece') return 'Yapboz parçası';
+  if (choice.type === 'pieceSet') return `${choice.pieces.length} parça`;
+  if (choice.type === 'silhouette') return 'Gölge';
+  if (choice.type === 'boardPlan') return `Plan: ${describeBoard(choice)}`;
   if (choice.type === 'colorCube') return describeColorCube(choice.cube);
   if (choice.type === 'cubeBlock') return `${choice.cubes.length} küplü yapı`;
   if (choice.type === 'cubes') return describeCubes(choice.heights);
@@ -83,6 +100,10 @@ export function describeChoice(choice: Choice): string {
   if (choice.type === 'tray') return describeTray(choice.items);
   if (choice.type === 'transformedEmoji')
     return describeTransformedEmoji(choice.item, choice.rotation, choice.flipX, choice.flipY);
+  if (choice.type === 'vectorPicture') return describeVectorPicture(choice.picture);
+  if (choice.type === 'pictureCrop') return describePictureCrop(choice.picture);
+  if (choice.type === 'jigsawPiece') return describeJigsawPiece(choice.picture);
+  if (choice.type === 'vectorShadowGroup') return describeShadowGroup(choice.pictures);
   if (choice.type === 'image') return 'Resimli seçenek';
   return `${choice.grid.size}x${choice.grid.size} ızgara, ${choice.grid.lit.length} boyalı kutu`;
 }
@@ -149,6 +170,11 @@ export function ChoiceContent({
   if (choice.type === 'spanGrid') return <SpanGridView size={choice.size} order={choice.order} px={size * 0.8} />;
   if (choice.type === 'scaledShape') return <ScaledShapeView cells={choice.cells} scale={choice.scale} px={size * 0.84} />;
   if (choice.type === 'cubeFace') return <CubeFaceView face={choice.face} size={size * 0.8} />;
+  if (choice.type === 'tiles') return <TilesView tiles={choice.tiles} size={size * 0.84} />;
+  if (choice.type === 'tabPiece') return <TabPieceView edges={choice.edges} color={choice.color} size={size * 0.92} />;
+  if (choice.type === 'pieceSet') return <PieceSetView pieces={choice.pieces} size={size * 0.9} />;
+  if (choice.type === 'silhouette') return <SilhouetteView shapes={choice.shapes} size={size * 0.88} />;
+  if (choice.type === 'boardPlan') return <BoardPlanView {...choice} size={size * 0.88} />;
   if (choice.type === 'colorCube') return <ColorCubeView cube={choice.cube} size={size * 0.85} />;
   if (choice.type === 'cubeBlock') return <CubesSvg cubes={choice.cubes} maxW={size * 0.88} maxH={size * 0.88} />;
   if (choice.type === 'cubes') return <CubesSvg heights={choice.heights} maxW={size * 0.88} maxH={size * 0.88} />;
@@ -187,6 +213,21 @@ export function ChoiceContent({
         size={size * 0.84}
       />
     );
+  if (choice.type === 'vectorPicture')
+    return <VectorPictureView picture={choice.picture} size={size * 0.84} />;
+  if (choice.type === 'pictureCrop')
+    return <PictureCropChoiceView picture={choice.picture} crop={choice.crop} size={size * 0.8} />;
+  if (choice.type === 'jigsawPiece')
+    return (
+      <JigsawPieceChoiceView
+        picture={choice.picture}
+        cell={choice.cell}
+        edges={choice.edges}
+        size={size * 0.88}
+      />
+    );
+  if (choice.type === 'vectorShadowGroup')
+    return <VectorShadowGroupChoiceView pictures={choice.pictures} width={width} height={height} />;
   return <GridView grid={choice.grid} size={size * 0.8} />;
 }
 
@@ -340,7 +381,9 @@ export function QuestionCard({
   const optColW = twoCol ? (width - S.md * 2 - S.lg) / 2.2 : width - S.md * 2;
   const maxOptSize = (optColW - optGap * (perRow - 1)) / perRow;
   const optSize = Math.max(64, Math.min(unit * (landscape ? 1.5 : 1.3) * optionScale, maxOptSize));
-  const hasWideOptions = question.options.some((o) => o.type === 'figures' || o.type === 'emojiSequence');
+  const hasWideOptions = question.options.some(
+    (o) => o.type === 'figures' || o.type === 'emojiSequence' || o.type === 'vectorShadowGroup',
+  );
   const optW = hasWideOptions
     ? Math.min(maxOptSize, Math.max(optSize, unit * (landscape ? 1.9 : 1.8)))
     : optSize;

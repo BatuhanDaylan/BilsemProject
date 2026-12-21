@@ -110,10 +110,15 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
   shadow: {
     direct: 'Doğrudan gölge',
     mirrored: 'Ters gölge',
+    stacked: 'Üst üste şekiller',
+    'whose-shadow': 'Gölge kimin',
+    group: 'Grup gölgesi',
   },
   assemble: {
     fixed: 'Düz birleştirme',
     rotated: 'Dönmüş parçalar',
+    'which-pieces': 'Hangi parçalar',
+    'scrambled-picture': 'Karışık resim',
   },
   cubes: {
     'stack-count': 'Küp sayma',
@@ -144,10 +149,15 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
   },
   closure: {
     'masked-figure': 'Örtülü figür',
+    wallpaper: 'Duvar kâğıdı',
+    'missing-part': 'Eksik bölüm',
   },
   puzzle: {
     'rect-cut': 'Düz kesim',
     'angled-cut': 'Eğik kesim',
+    jigsaw: 'Düz yapboz',
+    'picture-jigsaw': 'Resimli yapboz',
+    'piece-place': 'Parçanın yeri',
   },
   hidden: {
     digits: 'Yalnızca rakam',
@@ -161,12 +171,15 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
     square: 'Kare sayma',
     triangle: 'Üçgen sayma',
     objects: 'Nesne sayma',
+    'picture-shapes': 'Resimdeki şekiller',
   },
   topview: {
     top: 'Üstten görünüş',
     side: 'Yandan görünüş',
     'plan-to-model': 'Plandan yapı',
     'height-map': 'Yükseklik haritası',
+    'objects-top': 'Cisimleri tepeden',
+    map: 'Kuşbakışı harita',
   },
   span: {
     'order-recall': 'Sıralı konum',
@@ -212,15 +225,6 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
  * kazandırılınca buradan GENERATED_VARIANTS'a taşınır (variantTargeting.test üretecin hepsine ulaştığını denetler).
  */
 export const READY_ONLY_VARIANTS: Partial<Record<Skill, Record<string, string>>> = {
-  assemble: { 'scrambled-picture': 'Karışık resim', 'which-pieces': 'Hangi parçalar' },
-  closure: { 'missing-part': 'Eksik bölüm', wallpaper: 'Duvar kâğıdı' },
-  puzzle: { jigsaw: 'Düz yapboz', 'picture-jigsaw': 'Resimli yapboz', 'piece-place': 'Parçanın yeri' },
-  shadow: { 'whose-shadow': 'Gölge kimin', group: 'Grup gölgesi', stacked: 'Üst üste şekiller' },
-  count: { 'picture-shapes': 'Resimdeki şekiller' },
-  topview: {
-    'objects-top': 'Cisimleri tepeden',
-    map: 'Kuşbakışı harita',
-  },
 };
 
 /** Bütün tip etiketleri: üretecin tipleri + yalnız hazır sorularda olanlar. */

@@ -1,5 +1,6 @@
 import { pick, sample, shuffle } from '../random';
 import type {
+  Choice,
   ColorKey,
   Question,
   Rng,
@@ -8,7 +9,9 @@ import type {
   ShadowPart,
   ShadowSilhouettePart,
   ShadowTheme,
+  VectorPicture,
 } from '../types';
+import { pixelDiffRatio, sampleCropGrid, VECTOR_PICTURES } from './vectorPictures';
 
 const COLORS: readonly ColorKey[] = ['red', 'blue', 'green', 'orange', 'purple'];
 const COLOR_HEX: Record<ColorKey, string> = {
@@ -21,6 +24,8 @@ const COLOR_HEX: Record<ColorKey, string> = {
 
 const PROMPT_SHADOW = 'Bu gölge hangisinin?';
 const PROMPT_SHADOW_MIRRORED = 'Bu gölge aynada ters dönmüş! Hangisinin gölgesi?';
+const PROMPT_WHOSE_SHADOW = 'Bu gölge hangisine aittir?';
+const PROMPT_SHADOW_GROUP = 'Bu grubun gölgesi hangisidir?';
 
 const GRID_RES = 32;
 const CELL_SIZE = 100 / GRID_RES;
@@ -805,6 +810,76 @@ function generateForTheme<C extends Record<string, string>>(
 }
 
 const THEMES: readonly ShadowTheme[] = ['robot', 'house', 'vehicle'];
+const FULL_CROP = { x: 0, y: 0, size: 100 };
+
+function pickDistinctSilhouettes(rng: Rng, count: number): VectorPicture[] {
+  const pool = shuffle(rng, VECTOR_PICTURES);
+  const picked: VectorPicture[] = [];
+  const masks: (readonly string[])[] = [];
+  for (const minDiff of [0.16, 0.12]) {
+    for (const pic of pool) {
+      if (picked.length >= count) break;
+      if (picked.some((p) => p.id === pic.id)) continue;
+      const m = sampleCropGrid(pic, FULL_CROP, 24, true);
+      if (masks.every((prev) => pixelDiffRatio(prev, m) >= minDiff)) {
+        picked.push(pic);
+        masks.push(m);
+      }
+    }
+    if (picked.length >= count) break;
+  }
+  return picked.slice(0, count);
+}
+
+export function generateWhoseShadow(rng: Rng, d: number): Question {
+  const chosen = pickDistinctSilhouettes(rng, 4);
+  const target = chosen[0];
+  const options = shuffle(rng, chosen);
+  return {
+    id: `shadow-whose-${d}-${Math.floor(rng() * 1e9)}`,
+    skill: 'shadow',
+    difficulty: d,
+    prompt: PROMPT_WHOSE_SHADOW,
+    stimulus: { type: 'vectorShadow', picture: target },
+    options: options.map((picture): Choice => ({ type: 'vectorPicture', picture })),
+    answerIndex: options.indexOf(target),
+    variant: 'whose-shadow',
+  };
+}
+
+export function generateShadowGroup(rng: Rng, d: number): Question {
+  const [p0, p1, p2, p3] = pickDistinctSilhouettes(rng, 4);
+  const target: [VectorPicture, VectorPicture, VectorPicture] = [p0, p1, p2];
+
+  const swaps: [VectorPicture, VectorPicture, VectorPicture][] = [
+    [p1, p0, p2],
+    [p0, p2, p1],
+    [p2, p1, p0],
+    [p1, p2, p0],
+    [p2, p0, p1],
+  ];
+  const replacements: [VectorPicture, VectorPicture, VectorPicture][] = [
+    [p3, p1, p2],
+    [p0, p3, p2],
+    [p0, p1, p3],
+  ];
+
+  const pickedSwaps = sample(rng, swaps, d >= 3 ? 2 : 1);
+  const pickedReps = sample(rng, replacements, d >= 3 ? 1 : 2);
+  const distractors = [...pickedSwaps, ...pickedReps];
+  const options = shuffle(rng, [target, ...distractors]);
+
+  return {
+    id: `shadow-group-${d}-${Math.floor(rng() * 1e9)}`,
+    skill: 'shadow',
+    difficulty: d,
+    prompt: PROMPT_SHADOW_GROUP,
+    stimulus: { type: 'vectorShadowGroup', pictures: target },
+    options: options.map((pictures): Choice => ({ type: 'vectorShadowGroup', pictures })),
+    answerIndex: options.indexOf(target),
+    variant: 'group',
+  };
+}
 
 export function generateShadow(rng: Rng, d: number): Question {
   const theme = pick(rng, THEMES);
