@@ -116,8 +116,7 @@ describe('çeldirici kalitesi (fold, closure, assemble, puzzle)', () => {
     for (const d of [1, 2, 3, 4, 5]) {
       for (let seed = 1; seed <= SEEDS; seed++) {
         const q = generateQuestion(mulberry32(seed), 'fold', d);
-        expect(q.stimulus.type).toBe('fold');
-        if (q.stimulus.type !== 'fold') continue;
+        if (!['single-fold', 'double-fold', 'diagonal-fold'].includes(q.variant ?? '')) continue;
 
         if (d >= 4 && q.variant === 'double-fold') doubleFoldCount++;
         if (d >= 4 && q.variant === 'diagonal-fold') diagonalFoldCount++;

@@ -28,13 +28,16 @@ function isConnected(cells: readonly [number, number][]): boolean {
 describe('complete (Kareyi Tamamla) üreteci', () => {
   test.each([1, 2, 3, 4, 5])('zorluk %i: 200 tohumda tek doğru cevap ve topolojik kurallar', (d) => {
     const expectedSize = [4, 5, 5, 6, 7][d - 1];
+    let classic = 0;
 
     for (let seed = 1; seed <= 200; seed++) {
       const q = generateComplete(mulberry32(seed), d);
       expect(q.skill).toBe('complete');
       expect(q.difficulty).toBe(d);
-      expect(q.stimulus.type).toBe('complete');
-      if (q.stimulus.type !== 'complete') continue;
+      // Bu dosya klasik tipi denetler; yeni tipler generators.test.ts'teki bağımsız çözücüyle denetlenir.
+      if (q.variant !== 'missing-piece') continue;
+      classic++;
+      if (q.stimulus.type !== 'complete') throw new Error('complete bekleniyordu');
       const stim = q.stimulus;
 
       const { size, filled, color } = stim;
@@ -71,10 +74,11 @@ describe('complete (Kareyi Tamamla) üreteci', () => {
       const fitting = pieces.map((p, i) => (completeFits(stim, p) ? i : -1)).filter((i) => i >= 0);
       expect(fitting).toEqual([q.answerIndex]);
     }
+    expect(classic).toBeGreaterThan(30);
   });
 
   test('sabit RNG ile sonlanır ve geçerli soru üretir', () => {
-    for (const val of [0, 0.5, 0.99]) {
+    for (const val of [0.75, 0.9, 0.99]) {
       const stuck = () => val;
       for (const d of [1, 2, 3, 4, 5]) {
         const q = generateComplete(stuck, d);

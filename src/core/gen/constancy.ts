@@ -82,6 +82,20 @@ export function generateConstancy(rng: Rng, d: number): Question {
     seen.add(k);
     pool.push(option);
   }
+  // Yedek (şanssız/bozuk RNG): kare taşımalarını sırayla dene; seçenek sayısı her durumda 4 olsun.
+  for (const from of target) {
+    const rest = target.filter((c) => c !== from);
+    for (const to of rest.flatMap(neighbors)) {
+      if (pool.length >= 3) break;
+      if (has(target, to)) continue;
+      const cells = [...rest, to];
+      if (!connected(cells) || targetKeys.has(key(cells))) continue;
+      const k = key(cells) + scales[0];
+      if (seen.has(k)) continue;
+      seen.add(k);
+      pool.push({ cells: norm(cells), scale: scales[0] });
+    }
+  }
   // Yönerge tipe göre: doğru seçenek küçültülmüş de olabilir; d≤2'de dönme yok.
   const ask = d <= 2
     ? 'Hangisi aynı şeklin büyütülmüş ya da küçültülmüş hâli?'
