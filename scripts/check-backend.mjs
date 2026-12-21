@@ -152,6 +152,40 @@ try {
     }
   } else console.log('(soru bankası kontrolleri atlandı: supabase/.env yok)');
 
+  // Numaralı konu testleri (DECISIONS #8): testler/sorular salt okunur; sonuç yalnız kendi çocuğuna, en iyi geri gitmez.
+  r = await a.from('tests').select('id, items').eq('active', true).limit(1);
+  const testId = r.data?.[0]?.id;
+  check(!r.error && Boolean(testId), 'veli etkin testleri okur', why(r));
+  if (testId) {
+    const frozenRef = r.data[0].items.find((i) => i.startsWith('g:'));
+    if (frozenRef) {
+      r = await a.from('frozen_questions').select('id').eq('id', frozenRef.slice(2));
+      check(!r.error && r.data.length === 1, 'veli dondurulmuş soruyu okur', why(r));
+    }
+    r = await anon.from('tests').select('id').limit(1);
+    check(r.error?.code === '42501' || r.data?.length === 0, 'giriş yapmamış kullanıcı testleri göremez', why(r));
+    r = await a.from('tests').insert({ id: 'pattern-99', skill: 'pattern', number: 99, difficulty: 1, items: Array(10).fill('g:g-pattern-0001') });
+    check(r.error?.code === '42501', 'veli test ekleyemez', why(r));
+    const row = { child_id: child.id, test_id: testId, best_correct: 7, best_stars: 2, attempts: 1 };
+    r = await a.from('test_results').upsert(row, { onConflict: 'child_id,test_id' });
+    check(!r.error, 'veli kendi çocuğunun test sonucunu yazar', why(r));
+    r = await a.from('test_results').upsert({ ...row, best_stars: 3 }, { onConflict: 'child_id,test_id' });
+    check(isCheckViolation(r), 'yıldız doğru sayısıyla tutarsızsa reddedilir (CHECK)', why(r));
+    r = await a.from('test_results').upsert({ ...row, best_correct: 3, best_stars: 0, attempts: 2 }, { onConflict: 'child_id,test_id' });
+    r = await a.from('test_results').select('best_correct, best_stars, attempts').eq('child_id', child.id).eq('test_id', testId).single();
+    check(r.data?.best_correct === 7 && r.data?.best_stars === 2 && r.data?.attempts === 2,
+      'düşük sonuç en iyiyi geri götürmez, deneme sayısı artar', `${why(r)} ${JSON.stringify(r.data)}`);
+    r = await b.from('test_results').select('test_id').eq('child_id', child.id);
+    check(!r.error && r.data.length === 0, 'başka veli test sonucunu göremez (RLS)', why(r));
+    r = await b.from('test_results').upsert({ ...row, best_correct: 10, best_stars: 3 }, { onConflict: 'child_id,test_id' });
+    check(isRlsViolation(r), 'başka veli test sonucu yazamaz (RLS)', why(r));
+    const ans = { child_id: child.id, skill: 'memory', difficulty: 1, correct: true, mode: 'study' };
+    r = await a.from('answers').insert({ ...ans, id: randomUUID(), test_id: testId });
+    check(!r.error, 'cevap günlüğü test kimliğini kabul eder', why(r));
+    r = await a.from('answers').insert({ ...ans, id: randomUUID(), test_id: 'Bozuk Test' });
+    check(isCheckViolation(r), 'bozuk test kimliği reddedilir (CHECK)', why(r));
+  }
+
   // Çocuk silme: başka veli silemez; kendi velisi siler (cascade: özet + cevaplar da silinir)
   r = await b.from('children').delete().eq('id', child.id).select();
   check(!r.error && r.data.length === 0, 'başka veli çocuğu silemez (RLS)', why(r));

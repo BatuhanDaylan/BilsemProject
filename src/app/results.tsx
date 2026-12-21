@@ -17,8 +17,10 @@ import {
   type Stars,
   type TopicOutcome,
 } from '@/core/topicTest';
+import { testsForSkill, UNLOCK_STARS } from '@/core/topicTests';
 import { SKILL_LABELS } from '@/core/types';
 import { useProgress } from '@/state/progress';
+import { useTests } from '@/state/tests';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -58,6 +60,12 @@ function encouragement(correct: number, total: number): {
 
 function TopicResults({ outcome }: { outcome: TopicOutcome }) {
   const { width } = useLayout();
+  const { tests } = useTests();
+  // Numaralı testte: kilidi açıldıysa sıradaki test öne çıkar (DECISIONS #8).
+  const ordered = outcome.testId ? testsForSkill(tests, outcome.skill) : [];
+  const nextTest = ordered[ordered.findIndex((t) => t.id === outcome.testId) + 1];
+  const canContinue = Boolean(outcome.testId && nextTest && outcome.complete && outcome.stars >= UNLOCK_STARS);
+  const retryParams = outcome.testId ? { test: outcome.testId } : { topic: outcome.skill };
   const narrow = width < 420;
   const tiny = width < 380;
   const reduceMotion = useReduceMotion();
@@ -178,7 +186,10 @@ function TopicResults({ outcome }: { outcome: TopicOutcome }) {
       >
         <Card style={[styles.topicCard, narrow ? styles.topicCardNarrow : null]}>
           <View style={styles.topicBadgeWrap}>
-            <Badge label={SKILL_LABELS[outcome.skill]} tone="primary" />
+            <Badge
+              label={outcome.testNumber ? `${SKILL_LABELS[outcome.skill]} · Test ${outcome.testNumber}` : SKILL_LABELS[outcome.skill]}
+              tone="primary"
+            />
           </View>
 
           <Image
@@ -249,11 +260,16 @@ function TopicResults({ outcome }: { outcome: TopicOutcome }) {
           </View>
 
           <View style={styles.topicActions}>
+            {canContinue && nextTest ? (
+              <Button
+                title={`Sonraki test: Test ${nextTest.number}`}
+                onPress={() => router.replace({ pathname: '/study', params: { test: nextTest.id } })}
+              />
+            ) : null}
             <Button
               title="Tekrar dene"
-              onPress={() =>
-                router.replace({ pathname: '/study', params: { topic: outcome.skill } })
-              }
+              variant={canContinue ? 'secondary' : undefined}
+              onPress={() => router.replace({ pathname: '/study', params: retryParams })}
             />
             <Button
               title="Konulara dön"

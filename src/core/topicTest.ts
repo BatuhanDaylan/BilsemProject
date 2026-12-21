@@ -14,6 +14,9 @@ export type TopicOutcome = {
   stars: Stars;
   previousBest: Stars;
   newRecord: boolean;
+  /** Numaralı testten geldiyse (DECISIONS #8); yoksa eski tek konu testi. */
+  testId?: string;
+  testNumber?: number;
 };
 
 const SKILL_SET: ReadonlySet<string> = new Set(SKILLS);
