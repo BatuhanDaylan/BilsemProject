@@ -11,7 +11,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { connect } from '../supabase/db.mjs';
-import { itemKey, LIMITS, validateBankItem } from '../src/core/bankValidation.ts';
+import { pictureView } from '../src/core/bank.ts';
+import { itemKey, LIMITS, parsePictures, validateBankItem } from '../src/core/bankValidation.ts';
+import { isAvatar, PICTURES } from '../src/core/pictures.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const envFile = (() => {
@@ -32,12 +34,17 @@ const count = Math.min(30, Math.max(1, Number(countArg > 0 ? process.argv[countA
 const SYSTEM = `Sen Türkiye'de BİLSEM tanılama sınavına hazırlanan 1-3. sınıf (6-9 yaş) çocuklar için
 sözel akıl yürütme soruları yazan bir eğitim uzmanısın.
 
+1. sınıflar okuma bilmez: her soru RESİMLİ gösterilir ve sesli okunur. Yalnız aşağıdaki resim anahtarlarını kullan
+(anahtar = resim; listede olmayan kavramla soru YAZMA):
+${Object.entries(PICTURES).filter(([k]) => !isAvatar(k)).map(([k, p]) => `${k}=${p.label}`).join(', ')}
+Karakter (kişi) anahtarları: kiz1-kiz5 (kız), erkek1-erkek5 (erkek); bir soruda her kişiye farklı anahtar.
+
 Soru türleri (karışık üret):
-- Benzetme: "Kuş → yuva, Arı → ?" (cevap: kovan)
-- Farklı olanı bul: dört kelimeden üçü bir gruba ait, biri değil
-- Sınıflandırma: "Hangisi bir taşıttır?"
-- Sıralama/ilişki: "Ali Ece'den uzun, Ece Can'dan uzun. En kısa kim?"
-- Zıt/eş anlam (zorluk 1-2 için)
+- Benzetme (pictures.kind="analogy"): "Kuş → Yuva / At → ?" a=kus, b=yuva, c=at; options = 4 şıkkın resim
+  anahtarları (seçeneklerle aynı sırada). content "A → B\nC → ?" biçiminde.
+- Sıralama/ilişki (pictures.kind="story"): "Ali Ece'den uzun, Ece Can'dan uzun. En kısa kim?" cast = her kişi
+  {name, key}; varsa scene (ör. kosu, tren) ve things (ör. 4 meyve); options = şıklar kişi ise o kişinin
+  karakter anahtarı, kavram ise kavram anahtarı (seçeneklerle aynı sırada).
 
 Kurallar:
 - TEK ve tartışmasız doğru cevap olmalı; çeldiriciler mantıklı ama kesin yanlış olmalı.
@@ -64,8 +71,25 @@ const SCHEMA = {
           options: { type: 'ARRAY', items: { type: 'STRING' } },
           answerIndex: { type: 'INTEGER' },
           explanation: { type: 'STRING' },
+          pictures: {
+            type: 'OBJECT',
+            properties: {
+              kind: { type: 'STRING' },
+              a: { type: 'STRING' },
+              b: { type: 'STRING' },
+              c: { type: 'STRING' },
+              scene: { type: 'STRING' },
+              cast: {
+                type: 'ARRAY',
+                items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, key: { type: 'STRING' } }, required: ['name', 'key'] },
+              },
+              things: { type: 'ARRAY', items: { type: 'STRING' } },
+              options: { type: 'ARRAY', items: { type: 'STRING' } },
+            },
+            required: ['kind', 'options'],
+          },
         },
-        required: ['difficulty', 'instruction', 'content', 'options', 'answerIndex', 'explanation'],
+        required: ['difficulty', 'instruction', 'content', 'options', 'answerIndex', 'explanation', 'pictures'],
       },
     },
   },
@@ -171,8 +195,19 @@ try {
   const rejected = {};
   let inserted = 0;
   for (const item of raw) {
-    const v = validateBankItem(item, 'verbal');
-    const reason = !v.ok ? v.reason : keys.has(itemKey(v.item)) ? 'tekrar' : null;
+    // Şemadaki cast dizisi → {isim: anahtar}; resim bozuk/bilinmiyor/aynı görünüyorsa soru elenir (1. sınıf okuyamaz).
+    const pic = item?.pictures;
+    const pictures = parsePictures(
+      pic && Array.isArray(pic.cast) ? { ...pic, cast: Object.fromEntries(pic.cast.map((c) => [c?.name, c?.key])) } : pic,
+    );
+    const v = validateBankItem({ ...item, pictures }, 'verbal');
+    const reason = !v.ok
+      ? v.reason
+      : !pictures || !pictureView({ ...v.item, id: 'yeni' })
+        ? 'resim eksik/geçersiz'
+        : keys.has(itemKey(v.item))
+          ? 'tekrar'
+          : null;
     if (reason) {
       rejected[reason] = (rejected[reason] ?? 0) + 1;
       continue;
@@ -180,9 +215,9 @@ try {
     const q = v.item;
     keys.add(itemKey(q));
     const res = await db.query(
-      `insert into public.questions (skill, difficulty, instruction, content, options, answer_index, explanation, source, dedupe_key)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict (dedupe_key) do nothing`,
-      [q.skill, q.difficulty, q.instruction, q.content, q.options, q.answerIndex, q.explanation, source, itemKey(q)],
+      `insert into public.questions (skill, difficulty, instruction, content, options, answer_index, explanation, source, dedupe_key, pictures)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) on conflict (dedupe_key) do nothing`,
+      [q.skill, q.difficulty, q.instruction, q.content, q.options, q.answerIndex, q.explanation, source, itemKey(q), q.pictures],
     );
     inserted += res.rowCount; // çakışmada (tekrar) 0: sayaç gerçeği göstersin
   }

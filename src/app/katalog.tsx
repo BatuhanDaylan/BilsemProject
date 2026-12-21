@@ -25,7 +25,8 @@ function sample(skill: ProceduralSkill, variant: string, d: number, seed: number
 }
 
 export default function Katalog() {
-  const { skill: raw, seed: rawSeed } = useLocalSearchParams<{ skill?: string; seed?: string }>();
+  // variant: yalnız o tip (uzun katalogda kaydırmadan denetim için).
+  const { skill: raw, seed: rawSeed, variant: only } = useLocalSearchParams<{ skill?: string; seed?: string; variant?: string }>();
   const skill = (PROCEDURAL_SKILLS as readonly string[]).includes(raw ?? '') ? (raw as ProceduralSkill) : null;
   const seed = Number(rawSeed) || 1;
   // Seçenek boyutları QuestionCard'ın dikey telefon hesabıyla aynı (katalogu ~412 px pencerede aç).
@@ -34,7 +35,7 @@ export default function Katalog() {
     const perRow = q.options.length > 4 ? 3 : 2;
     const maxOpt = (width - 32 - (perRow === 3 ? 12 : 16) * (perRow - 1)) / perRow;
     const opt = Math.max(64, Math.min(unit * 1.3, maxOpt));
-    const seq = q.options.some((o) => o.type === 'figures');
+    const seq = q.options.some((o) => o.type === 'figures' || o.type === 'emojiSequence');
     const digits = Math.max(1, ...q.options.map((o) => (o.type === 'number' ? String(o.value).length : 1)));
     return {
       opt,
@@ -48,7 +49,7 @@ export default function Katalog() {
   return (
     <ScrollView contentContainerStyle={styles.page}>
       <Text style={styles.h1}>{SKILL_LABELS[skill]}</Text>
-      {Object.entries(VARIANTS[skill]).map(([variant, label]) => (
+      {Object.entries(VARIANTS[skill]).filter(([v]) => !only || v === only).map(([variant, label]) => (
         <View key={variant} style={styles.variant}>
           <Text style={styles.h2}>
             {label} ({variant})

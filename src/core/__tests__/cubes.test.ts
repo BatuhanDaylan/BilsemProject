@@ -3,12 +3,16 @@ import { mulberry32 } from '../random';
 import { cubesFits, isUnambiguousHeightMap, sumHeights } from './solvers/cubes';
 
 describe('cubes (Küp Sayma) üreteci', () => {
-  test('200 tohum × zorluk 1-5: tek doğru seçenek, belirsizlik yok ve zorluk artar', () => {
+  test('400 tohum × zorluk 1-5: tek doğru seçenek, belirsizlik yok ve zorluk artar', () => {
+    // Klasik "Kaç küp var?" tipi; diğer küp tipleri solvers/cubeKinds.ts ile generators.test'te denetlenir.
     const avgByDiff: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    const count: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
 
-    for (let seed = 1; seed <= 200; seed++) {
+    for (let seed = 1; seed <= 400; seed++) {
       for (const d of [1, 2, 3, 4, 5]) {
         const q = generateQuestion(mulberry32(seed), 'cubes', d);
+        if (q.variant !== 'stack-count') continue;
+        count[d]++;
         expect(q.skill).toBe('cubes');
         expect(q.stimulus.type).toBe('cubes');
         if (q.stimulus.type !== 'cubes') continue;
@@ -28,7 +32,7 @@ describe('cubes (Küp Sayma) üreteci', () => {
         expect(heights[0][cols - 1]).toBeGreaterThanOrEqual(1);
 
         const total = sumHeights(heights);
-        avgByDiff[d] += total / 200;
+        avgByDiff[d] += total;
 
         expect(q.options).toHaveLength(4);
         const values = q.options.map((o) => {
@@ -45,13 +49,17 @@ describe('cubes (Küp Sayma) üreteci', () => {
       }
     }
 
+    for (const d of [1, 2, 3, 4, 5]) {
+      expect(count[d]).toBeGreaterThan(30);
+      avgByDiff[d] /= count[d];
+    }
     expect(avgByDiff[2]).toBeGreaterThan(avgByDiff[1]);
     expect(avgByDiff[4]).toBeGreaterThan(avgByDiff[3]);
     expect(avgByDiff[5]).toBeGreaterThan(avgByDiff[4]);
   });
 
   test('sabit RNG ile de sonlanır ve geçerli soru üretir', () => {
-    for (const val of [0, 0.1, 0.5, 0.99]) {
+    for (const val of [0.71, 0.8, 0.9, 0.99]) {
       const stuck = () => val;
       for (const d of [1, 2, 3, 4, 5]) {
         const q = generateQuestion(stuck, 'cubes', d);

@@ -1,4 +1,4 @@
-import type { Stimulus, SubgridCell, SubgridPatch } from '../../types';
+import type { Figure, Stimulus, SubgridCell, SubgridPatch } from '../../types';
 
 const cellKey = (c: SubgridCell) => `${c.color}:${c.symbol ?? ''}`;
 
@@ -23,6 +23,37 @@ export function subgridFits(stimulus: Extract<Stimulus, { type: 'subgrid' }>, pa
     }
   }
   return true;
+}
+
+const figKey = (f: Figure) => `${f.shape}:${f.color}:${f.rotation}`;
+
+export function subgridCountSeqFits(
+  stimulus: Extract<Stimulus, { type: 'subgridCountSeq' }>,
+  value: number,
+): boolean {
+  const { target, items, perRow } = stimulus;
+  const tKeys = target.map(figKey);
+  const rows = Math.floor(items.length / perRow);
+  let rowCount = 0;
+  for (let r = 0; r < rows; r++) {
+    const start = r * perRow;
+    for (let c = 0; c <= perRow - target.length; c++) {
+      if (tKeys.every((tk, k) => figKey(items[start + c + k]) === tk)) rowCount++;
+    }
+  }
+  let flatCount = 0;
+  for (let i = 0; i <= items.length - target.length; i++) {
+    if (tKeys.every((tk, k) => figKey(items[i + k]) === tk)) flatCount++;
+  }
+  return rowCount === flatCount && rowCount === value;
+}
+
+export function subgridSameSeqFits(
+  stimulus: Extract<Stimulus, { type: 'subgridSameSeq' }>,
+  figures: Figure[],
+): boolean {
+  if (figures.length !== stimulus.items.length) return false;
+  return stimulus.items.every((f, i) => figKey(f) === figKey(figures[i]));
 }
 
 if (typeof test === 'function') {

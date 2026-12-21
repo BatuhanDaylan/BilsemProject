@@ -1,7 +1,18 @@
 import { generateQuestion, ROTATABLE } from '../generators';
 import { mulberry32 } from '../random';
-import { completeChoiceVisualKey, completeFits } from './solvers/complete';
-import { subgridChoiceVisualKey, subgridFits } from './solvers/subgrid';
+import {
+  completeChoiceVisualKey,
+  completeFits,
+  jigsawSquareFits,
+  patternedSquareFits,
+  twoPiecesSquareFits,
+} from './solvers/complete';
+import {
+  subgridChoiceVisualKey,
+  subgridCountSeqFits,
+  subgridFits,
+  subgridSameSeqFits,
+} from './solvers/subgrid';
 import { oddChoiceVisualKey, oddFits } from './solvers/odd';
 import { shadowChoiceVisualKey, shadowFits } from './solvers/shadow';
 import {
@@ -19,17 +30,67 @@ import {
   type SliceCircle,
 } from '../types';
 import { assembleChoiceKey, assembleFits } from './solvers/assemble';
-import { balanceChoiceVisualKey, balanceFits } from './solvers/balance';
+import { balanceChoiceVisualKey, balanceEquationFits, balanceFits } from './solvers/balance';
+import { drawingKey } from '../gen/cubeSight';
+import { cubeKindFits } from './solvers/cubeKinds';
 import { cubesFits } from './solvers/cubes';
+import { CUBE3D_VARIANTS, cube3dFits } from './solvers/cube3d';
 import { relationChoiceVisualKey, relationFits } from './solvers/relation';
-import { foldChoiceVisualKey, foldFits } from './solvers/fold';
+import {
+  foldChoiceVisualKey,
+  foldCutFits,
+  foldFits,
+  foldHoleCountFits,
+  foldTransparentFits,
+} from './solvers/fold';
 import { closureChoiceVisualKey, closureFits } from './solvers/closure';
 import { puzzleChoiceVisualKey, puzzleFits } from './solvers/puzzle';
 import { hiddenFits } from './solvers/hidden';
 import { countFits } from './solvers/count';
-import { constancyFits, differenceCount, negativeFits, scaledShapeKey, spanFits, topsVisible, topviewFits } from './solvers/newTypes';
+import {
+  constancyEmbeddedFits,
+  constancyFits,
+  differenceCount,
+  negativeCutoutFits,
+  negativeFits,
+  negativeHalfFits,
+  scaledShapeKey,
+  spanFits,
+  spanMarkedFits,
+  spanShapesFits,
+  spanSingleFits,
+  topsVisible,
+  topviewFits,
+} from './solvers/newTypes';
 import { cubeFaceVisualKey, cubenetFits } from './solvers/cubenet';
-import { pathChoiceVisualKey, pathFits } from './solvers/path';
+import { pathChoiceVisualKey, pathFits, pathRouteFits, pathTurnsFits } from './solvers/path';
+import {
+  countObjectsFits,
+  emojiSequenceVisualKey,
+  gridAnalogyFits,
+  gridSequenceFits,
+  memoryItemsFits,
+  memoryPairsFits,
+  memorySequenceFits,
+  rotatedLetterVisualKey,
+  rotationMirrorLetterFits,
+  rotationOddMirrorFits,
+} from './solvers/group4';
+import {
+  differenceWhereFits,
+  hiddenArrowWalkFits,
+  hiddenLetterFilterFits,
+  hiddenPaintFits,
+  hiddenPictureKeyFits,
+  objectTransformFits,
+  oddOrnamentFits,
+  ornamentIdenticalFits,
+  ornamentVisualKey,
+  rotationTrayFits,
+  rotationWheelFits,
+  transformedEmojiVisualKey,
+  trayVisualKey,
+} from './solvers/group5';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -66,7 +127,15 @@ function choiceVisualKey(c: Choice): string {
   if (c.type === 'spanGrid') return `span:${c.size}:${c.order.join(',')}`;
   if (c.type === 'scaledShape') return scaledShapeKey(c);
   if (c.type === 'cubeFace') return cubeFaceVisualKey(c.face);
+  if (c.type === 'colorCube') return JSON.stringify(c.cube);
+  if (c.type === 'cubeBlock') return `cubeBlock:${drawingKey(c.cubes)}`;
+  if (c.type === 'cubes' || c.type === 'heightPlan') return `${c.type}:${JSON.stringify(c.heights)}`;
   if (c.type === 'pathCell') return pathChoiceVisualKey(c);
+  if (c.type === 'emojiSequence') return emojiSequenceVisualKey(c.items);
+  if (c.type === 'rotatedLetter') return rotatedLetterVisualKey(c);
+  if (c.type === 'ornament') return ornamentVisualKey(c.items);
+  if (c.type === 'tray') return trayVisualKey(c.items);
+  if (c.type === 'transformedEmoji') return transformedEmojiVisualKey(c);
   if (c.type === 'image') return `image:${c.image.file}`;
   return `compound:${c.shape.layers.map((l) => `${l.piece}:${l.color}:${l.flipX ? 1 : 0}:${l.flipY ? 1 : 0}`).join('|')}`;
 }
@@ -109,7 +178,7 @@ function sequenceFits(seq: Figure[]): boolean {
   });
 }
 
-// Sıralı parça eksiltme: sabit sıralamayla her adımda aritmetik ilerleyen tek parça eksilir.
+// Sıralı parça eksiltme veya parça artırma: her adımda sabit sayıda parça eksilir (1) veya eklenir (1-2).
 function partSequenceFits(items: PartStrip[]): boolean {
   if (items.length < 3) return false;
   const { rows, colors } = items[0];
@@ -117,17 +186,44 @@ function partSequenceFits(items: PartStrip[]): boolean {
     return false;
   }
   const removed: number[] = [];
+  let allRemove = true;
   for (let i = 0; i < items.length - 1; i++) {
     const prev = items[i].visible;
     const next = new Set(items[i + 1].visible);
-    if (!items[i + 1].visible.every((x) => prev.includes(x))) return false;
+    if (!items[i + 1].visible.every((x) => prev.includes(x))) {
+      allRemove = false;
+      break;
+    }
     const diff = prev.filter((x) => !next.has(x));
-    if (diff.length !== 1) return false;
+    if (diff.length !== 1) {
+      allRemove = false;
+      break;
+    }
     removed.push(diff[0]);
   }
-  if (removed.length < 2) return false;
-  const delta = removed[1] - removed[0];
-  return delta !== 0 && removed.every((val, i) => i === 0 || val - removed[i - 1] === delta);
+  if (allRemove && removed.length >= 2) {
+    const delta = removed[1] - removed[0];
+    if (delta !== 0 && removed.every((val, i) => i === 0 || val - removed[i - 1] === delta)) return true;
+  }
+
+  // Parça artırma (count-step): her adımda sabit sayıda (step >= 1) parça sırayla eklenir.
+  const addedGroups: number[][] = [];
+  for (let i = 0; i < items.length - 1; i++) {
+    const prev = new Set(items[i].visible);
+    const next = items[i + 1].visible;
+    if (!items[i].visible.every((x) => next.includes(x))) return false;
+    const diff = next.filter((x) => !prev.has(x)).sort((a, b) => a - b);
+    if (diff.length < 1) return false;
+    addedGroups.push(diff);
+  }
+  if (addedGroups.length < 2) return false;
+  const step = addedGroups[0].length;
+  if (!addedGroups.every((g) => g.length === step)) return false;
+  const delta = addedGroups[1][0] - addedGroups[0][0];
+  return (
+    delta !== 0 &&
+    addedGroups.every((g, i) => i === 0 || g.every((val, j) => val - addedGroups[i - 1][j] === delta))
+  );
 }
 
 // 3×3 nokta matrisi: sayı ve köşe satır+sütun boyunca doğrusal/mod 4 ilerler; renk sabit, satır/sütun sabit ya da latin kare.
@@ -160,14 +256,27 @@ function dotMatrixFits(cells: DotCluster[]): boolean {
   return true;
 }
 
-// Matris: her özellik tamamen sabit / satırca sabit / sütunca sabit / latin kare.
+// Matris: her özellik tamamen sabit / satırca sabit / sütunca sabit / latin kare (dönme için sabit açı adımı).
 function matrixFits(cells: Figure[]): boolean {
   const rows = [0, 1, 2].map((r) => cells.slice(r * 3, r * 3 + 3));
   const cols = [0, 1, 2].map((c) => [cells[c], cells[c + 3], cells[c + 6]]);
+  const rotLinear = () => {
+    const r00 = cells[0].rotation;
+    const dr = (cells[3].rotation - r00 + 360) % 360;
+    const dc = (cells[1].rotation - r00 + 360) % 360;
+    if (dr === 0 && dc === 0) return false;
+    return cells.every((f, i) => {
+      const r = Math.floor(i / 3);
+      const c = i % 3;
+      return f.rotation === (r00 + r * dr + c * dc) % 360;
+    });
+  };
   return ATTRS.every((a) => {
     const constant = (g: Figure[]) => g.every((f) => f[a] === g[0][a]);
+    if (rows.every(constant) || cols.every(constant)) return true;
+    if (a === 'rotation') return rotLinear();
     const distinct = (g: Figure[]) => new Set(g.map((f) => f[a])).size === 3;
-    return rows.every(constant) || cols.every(constant) || (rows.every(distinct) && cols.every(distinct));
+    return rows.every(distinct) && cols.every(distinct);
   });
 }
 
@@ -236,18 +345,73 @@ function deduceSliceMatrixOps(cells: (SliceCircle | null)[]): GridOp[] {
   );
 }
 
+function arcMask(slices: number, start: number, count: number): number {
+  let mask = 0;
+  for (let i = 0; i < count; i++) mask |= 1 << ((start + i) % slices);
+  return mask;
+}
+
+function sliceCountStepFits(cells: SliceCircle[]): boolean {
+  const slices = cells[0].slices;
+  const rows = [0, 1, 2].map((r) => cells.slice(r * 3, r * 3 + 3));
+  const cols = [0, 1, 2].map((c) => [cells[c], cells[c + 3], cells[c + 6]]);
+  const allSameColor = cells.every((c) => c.color === cells[0].color);
+  const rowConstColor = rows.every((g) => g.every((x) => x.color === g[0].color));
+  const colConstColor = cols.every((g) => g.every((x) => x.color === g[0].color));
+  const latinColor =
+    rows.every((g) => new Set(g.map((x) => x.color)).size === 3) &&
+    cols.every((g) => new Set(g.map((x) => x.color)).size === 3);
+  if (!allSameColor && !rowConstColor && !colConstColor && !latinColor) return false;
+
+  for (let start = 0; start < slices; start++) {
+    const counts: number[] = [];
+    let validArcs = true;
+    for (const cell of cells) {
+      let found = -1;
+      for (let cnt = 1; cnt <= slices; cnt++) {
+        if (arcMask(slices, start, cnt) === cell.mask) {
+          found = cnt;
+          break;
+        }
+      }
+      if (found < 0) {
+        validArcs = false;
+        break;
+      }
+      counts.push(found);
+    }
+    if (!validArcs) continue;
+    const dr = counts[3] - counts[0];
+    const dc = counts[1] - counts[0];
+    if (dr < 0 || dc < 0 || dr + dc <= 0) continue;
+    let linear = true;
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        if (counts[r * 3 + c] !== counts[0] + r * dr + c * dc) linear = false;
+      }
+    }
+    if (linear) return true;
+  }
+  return false;
+}
+
 function sliceMatrixFits(cells: SliceCircle[]): boolean {
   if (cells.length !== 9) return false;
   const slices = cells[0].slices;
   if (!cells.every((c) => c.slices === slices)) return false;
   const rows = [0, 1, 2].map((r) => cells.slice(r * 3, r * 3 + 3));
-  if (!rows.every(([a, b, c]) => a.color === b.color && a.color === c.color)) return false;
-  return (['or', 'xor', 'and'] as const).some((op) =>
-    rows.every(([a, b, c]) => combineSliceMask(a.mask, b.mask, op) === c.mask),
-  );
+  if (
+    rows.every(([a, b, c]) => a.color === b.color && a.color === c.color) &&
+    (['or', 'xor', 'and'] as const).some((op) =>
+      rows.every(([a, b, c]) => combineSliceMask(a.mask, b.mask, op) === c.mask),
+    )
+  ) {
+    return true;
+  }
+  return sliceCountStepFits(cells);
 }
 
-// Sayı: aritmetik / periyot-2 farklar / sabit ikinci fark / tam sayı oranlı / Fibonacci.
+// Sayı: aritmetik / periyot-2 farklar / sabit ikinci fark / tam sayı oranlı / Fibonacci / iki işlemli (×m+c) / iç içe iki dizi.
 function numbersFit(n: number[]): boolean {
   const diffs = n.slice(1).map((x, i) => x - n[i]);
   const second = diffs.slice(1).map((x, i) => x - diffs[i]);
@@ -256,7 +420,22 @@ function numbersFit(n: number[]): boolean {
   const ratio = n[1] / n[0];
   const geo = Number.isInteger(ratio) && ratio > 1 && n.every((x, i) => i === 0 || x === n[i - 1] * ratio);
   const fib = n.every((x, i) => i < 2 || x === n[i - 1] + n[i - 2]);
-  return allEq(diffs) || alt || allEq(second) || geo || fib;
+  const d0 = n[1] - n[0];
+  const m = d0 !== 0 ? (n[2] - n[1]) / d0 : NaN;
+  const c = n[1] - m * n[0];
+  const twoOp =
+    Number.isInteger(m) &&
+    m >= 2 &&
+    Number.isInteger(c) &&
+    c !== 0 &&
+    n.every((x, i) => i === 0 || x === n[i - 1] * m + c);
+  const isArith = (arr: number[]) =>
+    arr.length >= 3 && arr.every((x, i) => i < 2 || x - arr[i - 1] === arr[1] - arr[0]);
+  const interleaved =
+    n.length >= 6 &&
+    isArith(n.filter((_, i) => i % 2 === 0)) &&
+    isArith(n.filter((_, i) => i % 2 === 1));
+  return allEq(diffs) || alt || allEq(second) || geo || fib || twoOp || interleaved;
 }
 
 // Şekil ızgarası: kaydırmadan bağımsız karşılaştır (çocuğun gözünde kaydırılmış şekil aynıdır).
@@ -372,7 +551,106 @@ function cipherFits(
   return false;
 }
 
+function countAnalogyFits(a: Figure[], b: Figure[], c: Figure[], d: Figure[]): boolean {
+  const uniform = (arr: Figure[]) =>
+    arr.length > 0 && arr.every((f) => f.shape === arr[0].shape && f.color === arr[0].color);
+  if (!uniform(a) || !uniform(b) || !uniform(c) || !uniform(d)) return false;
+  const shapeOk = a[0].shape === b[0].shape ? d[0].shape === c[0].shape : c[0].shape === a[0].shape && d[0].shape === b[0].shape;
+  const colorOk = a[0].color === b[0].color ? d[0].color === c[0].color : c[0].color === a[0].color && d[0].color === b[0].color;
+  const countOk = a.length === c.length ? d.length === b.length : b.length - a.length === d.length - c.length;
+  return shapeOk && colorOk && countOk;
+}
+
+function fillAnalogyFits(
+  a: { shape: string; color: string; hollow?: boolean },
+  b: { shape: string; color: string; hollow?: boolean },
+  c: { shape: string; color: string; hollow?: boolean },
+  d: { shape: string; color: string; hollow?: boolean },
+): boolean {
+  const shapeOk = a.shape === b.shape ? d.shape === c.shape : c.shape === a.shape && d.shape === b.shape;
+  const colorOk = a.color === b.color ? d.color === c.color : c.color === a.color && d.color === b.color;
+  const fillOk = !!a.hollow === !!b.hollow ? !!d.hollow === !!c.hollow : !!c.hollow === !!a.hollow && !!d.hollow === !!b.hollow;
+  return shapeOk && colorOk && fillOk;
+}
+
+function numberTableFits(cells: number[]): boolean {
+  if (cells.length !== 9) return false;
+  const rows = [0, 1, 2].map((r) => cells.slice(r * 3, r * 3 + 3));
+  const rowSum = rows.every(([a, b, c]) => a + b === c);
+  const rowDiff = rows.every(([a, b, c]) => a - b === c);
+  const rowProd = rows.every(([a, b, c]) => a * b === c);
+  const dr = cells[3] - cells[0];
+  const dc = cells[1] - cells[0];
+  const linear =
+    (dr !== 0 || dc !== 0) &&
+    cells.every((v, i) => v === cells[0] + Math.floor(i / 3) * dr + (i % 3) * dc);
+  return rowSum || rowDiff || rowProd || linear;
+}
+
+function numberMachineFits(
+  examples: { input: number; output: number }[],
+  queryInput: number,
+  value: number,
+): boolean {
+  if (examples.length < 2) return false;
+  const [e0, e1] = examples;
+  const dx = e1.input - e0.input;
+  if (dx === 0) return false;
+  const m = (e1.output - e0.output) / dx;
+  if (!Number.isInteger(m) || m < 1) return false;
+  const c = e0.output - m * e0.input;
+  if (!examples.every((e) => e.input * m + c === e.output)) return false;
+  return queryInput * m + c === value;
+}
+
+const SN_SIDES: Record<string, number> = { triangle: 3, square: 4, pentagon: 5, hexagon: 6 };
+
+function shapeNumberFits(
+  examples: { shape: string; inside: number; result: number }[],
+  query: { shape: string; inside: number },
+  value: number,
+): boolean {
+  const all = [...examples, { ...query, result: value }];
+  const rules: ((s: number, n: number) => number)[] = [
+    (s, n) => s + n,
+    (s, n) => s * n,
+    (s, n) => n - s,
+    (s, n) => 2 * s + n,
+    (s, n) => s * n + 1,
+  ];
+  return rules.some((fn) => all.every((it) => fn(SN_SIDES[it.shape], it.inside) === it.result));
+}
+
+function cipherTableFits(
+  size: 3 | 4,
+  cells: Figure[],
+  example: { figure: Figure; code: number },
+  query: Figure[],
+  value: number,
+): boolean {
+  const findIdx = (f: Figure) => cells.findIndex((c) => c.shape === f.shape && c.color === f.color);
+  const exIdx = findIdx(example.figure);
+  if (exIdx < 0) return false;
+  const exR = Math.floor(exIdx / size) + 1;
+  const exC = (exIdx % size) + 1;
+  const rowFirst = exR * 10 + exC === example.code;
+  const colFirst = exC * 10 + exR === example.code;
+  if (rowFirst === colFirst) return false;
+  const codes = query.map((f) => {
+    const idx = findIdx(f);
+    if (idx < 0) return null;
+    const r = Math.floor(idx / size) + 1;
+    const c = (idx % size) + 1;
+    return rowFirst ? r * 10 + c : c * 10 + r;
+  });
+  if (codes.some((x) => x === null)) return false;
+  return Number(codes.join('')) === value;
+}
+
 function fits(q: Question, choice: Choice): boolean {
+  if (CUBE3D_VARIANTS.includes(q.variant)) return cube3dFits(q, choice);
+  if (['hidden-cubes', 'fill-box', 'color-count', 'neighbors', 'compare', 'plan-to-model', 'height-map'].includes(q.variant ?? '') && ['cubes', 'topview'].includes(q.skill))
+    return cubeKindFits(q, choice);
   const s = q.stimulus;
   if (s.type === 'sequence' && choice.type === 'figure')
     return sequenceFits(s.items.map((f) => f ?? choice.figure));
@@ -384,42 +662,120 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'dotMatrix' && choice.type === 'dotCluster')
     return dotMatrixFits(s.cells.map((c) => c ?? choice.cluster));
   if (s.type === 'numbers' && choice.type === 'number') return numbersFit(s.items.map((x) => x ?? choice.value));
+  if (s.type === 'numberTable' && choice.type === 'number')
+    return numberTableFits(s.cells.map((x) => x ?? choice.value));
+  if (s.type === 'numberMachine' && choice.type === 'number')
+    return numberMachineFits(s.examples, s.queryInput, choice.value);
+  if (s.type === 'shapeNumber' && choice.type === 'number')
+    return shapeNumberFits(s.examples, s.query, choice.value);
   if (s.type === 'memory' && choice.type === 'grid')
     return choice.grid.size === s.grid.size && choice.grid.lit.join() === s.grid.lit.join();
+  if (s.type === 'memoryItems' && choice.type === 'emoji') return memoryItemsFits(s, choice);
+  if (s.type === 'memorySequence' && choice.type === 'emojiSequence') return memorySequenceFits(s, choice);
+  if (s.type === 'memoryPairs' && choice.type === 'emoji') return memoryPairsFits(s, choice);
+  if (s.type === 'gridSequence' && choice.type === 'grid') return gridSequenceFits(s, choice);
+  if (s.type === 'gridAnalogy' && choice.type === 'grid') return gridAnalogyFits(s, choice);
+  if (s.type === 'countObjects' && choice.type === 'number') return countObjectsFits(s, choice.value);
   if (s.type === 'shape' && choice.type === 'grid') {
     const option = normalize(cellsOf(choice.grid));
     if (q.skill === 'mirror') return option === normalize(flip(cellsOf(s.grid), s.grid.size));
     return rotationsOf(s.grid).includes(option); // döndürme: herhangi bir açı doğru sayılır
+  }
+  if (s.type === 'mirrorGrid' && choice.type === 'grid') {
+    const n = s.grid.size;
+    const base = cellsOf(s.grid);
+    const expected =
+      s.axis === 'water'
+        ? base.map(([r, c]) => [n - 1 - r, c])
+        : s.axis === 'double'
+          ? base.map(([r, c]) => [n - 1 - r, n - 1 - c])
+          : s.axis === 'diagMain'
+            ? base.map(([r, c]) => [c, r])
+            : base.map(([r, c]) => [n - 1 - c, n - 1 - r]);
+    return normalize(cellsOf(choice.grid)) === normalize(expected);
+  }
+  if (s.type === 'mirrorClock' && choice.type === 'text') {
+    const total = (s.hour % 12) * 60 + s.minute;
+    const m = (720 - total) % 720;
+    const mh = Math.floor(m / 60) || 12;
+    const mm = m % 60;
+    return choice.value === `${String(mh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  }
+  if (s.type === 'mirrorText' && choice.type === 'text') return choice.value === s.text;
+  if (s.type === 'mirrorSymmetric' && choice.type === 'grid') {
+    const n = choice.grid.size;
+    const cells = cellsOf(choice.grid);
+    const ref =
+      s.axis === 'vertical' ? cells.map(([r, c]) => [r, n - 1 - c]) : cells.map(([r, c]) => [n - 1 - r, c]);
+    return normalize(cells) === normalize(ref);
   }
   if (s.type === 'compoundShape' && choice.type === 'compoundShape')
     return compoundMirrorFits(s.shape, choice.shape);
   if (s.type === 'analogy' && choice.type === 'figure') return analogyFits(s.a, s.b, s.c, choice.figure);
   if (s.type === 'overlapAnalogy' && choice.type === 'overlapFigure')
     return overlapAnalogyFits(s.a, s.b, s.c, choice.figure);
+  if (s.type === 'countAnalogy' && choice.type === 'figures')
+    return countAnalogyFits(s.a, s.b, s.c, choice.figures);
+  if (s.type === 'fillAnalogy' && choice.type === 'oddItem')
+    return fillAnalogyFits(s.a, s.b, s.c, choice.item);
   if (s.type === 'sliceMatrix' && choice.type === 'sliceCircle')
     return sliceMatrixFits(s.cells.map((c) => c ?? choice.circle));
   if (s.type === 'cipher') return cipherFits(s.key, s.matchColor, s.query, choice);
+  if (s.type === 'cipherTable' && choice.type === 'number')
+    return cipherTableFits(s.size, s.cells, s.example, s.query, choice.value);
   if (s.type === 'subgrid' && choice.type === 'subgridPatch') return subgridFits(s, choice.cells);
+  if (s.type === 'subgridCountSeq' && choice.type === 'number') return subgridCountSeqFits(s, choice.value);
+  if (s.type === 'subgridSameSeq' && choice.type === 'figures') return subgridSameSeqFits(s, choice.figures);
   if (s.type === 'complete' && choice.type === 'completePiece') return completeFits(s, choice.piece);
-  if (s.type === 'odd') return oddFits(q, choice);
+  if (s.type === 'jigsawSquare' && choice.type === 'puzzlePiece') return jigsawSquareFits(s, choice.piece);
+  if (s.type === 'patternedSquare' && choice.type === 'subgridPatch') return patternedSquareFits(s, choice.cells);
+  if (s.type === 'twoPiecesSquare' && choice.type === 'completePiece') return twoPiecesSquareFits(s, choice.piece);
+  if (s.type === 'odd') {
+    if (choice.type === 'grid') return rotationOddMirrorFits(q, choice);
+    if (choice.type === 'rotatedLetter') return rotationMirrorLetterFits(q, choice);
+    if (choice.type === 'ornament') return oddOrnamentFits(q, choice);
+    return oddFits(q, choice);
+  }
   if (s.type === 'shadow' && choice.type === 'shadowFigure') return shadowFits(s, choice);
   if (s.type === 'assemble' && choice.type === 'assembleGrid')
     return assembleFits(s.pieces, s.allowRotation, choice.grid);
   if (s.type === 'cubes' && choice.type === 'number') return cubesFits(s.heights, choice.value);
   if (s.type === 'cubes' && choice.type === 'grid') return topsVisible(s.heights) && topviewFits(s, choice.grid);
   if (s.type === 'span' && choice.type === 'spanGrid') return spanFits(s, choice);
+  if (s.type === 'spanMarked' && choice.type === 'grid') return spanMarkedFits(s, choice);
+  if (s.type === 'spanShapes' && choice.type === 'grid') return spanShapesFits(s, choice);
+  if (s.type === 'spanSingle' && choice.type === 'pathCell') return spanSingleFits(s, choice);
   if (s.type === 'difference' && choice.type === 'number') return differenceCount(s) === choice.value;
   if (s.type === 'constancy' && choice.type === 'scaledShape') return constancyFits(s.cells, choice.cells);
+  if (s.type === 'constancyEmbedded' && choice.type === 'grid') return constancyEmbeddedFits(s.cells, choice.grid);
   if (s.type === 'negative' && choice.type === 'grid') return negativeFits(s.grid, choice.grid);
-  if (s.type === 'emojiAnalogy' || s.type === 'emojiSequence') return relationFits(q, choice);
+  if (s.type === 'negativeCutout' && choice.type === 'completePiece') return negativeCutoutFits(s, choice.piece);
+  if (s.type === 'negativeHalf' && choice.type === 'grid') return negativeHalfFits(s, choice.grid);
+  if (s.type === 'emojiAnalogy' || s.type === 'emojiSequence' || s.type === 'figurePairs')
+    return relationFits(q, choice);
   if (s.type === 'balance' && choice.type === 'balancePan') return balanceFits(s, choice.items);
+  if (s.type === 'balanceEquation' && choice.type === 'number') return balanceEquationFits(s, choice.value);
   if (s.type === 'fold' && choice.type === 'foldPaper') return foldFits(s, choice.paper);
+  if (s.type === 'fold' && choice.type === 'number') return foldHoleCountFits(s, choice.value);
+  if (s.type === 'foldCut' && choice.type === 'foldPaper') return foldCutFits(s, choice.paper);
+  if (s.type === 'foldTransparent' && choice.type === 'foldPaper') return foldTransparentFits(s, choice.paper);
   if (s.type === 'closure' && choice.type === 'closureFigure') return closureFits(s, choice.figure);
   if (s.type === 'puzzle' && choice.type === 'puzzlePiece') return puzzleFits(s, choice.piece);
   if (s.type === 'hidden' && choice.type === 'text') return hiddenFits(s, choice.value);
+  if (s.type === 'hiddenPaint' && choice.type === 'text') return hiddenPaintFits(s, choice.value);
+  if (s.type === 'hiddenLetterFilter' && choice.type === 'text') return hiddenLetterFilterFits(s, choice.value);
+  if (s.type === 'hiddenPictureKey' && choice.type === 'text') return hiddenPictureKeyFits(s, choice.value);
+  if (s.type === 'hiddenArrowWalk' && choice.type === 'text') return hiddenArrowWalkFits(s, choice.value);
+  if (s.type === 'differenceWhere' && choice.type === 'number') return differenceWhereFits(s, choice.value);
+  if (s.type === 'ornament' && choice.type === 'ornament') return ornamentIdenticalFits(s, choice);
+  if (s.type === 'rotationWheel' && choice.type === 'emoji') return rotationWheelFits(s, choice);
+  if (s.type === 'rotationTray' && choice.type === 'tray') return rotationTrayFits(s, choice);
+  if (s.type === 'objectTransform' && choice.type === 'transformedEmoji') return objectTransformFits(s, choice);
   if (s.type === 'count' && choice.type === 'number') return countFits(s, choice.value);
   if (s.type === 'cubeNet') return cubenetFits(s, choice);
   if (s.type === 'path' && choice.type === 'pathCell') return pathFits(s, choice);
+  if (s.type === 'pathRoute' && choice.type === 'figures') return pathRouteFits(s, choice.figures);
+  if (s.type === 'pathTurns' && choice.type === 'pathCell') return pathTurnsFits(s, choice);
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 
@@ -430,12 +786,13 @@ describe.each(PROCEDURAL_SKILLS)('%s üreteci', (skill) => {
       const expectedCount =
         q.stimulus.type === 'dotMatrix' || q.stimulus.type === 'sliceMatrix'
           ? 6
-          : q.stimulus.type === 'odd' && d >= 5
+          : q.skill === 'odd' && q.stimulus.type === 'odd' && d >= 5
             ? 5
             : 4;
       expect(q.options).toHaveLength(expectedCount);
-      expect(new Set(q.options.map((o) => JSON.stringify(o))).size).toBe(expectedCount);
-      expect(new Set(q.options.map(choiceVisualKey)).size).toBe(expectedCount);
+      const expectedUnique = q.variant === 'odd-ornament' ? 2 : expectedCount;
+      expect(new Set(q.options.map((o) => JSON.stringify(o))).size).toBe(expectedUnique);
+      expect(new Set(q.options.map(choiceVisualKey)).size).toBe(expectedUnique);
       const fitting = q.options.map((o, i) => (fits(q, o) ? i : -1)).filter((i) => i >= 0);
       if (fitting.length !== 1 || fitting[0] !== q.answerIndex) {
         throw new Error(`tohum ${seed}: uyan seçenekler ${fitting}, cevap ${q.answerIndex}\n${JSON.stringify(q)}`);
@@ -457,13 +814,15 @@ test('sayı sorularında seçenekler pozitif', () => {
 });
 
 test('görsel bellek: ezber süresi tam saniye (geri sayım yanıltmasın)', () => {
-  for (let seed = 1; seed <= 10; seed++) {
+  for (let seed = 1; seed <= 50; seed++) {
     for (const d of [1, 2, 3, 4, 5]) {
       const q = generateQuestion(mulberry32(seed), 'memory', d);
-      expect(q.stimulus.type).toBe('memory');
-      if (q.stimulus.type === 'memory') {
+      expect(['memory', 'memoryItems', 'memorySequence', 'memoryPairs']).toContain(q.stimulus.type);
+      if ('memorizeMs' in q.stimulus && q.stimulus.memorizeMs !== undefined) {
         expect(q.stimulus.memorizeMs).toBeGreaterThan(0);
         expect(q.stimulus.memorizeMs % 1000).toBe(0);
+      } else {
+        throw new Error(`memory sorusunda memorizeMs eksik: ${q.variant}`);
       }
     }
   }
@@ -473,7 +832,7 @@ test('görsel benzeşim: görsel ayrım, dönmeyen şekil koruması ve yatay/dik
   for (let seed = 1; seed <= 200; seed++) {
     for (const d of [1, 2, 3, 4, 5]) {
       const q = generateQuestion(mulberry32(seed), 'analogy', d);
-      expect(['analogy', 'overlapAnalogy']).toContain(q.stimulus.type);
+      expect(['analogy', 'overlapAnalogy', 'countAnalogy', 'fillAnalogy']).toContain(q.stimulus.type);
       if (q.stimulus.type !== 'analogy') continue;
 
       const { a, b, c } = q.stimulus;
@@ -503,7 +862,7 @@ test('şifreleme: anahtar 1-9 tekrarsız, zorluk kuralları ve görsel ayrım', 
   for (let seed = 1; seed <= 200; seed++) {
     for (const d of [1, 2, 3, 4, 5]) {
       const q = generateQuestion(mulberry32(seed), 'cipher', d);
-      expect(q.stimulus.type).toBe('cipher');
+      expect(['cipher', 'cipherTable']).toContain(q.stimulus.type);
       if (q.stimulus.type !== 'cipher') continue;
 
       const { key, matchColor, query } = q.stimulus;
@@ -772,7 +1131,7 @@ test('örüntü varyantları: blok şablonları, 90° saat yönü asimetrik dön
     for (const d of [1, 2, 3, 4, 5]) {
       const q = generateQuestion(mulberry32(seed), 'pattern', d);
       if (q.stimulus.type === 'partSequence') {
-        seen.partRemoval++;
+        if (q.variant === 'part-removal') seen.partRemoval++;
         continue;
       }
       if (q.stimulus.type !== 'sequence') continue;
@@ -907,7 +1266,7 @@ test('matris dilimli daire OR varyantı: dilim sayısı, satır rengi, OR kural�
   for (let seed = 1; seed <= 200; seed++) {
     for (const d of [1, 2, 3, 4, 5]) {
       const q = generateQuestion(mulberry32(seed), 'matrix', d);
-      if (q.stimulus.type !== 'sliceMatrix') continue;
+      if (q.stimulus.type !== 'sliceMatrix' || q.variant !== 'slice') continue;
       counts[d]++;
       const { cells } = q.stimulus;
       expect(cells).toHaveLength(9);
@@ -966,7 +1325,7 @@ test('matris dilimli daire OR varyantı: dilim sayısı, satır rengi, OR kural�
 
 test('yeni ve güncellenen üreteçler sabit RNG ile de sonlanır', () => {
   const stuckValues = [0, 0.1, 0.5, 0.99];
-  const skills = ['analogy', 'matrix', 'pattern', 'mirror'] as const;
+  const skills = ['analogy', 'matrix', 'pattern', 'mirror', 'number', 'odd'] as const;
   for (const val of stuckValues) {
     const stuck = () => val;
     for (const skill of skills) {
@@ -977,5 +1336,246 @@ test('yeni ve güncellenen üreteçler sabit RNG ile de sonlanır', () => {
         expect(new Set(q.options.map(choiceVisualKey)).size).toBe(q.options.length);
       }
     }
+  }
+});
+
+test('yeni grup-1 tipleri: number (two-op, interleaved), pattern (count-step), matrix (count-step), odd (direction)', () => {
+  const counts = {
+    twoOp: 0,
+    interleaved: 0,
+    patternCountStep: 0,
+    matrixCountStep: 0,
+    oddDirection: 0,
+  };
+  for (let seed = 1; seed <= 200; seed++) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      const qNum = generateQuestion(mulberry32(seed), 'number', d);
+      if (qNum.variant === 'two-op') counts.twoOp++;
+      if (qNum.variant === 'interleaved') counts.interleaved++;
+
+      const qPat = generateQuestion(mulberry32(seed), 'pattern', d);
+      if (qPat.variant === 'count-step') counts.patternCountStep++;
+
+      const qMat = generateQuestion(mulberry32(seed), 'matrix', d);
+      if (qMat.variant === 'count-step') counts.matrixCountStep++;
+
+      const qOdd = generateQuestion(mulberry32(seed), 'odd', d);
+      if (qOdd.variant === 'direction') counts.oddDirection++;
+    }
+  }
+  expect(counts.twoOp).toBeGreaterThan(0);
+  expect(counts.interleaved).toBeGreaterThan(0);
+  expect(counts.patternCountStep).toBeGreaterThan(0);
+  expect(counts.matrixCountStep).toBeGreaterThan(0);
+  expect(counts.oddDirection).toBeGreaterThan(0);
+});
+
+test('yeni grup-2 tipleri tüm hedeflenen becerilerde üretilir', () => {
+  const seen = new Set<string>();
+  const targets = [
+    ['analogy', 'count'],
+    ['analogy', 'fill'],
+    ['odd', 'fill'],
+    ['odd', 'pair-rule'],
+    ['number', 'table-rule'],
+    ['number', 'number-machine'],
+    ['number', 'shape-number'],
+    ['matrix', 'rotate-step'],
+    ['relation', 'figure-pair'],
+    ['balance', 'equation'],
+    ['cipher', 'table'],
+    ['span', 'marked-cells'],
+    ['span', 'shape-places'],
+    ['span', 'single-place'],
+    ['span', 'lost-place'],
+    ['path', 'route-arrows'],
+    ['path', 'reverse-route'],
+    ['path', 'turns'],
+  ] as const;
+
+  const skills = [...new Set(targets.map(([s]) => s))];
+  for (const skill of skills) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      for (let seed = 1; seed <= 200; seed++) {
+        const q = generateQuestion(mulberry32(seed), skill, d);
+        seen.add(`${skill}:${q.variant}`);
+      }
+    }
+  }
+  for (const [skill, variant] of targets) {
+    expect(seen.has(`${skill}:${variant}`)).toBe(true);
+  }
+});
+
+test('yeni grup-4 (bellek, döndürme, nesne sayma) tipleri üretilir ve sabit RNG ile sonlanır', () => {
+  const seen = new Set<string>();
+  const targets = [
+    ['memory', 'recognize'],
+    ['memory', 'missing-item'],
+    ['memory', 'sequence-recall'],
+    ['memory', 'pair-recall'],
+    ['rotation', 'odd-mirror'],
+    ['rotation', 'rotate-sequence'],
+    ['rotation', 'same-turn'],
+    ['rotation', 'mirror-letter'],
+    ['count', 'objects'],
+  ] as const;
+
+  const skills = [...new Set(targets.map(([s]) => s))];
+  for (const skill of skills) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      for (let seed = 1; seed <= 200; seed++) {
+        const q = generateQuestion(mulberry32(seed), skill, d);
+        seen.add(`${skill}:${q.variant}`);
+      }
+      for (const val of [0, 0.1, 0.5, 0.99]) {
+        const q = generateQuestion(() => val, skill, d);
+        expect(q.options).toHaveLength(4);
+        expect(new Set(q.options.map(choiceVisualKey)).size).toBe(4);
+      }
+    }
+  }
+  for (const [skill, variant] of targets) {
+    expect(seen.has(`${skill}:${variant}`)).toBe(true);
+  }
+});
+
+test('yeni grup-3 (geometrik) tipleri tüm hedeflenen becerilerde üretilir ve sabit RNG ile sonlanır', () => {
+  const seen = new Set<string>();
+  const targets = [
+    ['mirror', 'diagonal'],
+    ['mirror', 'double'],
+    ['mirror', 'clock'],
+    ['mirror', 'text'],
+    ['mirror', 'water'],
+    ['mirror', 'symmetric'],
+    ['fold', 'holes'],
+    ['fold', 'edge-cut'],
+    ['fold', 'transparent'],
+    ['complete', 'jigsaw-square'],
+    ['complete', 'patterned'],
+    ['complete', 'two-pieces'],
+    ['subgrid', 'count-sequence'],
+    ['subgrid', 'same-sequence'],
+    ['negative', 'cutout'],
+    ['negative', 'invert-half'],
+    ['constancy', 'embedded'],
+  ] as const;
+
+  const skills = [...new Set(targets.map(([s]) => s))];
+  for (const skill of skills) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      for (let seed = 1; seed <= 200; seed++) {
+        const q = generateQuestion(mulberry32(seed), skill, d);
+        seen.add(`${skill}:${q.variant}`);
+      }
+      for (const val of [0, 0.1, 0.5, 0.99]) {
+        const q = generateQuestion(() => val, skill, d);
+        expect(q.options).toHaveLength(4);
+        expect(new Set(q.options.map(choiceVisualKey)).size).toBe(4);
+      }
+    }
+  }
+  for (const [skill, variant] of targets) {
+    expect(seen.has(`${skill}:${variant}`)).toBe(true);
+  }
+});
+
+test('3B küp tipleri: üretilir, sabit RNG ile sonlanır ve tek doğrulu', () => {
+  for (const [skill, variant, from] of [['cubenet', 'net-to-cube', 3], ['cubenet', 'rolling', 2], ['rotation', 'cube-block', 3]] as const)
+    for (const d of [1, 2, 3, 4, 5]) {
+      const found = Array.from({ length: 100 }, (_, i) => generateQuestion(mulberry32(i + 1), skill, d)).some((q) => q.variant === variant);
+      expect(found).toBe(d >= from);
+      for (let val = 0; val < 1; val += 0.07) {
+        const q = generateQuestion(() => val, skill, d);
+        expect(new Set(q.options.map(choiceVisualKey)).size).toBe(4);
+        expect(q.options.filter((o) => fits(q, o))).toHaveLength(1);
+      }
+    }
+});
+
+test('küp ailesi: 7 yeni tip üretilir, sabit RNG ile sonlanır', () => {
+  const kinds = { cubes: ['hidden-cubes', 'fill-box', 'color-count', 'neighbors', 'compare'], topview: ['plan-to-model', 'height-map'] } as const;
+  for (const skill of ['cubes', 'topview'] as const)
+    for (const d of [1, 2, 3, 4, 5]) {
+      const seen = new Set<string | undefined>();
+      for (let seed = 1; seed <= 100; seed++) seen.add(generateQuestion(mulberry32(seed), skill, d).variant);
+      for (const v of kinds[skill]) expect(seen).toContain(v);
+      for (let val = 0; val < 1; val += 0.09) {
+        const q = generateQuestion(() => val, skill, d);
+        expect(new Set(q.options.map(choiceVisualKey)).size).toBe(4);
+        expect(q.options.filter((o) => fits(q, o))).toHaveLength(1);
+      }
+    }
+});
+
+test('yeni grup-4 (bellek, döndürme, nesne sayma) tipleri üretilir ve sabit RNG ile sonlanır', () => {
+  const seen = new Set<string>();
+  const targets = [
+    ['memory', 'recognize'],
+    ['memory', 'missing-item'],
+    ['memory', 'sequence-recall'],
+    ['memory', 'pair-recall'],
+    ['rotation', 'odd-mirror'],
+    ['rotation', 'rotate-sequence'],
+    ['rotation', 'same-turn'],
+    ['rotation', 'mirror-letter'],
+    ['count', 'objects'],
+  ] as const;
+
+  const skills = [...new Set(targets.map(([s]) => s))];
+  for (const skill of skills) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      for (let seed = 1; seed <= 200; seed++) {
+        const q = generateQuestion(mulberry32(seed), skill, d);
+        seen.add(`${skill}:${q.variant}`);
+      }
+      for (const val of [0, 0.1, 0.5, 0.99]) {
+        const q = generateQuestion(() => val, skill, d);
+        expect(q.options).toHaveLength(4);
+        expect(new Set(q.options.map(choiceVisualKey)).size).toBe(4);
+      }
+    }
+  }
+  for (const [skill, variant] of targets) {
+    expect(seen.has(`${skill}:${variant}`)).toBe(true);
+  }
+});
+
+test('yeni grup-5 (gizli şifre, fark bulma, döndürme, resim aynası) tipleri üretilir ve sabit RNG ile sonlanır', () => {
+  const seen = new Set<string>();
+  const targets = [
+    ['hidden', 'paint-letter'],
+    ['hidden', 'letter-filter'],
+    ['hidden', 'picture-key'],
+    ['hidden', 'arrow-walk'],
+    ['difference', 'where-changed'],
+    ['difference', 'identical'],
+    ['difference', 'odd-ornament'],
+    ['rotation', 'wheel'],
+    ['rotation', 'tray'],
+    ['rotation', 'object'],
+    ['mirror', 'object'],
+  ] as const;
+
+  const skills = [...new Set(targets.map(([s]) => s))];
+  for (const skill of skills) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      for (let seed = 1; seed <= 200; seed++) {
+        const q = generateQuestion(mulberry32(seed), skill, d);
+        seen.add(`${skill}:${q.variant}`);
+      }
+      for (const val of [0, 0.1, 0.5, 0.99]) {
+        const q = generateQuestion(() => val, skill, d);
+        expect(q.options).toHaveLength(4);
+        const expectedUnique = q.variant === 'odd-ornament' ? 2 : 4;
+        expect(new Set(q.options.map(choiceVisualKey)).size).toBe(expectedUnique);
+        const fitting = q.options.map((o, i) => (fits(q, o) ? i : -1)).filter((i) => i >= 0);
+        expect(fitting).toEqual([q.answerIndex]);
+      }
+    }
+  }
+  for (const [skill, variant] of targets) {
+    expect(seen.has(`${skill}:${variant}`)).toBe(true);
   }
 });

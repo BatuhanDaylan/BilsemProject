@@ -320,6 +320,8 @@ export function describeFoldStimulus(size: number, folds: readonly FoldStep[], p
 }
 
 export function describeFoldPaper(paper: FoldPaper): string {
+  if (paper.cuts) return `${paper.size}x${paper.size} açılmış kağıt, ${paper.cuts.length} kesik kare`;
+  if (paper.activeFold) return `${paper.size}x${paper.size} katlanmış saydam kağıt, ${paper.holes.length} boyalı kutu`;
   return `${paper.size}x${paper.size} açılmış kağıt, ${paper.holes.length} delik`;
 }
 
@@ -363,6 +365,94 @@ export function FoldPaperView({ paper, size }: { paper: FoldPaper; size: number 
   const pad = 8;
   const span = 100 - pad * 2;
   const cell = span / paper.size;
+
+  if (paper.cuts) {
+    const cutSet = new Set(paper.cuts);
+    return (
+      <Svg width={size} height={size} viewBox="0 0 100 100">
+        <Rect
+          x={pad}
+          y={pad}
+          width={span}
+          height={span}
+          rx={4}
+          fill={C.card}
+          stroke={C.border}
+          strokeWidth={1.6}
+          strokeDasharray="3,3"
+        />
+        {Array.from({ length: paper.size * paper.size }, (_, idx) => {
+          const r = Math.floor(idx / paper.size);
+          const c = idx % paper.size;
+          const isCut = cutSet.has(idx);
+          return (
+            <Rect
+              key={idx}
+              x={pad + c * cell + 0.4}
+              y={pad + r * cell + 0.4}
+              width={cell - 0.8}
+              height={cell - 0.8}
+              rx={1.5}
+              fill={isCut ? C.card : C.primarySoft}
+              stroke={isCut ? C.accent : C.primaryDark}
+              strokeWidth={isCut ? 1.1 : 1.2}
+              strokeDasharray={isCut ? '2.5,2' : undefined}
+            />
+          );
+        })}
+      </Svg>
+    );
+  }
+
+  if (paper.activeFold) {
+    const keptPoly = clipPolygon([[0, 0], [1, 0], [1, 1], [0, 1]], FOLD_GEOM[paper.activeFold].keep);
+    const litSet = new Set(paper.holes);
+    return (
+      <Svg width={size} height={size} viewBox="0 0 100 100">
+        <Rect
+          x={PAD}
+          y={PAD}
+          width={SPAN}
+          height={SPAN}
+          rx={3}
+          fill="none"
+          stroke={C.border}
+          strokeWidth={1.5}
+          strokeDasharray="3,3"
+        />
+        {keptPoly.length >= 3 ? (
+          <Polygon
+            points={toPointsStr(keptPoly)}
+            fill={C.surface}
+            stroke={C.text}
+            strokeWidth={2}
+            strokeLinejoin="round"
+          />
+        ) : null}
+        {Array.from({ length: paper.size * paper.size }, (_, idx) => {
+          if (!litSet.has(idx)) return null;
+          const r = Math.floor(idx / paper.size);
+          const c = idx % paper.size;
+          const step = SPAN / paper.size;
+          const inset = Math.max(1.2, step * 0.14);
+          return (
+            <Rect
+              key={idx}
+              x={PAD + c * step + inset}
+              y={PAD + r * step + inset}
+              width={step - inset * 2}
+              height={step - inset * 2}
+              rx={2.5}
+              fill={C.lit}
+              stroke={C.primaryDark}
+              strokeWidth={1.1}
+            />
+          );
+        })}
+      </Svg>
+    );
+  }
+
   const holeR = Math.max(3.2, cell * 0.28);
 
   return (
@@ -393,6 +483,204 @@ export function FoldPaperView({ paper, size }: { paper: FoldPaper; size: number 
         );
       })}
     </Svg>
+  );
+}
+
+function CutPanel({
+  poly,
+  size,
+  cuts,
+  panelSize,
+}: {
+  poly: readonly Pt[];
+  size: number;
+  cuts: readonly number[];
+  panelSize: number;
+}) {
+  const cell = SPAN / size;
+  return (
+    <View style={[styles.panel, styles.punchPanel, { width: panelSize, height: panelSize }]}>
+      <Svg width={panelSize - 10} height={panelSize - 10} viewBox="0 0 100 100">
+        <Rect
+          x={PAD}
+          y={PAD}
+          width={SPAN}
+          height={SPAN}
+          fill="none"
+          stroke={C.border}
+          strokeWidth={1.6}
+          strokeDasharray="3,3"
+        />
+        {poly.length >= 3 ? (
+          <Polygon
+            points={toPointsStr(poly)}
+            fill={C.primarySoft}
+            stroke={C.text}
+            strokeWidth={2.2}
+            strokeLinejoin="round"
+          />
+        ) : null}
+        {cuts.map((idx) => {
+          const r = Math.floor(idx / size);
+          const c = idx % size;
+          return (
+            <Rect
+              key={idx}
+              x={PAD + c * cell + 0.8}
+              y={PAD + r * cell + 0.8}
+              width={cell - 1.6}
+              height={cell - 1.6}
+              rx={1.5}
+              fill={C.card}
+              stroke={C.danger}
+              strokeWidth={1.8}
+              strokeDasharray="3,2"
+            />
+          );
+        })}
+      </Svg>
+    </View>
+  );
+}
+
+export function FoldCutStimulusView({
+  size,
+  folds,
+  cuts,
+}: {
+  size: number;
+  folds: FoldStep[];
+  cuts: number[];
+}) {
+  const { stimW, unit, landscape, height } = useLayout();
+  const panelCount = folds.length + 1;
+  const arrowCount = folds.length;
+  const arrowW = panelCount >= 3 ? 20 : 28;
+  const gap = panelCount >= 3 ? 4 : 8;
+  const maxW = (stimW - arrowCount * arrowW - (panelCount + arrowCount - 1) * gap) / panelCount;
+  const maxH = landscape ? height - 220 : height * 0.34;
+  const panelSize = Math.max(72, Math.min(unit * 1.25, maxW, maxH));
+
+  const stages: Pt[][] = [[[0, 0], [1, 0], [1, 1], [0, 1]]];
+  for (const step of folds) {
+    stages.push(clipPolygon(stages[stages.length - 1], FOLD_GEOM[step].keep));
+  }
+
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${size}x${size} kağıt, ${folds.length} katlama ve ${cuts.length} kesik`}
+      style={[styles.row, { gap }]}
+    >
+      {folds.map((step, i) => (
+        <View key={i} style={[styles.row, { gap }]}>
+          <FoldStepPanel poly={stages[i]} step={step} panelSize={panelSize} />
+          <ArrowIcon width={arrowW} />
+        </View>
+      ))}
+      <CutPanel poly={stages[stages.length - 1]} size={size} cuts={cuts} panelSize={panelSize} />
+    </View>
+  );
+}
+
+export function FoldTransparentStimulusView({
+  size,
+  fold,
+  lit,
+}: {
+  size: number;
+  fold: FoldStep;
+  lit: number[];
+}) {
+  const { stimW, unit, landscape, height } = useLayout();
+  const panelSize = Math.min(stimW, unit * 2.7, landscape ? height - 180 : height * 0.36);
+  const geom = FOLD_GEOM[fold];
+  const full: Pt[] = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const folded = clipPolygon(full, geom.discard);
+  const from = polygonCentroid(folded);
+  const to = geom.reflect(from);
+  const [fx, fy] = toSvgPt(from);
+  const [tx, ty] = toSvgPt(to);
+  const [cx1, cy1] = toSvgPt(geom.crease[0]);
+  const [cx2, cy2] = toSvgPt(geom.crease[1]);
+  const cell = SPAN / size;
+
+  const dx = tx - fx;
+  const dy = ty - fy;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const sx = fx + ux * len * 0.16;
+  const sy = fy + uy * len * 0.16;
+  const ex = tx - ux * len * 0.16;
+  const ey = ty - uy * len * 0.16;
+  const head = 6.5;
+  const px = -uy;
+  const py = ux;
+  const h1x = ex - ux * head + px * (head * 0.65);
+  const h1y = ey - uy * head + py * (head * 0.65);
+  const h2x = ex - ux * head - px * (head * 0.65);
+  const h2y = ey - uy * head - py * (head * 0.65);
+
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${size}x${size} saydam kağıt, ${geom.label}, ${lit.length} işaretli kutu`}
+      style={[styles.panel, { width: panelSize, height: panelSize }]}
+    >
+      <Svg width={panelSize - 12} height={panelSize - 12} viewBox="0 0 100 100">
+        <Rect x={PAD} y={PAD} width={SPAN} height={SPAN} rx={3} fill={C.card} stroke={C.text} strokeWidth={2.2} />
+        {folded.length >= 3 ? (
+          <Polygon points={toPointsStr(folded)} fill={C.accentSoft} opacity={0.55} />
+        ) : null}
+        {Array.from({ length: size - 1 }, (_, i) => {
+          const p = PAD + (i + 1) * cell;
+          return (
+            <G key={i}>
+              <Line x1={p} y1={PAD} x2={p} y2={PAD + SPAN} stroke={C.border} strokeWidth={0.9} />
+              <Line x1={PAD} y1={p} x2={PAD + SPAN} y2={p} stroke={C.border} strokeWidth={0.9} />
+            </G>
+          );
+        })}
+        {lit.map((idx) => {
+          const r = Math.floor(idx / size);
+          const c = idx % size;
+          const inset = Math.max(1.1, cell * 0.14);
+          return (
+            <Rect
+              key={idx}
+              x={PAD + c * cell + inset}
+              y={PAD + r * cell + inset}
+              width={cell - inset * 2}
+              height={cell - inset * 2}
+              rx={2.4}
+              fill={C.lit}
+              stroke={C.primaryDark}
+              strokeWidth={1.1}
+            />
+          );
+        })}
+        <Line
+          x1={cx1}
+          y1={cy1}
+          x2={cx2}
+          y2={cy2}
+          stroke={C.accent}
+          strokeWidth={3}
+          strokeDasharray="5,3"
+          strokeLinecap="round"
+        />
+        <Line x1={sx} y1={sy} x2={ex} y2={ey} stroke={C.accent} strokeWidth={3.2} strokeLinecap="round" />
+        <Polyline
+          points={`${h1x.toFixed(1)},${h1y.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)} ${h2x.toFixed(1)},${h2y.toFixed(1)}`}
+          fill="none"
+          stroke={C.accent}
+          strokeWidth={3.2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    </View>
   );
 }
 

@@ -1,6 +1,16 @@
 import { assemble } from '../generators';
-import { pick, sample } from '../random';
-import type { Question, Rng, SubgridCell, SubgridColor, SubgridPatch, SubgridSymbol } from '../types';
+import { pick, sample, shuffle } from '../random';
+import type {
+  ColorKey,
+  Figure,
+  Question,
+  Rng,
+  ShapeKind,
+  SubgridCell,
+  SubgridColor,
+  SubgridPatch,
+  SubgridSymbol,
+} from '../types';
 
 const PROMPT = 'Hangi parça büyük resimde YOK?';
 
@@ -197,6 +207,11 @@ function fallbackSubgrid(rng: Rng, d: number, cfg: DifficultyConfig): Question {
 /** Desen Tarama: büyük renkli ızgaradaki örtüşen 2×2 pencerelerde bulunmayan parçayı bul. */
 export function generateSubgrid(rng: Rng, d: number): Question {
   const level = Math.max(1, Math.min(5, Math.round(d)));
+
+  const roll = rng();
+  if (roll < 0.28) return generateSubgridCountSequence(rng, level);
+  if (roll < 0.56) return generateSubgridSameSequence(rng, level);
+
   const cfg = DIFFICULTY_CONFIG[level];
 
   for (let tries = 0; tries < 200; tries++) {
@@ -246,4 +261,208 @@ export function generateSubgrid(rng: Rng, d: number): Question {
   }
 
   return fallbackSubgrid(rng, level, cfg);
+}
+
+// --- Diziyi sayma (count-sequence) ve Aynı dizi (same-sequence) -----------
+const SEQ_SHAPES: readonly ShapeKind[] = ['circle', 'square', 'triangle', 'star', 'diamond'];
+const SEQ_COLORS: readonly ColorKey[] = ['red', 'blue', 'green', 'orange', 'purple'];
+const figKey = (f: Figure) => `${f.shape}:${f.color}`;
+const seqKey = (arr: readonly Figure[]) => arr.map(figKey).join('|');
+
+function countSeqInRows(items: readonly Figure[], target: readonly Figure[], perRow: number): number {
+  const tKeys = target.map(figKey);
+  const rows = Math.floor(items.length / perRow);
+  let count = 0;
+  for (let r = 0; r < rows; r++) {
+    const start = r * perRow;
+    for (let c = 0; c <= perRow - target.length; c++) {
+      let ok = true;
+      for (let k = 0; k < target.length; k++) {
+        if (figKey(items[start + c + k]) !== tKeys[k]) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) count++;
+    }
+  }
+  return count;
+}
+
+function countSeqFlat(items: readonly Figure[], target: readonly Figure[]): number {
+  const tKeys = target.map(figKey);
+  let count = 0;
+  for (let i = 0; i <= items.length - target.length; i++) {
+    let ok = true;
+    for (let k = 0; k < target.length; k++) {
+      if (figKey(items[i + k]) !== tKeys[k]) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) count++;
+  }
+  return count;
+}
+
+function generateSubgridCountSequence(rng: Rng, level: number): Question {
+  const targetLen = level <= 2 ? 2 : 3;
+  const rows = level <= 2 ? 2 : level <= 4 ? 3 : 4;
+  const perRow = level === 1 || level === 3 || level === 5 ? 5 : 6;
+  const total = rows * perRow;
+
+  const shapes = sample(rng, SEQ_SHAPES, 4);
+  const colors = sample(rng, SEQ_COLORS, 4);
+  const palette: Figure[] =
+    level >= 4
+      ? [
+          { shape: shapes[0], color: colors[0], rotation: 0 },
+          { shape: shapes[1], color: colors[0], rotation: 0 },
+          { shape: shapes[0], color: colors[1], rotation: 0 },
+          { shape: shapes[1], color: colors[1], rotation: 0 },
+        ]
+      : shapes.map((shape, i) => ({ shape, color: colors[i], rotation: 0 }));
+
+  const target = palette.slice(0, targetLen);
+  const filler = palette[palette.length - 1];
+  const desiredCount = level <= 1 ? 2 : level <= 3 ? 3 : 4;
+
+  let items: Figure[] = Array.from({ length: total }, () => filler);
+  let correct = 0;
+
+  for (let tries = 0; tries < 120; tries++) {
+    const arr: (Figure | null)[] = Array.from({ length: total }, () => null);
+    let placed = 0;
+    const slots: [number, number][] = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c <= perRow - targetLen; c++) slots.push([r, c]);
+    }
+    for (const [r, c] of shuffle(rng, slots)) {
+      if (placed >= desiredCount) break;
+      const start = r * perRow + c;
+      let free = true;
+      for (let k = 0; k < targetLen; k++) {
+        if (arr[start + k] !== null) {
+          free = false;
+          break;
+        }
+      }
+      if (!free) continue;
+      for (let k = 0; k < targetLen; k++) arr[start + k] = target[k];
+      placed++;
+    }
+    const filled: Figure[] = arr.map((x) => x ?? pick(rng, palette));
+    const rc = countSeqInRows(filled, target, perRow);
+    const fc = countSeqFlat(filled, target);
+    if (rc >= 1 && rc <= 6 && rc === fc) {
+      items = filled;
+      correct = rc;
+      break;
+    }
+  }
+
+  // Deterministik yedek (sabit RNG için)
+  if (correct === 0) {
+    items = Array.from({ length: total }, () => filler);
+    for (let k = 0; k < targetLen; k++) items[k] = target[k];
+    for (let k = 0; k < targetLen; k++) items[perRow + k] = target[k];
+    correct = countSeqInRows(items, target, perRow);
+  }
+
+  const raw = [correct - 1, correct + 1, correct + 2, correct - 2, correct + 3];
+  const distractors: number[] = [];
+  for (const v of shuffle(rng, raw)) {
+    if (distractors.length < 3 && v > 0 && v !== correct && !distractors.includes(v)) distractors.push(v);
+  }
+  for (let v = 1; distractors.length < 3; v++) {
+    if (v !== correct && !distractors.includes(v)) distractors.push(v);
+  }
+
+  return assemble(
+    rng,
+    'subgrid',
+    level,
+    'Yukarıdaki dizi tabloda kaç kez geçiyor?',
+    { type: 'subgridCountSeq', target, items, perRow },
+    correct,
+    distractors,
+    (value) => ({ type: 'number', value }),
+    'count-sequence',
+  );
+}
+
+function generateSubgridSameSequence(rng: Rng, level: number): Question {
+  const len = level <= 2 ? 3 : 4;
+  const shapes = sample(rng, SEQ_SHAPES, level >= 4 ? 2 : 4);
+  const colors = sample(rng, SEQ_COLORS, level >= 4 ? 2 : 4);
+
+  const pool: Figure[] = [];
+  if (level <= 2) {
+    for (let i = 0; i < shapes.length; i++) pool.push({ shape: shapes[i], color: colors[i], rotation: 0 });
+  } else {
+    for (const shape of shapes) {
+      for (const color of colors) pool.push({ shape, color, rotation: 0 });
+    }
+  }
+
+  let items: Figure[] = pool.slice(0, len);
+  for (let t = 0; t < 60; t++) {
+    const cand = Array.from({ length: len }, () => pick(rng, pool));
+    const rev = [...cand].reverse();
+    if (new Set(cand.map(figKey)).size >= 2 && seqKey(cand) !== seqKey(rev)) {
+      items = cand;
+      break;
+    }
+  }
+
+  const cands: Figure[][] = [];
+  // Komşu yer değiştirme
+  for (let i = 0; i < len - 1; i++) {
+    if (figKey(items[i]) === figKey(items[i + 1])) continue;
+    const swapped = [...items];
+    [swapped[i], swapped[i + 1]] = [swapped[i + 1], swapped[i]];
+    cands.push(swapped);
+  }
+  // Ters çevirme
+  cands.push([...items].reverse());
+  // Tek öğede renk veya şekil değiştirme
+  for (let i = 0; i < len; i++) {
+    for (const f of pool) {
+      if (figKey(f) === figKey(items[i])) continue;
+      if (f.shape === items[i].shape || f.color === items[i].color) {
+        const next = [...items];
+        next[i] = f;
+        cands.push(next);
+      }
+    }
+  }
+
+  const distractors: Figure[][] = [];
+  const seen = new Set<string>([seqKey(items)]);
+  const tryAdd = (arr: Figure[]) => {
+    if (distractors.length >= 3) return;
+    const k = seqKey(arr);
+    if (seen.has(k)) return;
+    seen.add(k);
+    distractors.push(arr);
+  };
+
+  shuffle(rng, cands).forEach(tryAdd);
+  for (const f of pool) {
+    if (distractors.length >= 3) break;
+    tryAdd([f, ...items.slice(1)]);
+    tryAdd([...items.slice(0, -1), f]);
+  }
+
+  return assemble(
+    rng,
+    'subgrid',
+    level,
+    'Yukarıdaki dizinin tıpatıp aynısı hangisi?',
+    { type: 'subgridSameSeq', items },
+    items,
+    distractors,
+    (figures) => ({ type: 'figures', figures }),
+    'same-sequence',
+  );
 }

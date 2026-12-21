@@ -18,21 +18,81 @@ import {
   PartStripView,
   SliceCircleView,
 } from './FigureView';
-import { CompleteStimulusView } from './stimuli/CompleteView';
-import { SubgridStimulusView } from './stimuli/SubgridView';
+import {
+  CompleteStimulusView,
+  JigsawSquareStimulusView,
+  PatternedSquareStimulusView,
+  TwoPiecesSquareStimulusView,
+} from './stimuli/CompleteView';
+import {
+  SubgridCountSeqStimulusView,
+  SubgridSameSeqStimulusView,
+  SubgridStimulusView,
+} from './stimuli/SubgridView';
 import { ShadowSilhouetteView } from './stimuli/Shadow';
 import { AssembleStimulusView } from './stimuli/AssembleView';
-import { BalanceStimulusView } from './stimuli/BalanceView';
-import { CubesStimulusView } from './stimuli/CubesView';
-import { EmojiAnalogyStimulusView, EmojiSequenceStimulusView } from './stimuli/RelationView';
-import { FoldStimulusView } from './stimuli/FoldView';
+import { BalanceEquationStimulusView, BalanceStimulusView } from './stimuli/BalanceView';
+import { CubesStimulusView, HeightPlanView } from './stimuli/CubesView';
+import {
+  EmojiAnalogyStimulusView,
+  EmojiSequenceStimulusView,
+  FigurePairsStimulusView,
+  StoryStimulusView,
+} from './stimuli/RelationView';
+import { FoldCutStimulusView, FoldStimulusView, FoldTransparentStimulusView } from './stimuli/FoldView';
+import {
+  MirrorClockStimulusView,
+  MirrorGridStimulusView,
+  MirrorSymmetricStimulusView,
+  MirrorTextStimulusView,
+} from './stimuli/MirrorView';
+import { NegativeCutoutStimulusView, NegativeHalfStimulusView } from './stimuli/NegativeView';
 import { ClosureStimulusView } from './stimuli/ClosureView';
 import { PuzzleStimulusView } from './stimuli/PuzzleView';
-import { DifferenceStimulusView, ScaledShapeView, SpanGridView } from './stimuli/NewTypesView';
-import { HiddenStimulusView } from './stimuli/HiddenView';
-import { CountStimulusView } from './stimuli/CountView';
-import { CubeNetStimulusView } from './stimuli/CubeNetView';
-import { PathStimulusView } from './stimuli/PathView';
+import {
+  DifferenceStimulusView,
+  DifferenceWhereStimulusView,
+  OrnamentView,
+  ScaledShapeView,
+  SpanGridView,
+  SpanMarkedView,
+  SpanShapesView,
+} from './stimuli/NewTypesView';
+import {
+  HiddenArrowWalkStimulusView,
+  HiddenLetterFilterStimulusView,
+  HiddenPaintStimulusView,
+  HiddenPictureKeyStimulusView,
+  HiddenStimulusView,
+} from './stimuli/HiddenView';
+import { CountObjectsStimulusView, CountStimulusView } from './stimuli/CountView';
+import {
+  MemoryItemsStimulusView,
+  MemoryPairQueryView,
+  MemoryPairsStimulusView,
+  MemorySequenceStimulusView,
+} from './stimuli/MemoryView';
+import {
+  GridAnalogyStimulusView,
+  GridSequenceStimulusView,
+  ObjectTransformStimulusView,
+  RotationTrayView,
+  RotationWheelStimulusView,
+} from './stimuli/RotationView';
+import { ColorNetView, CubeNetStimulusView, CubeRollView } from './stimuli/CubeNetView';
+import {
+  PathGridView,
+  PathRouteStimulusView,
+  PathStimulusView,
+  PathTurnsStimulusView,
+} from './stimuli/PathView';
+import {
+  CipherTableStimulusView,
+  NumberMachineStimulusView,
+  NumberTableStimulusView,
+  ShapeNumberStimulusView,
+} from './stimuli/NumberExtrasView';
+import { describeOddItem, OddItemView } from './stimuli/Odd';
 import { ReadyStimulusView } from './stimuli/ReadyImageView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 
@@ -152,7 +212,7 @@ export function GridView({ grid, size }: { grid: Grid; size: number }) {
   );
 }
 
-export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
+export function StimulusView({ stimulus, answerPhase = false }: { stimulus: Stimulus; answerPhase?: boolean }) {
   const { stimW, unit, landscape, height } = useLayout();
 
   if (stimulus.type === 'sequence') {
@@ -271,6 +331,114 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
       </View>
     );
   }
+  if (stimulus.type === 'countAnalogy') {
+    const arrowW = 40;
+    const colGap = 12;
+    const rowGap = 14;
+    const maxW = (stimW - arrowW - colGap * 2) / 2;
+    const maxH = ((landscape ? height - 220 : height * 0.38) - rowGap) / 2;
+    const size = Math.max(64, Math.min(unit * 1.15, maxW, maxH));
+    const countCell = (figs: Figure[] | null, i: number) => {
+      if (!figs) return <Cell key={i} size={size} />;
+      const n = figs.length;
+      const perRow = n <= 2 ? n : 2;
+      const figPx = Math.round(size * (n === 1 ? 0.64 : n === 2 ? 0.38 : 0.34));
+      return (
+        <Cell key={i} size={size}>
+          <Rows
+            items={figs}
+            perRow={perRow}
+            gap={3}
+            render={(f, k) => <FigureView key={k} figure={f} size={figPx} />}
+          />
+        </Cell>
+      );
+    };
+    return (
+      <View
+        accessible
+        accessibilityLabel={`Birinci çift: ${stimulus.a.length} ${describeFigure(stimulus.a[0])} değişip ${stimulus.b.length} ${describeFigure(stimulus.b[0])} oluyor. İkinci çift: ${stimulus.c.length} ${describeFigure(stimulus.c[0])} soru işaretine.`}
+        style={[styles.analogyWrap, { gap: rowGap }]}
+      >
+        <View style={[styles.analogyRow, { gap: colGap }]}>
+          {countCell(stimulus.a, 0)}
+          <AnalogyArrow width={arrowW} />
+          {countCell(stimulus.b, 1)}
+        </View>
+        <View style={[styles.analogyRow, { gap: colGap }]}>
+          {countCell(stimulus.c, 2)}
+          <AnalogyArrow width={arrowW} />
+          {countCell(null, 3)}
+        </View>
+      </View>
+    );
+  }
+  if (stimulus.type === 'fillAnalogy') {
+    const arrowW = 40;
+    const colGap = 12;
+    const rowGap = 14;
+    const maxW = (stimW - arrowW - colGap * 2) / 2;
+    const maxH = ((landscape ? height - 220 : height * 0.38) - rowGap) / 2;
+    const size = Math.max(56, Math.min(unit * 1.1, maxW, maxH));
+    const fillCell = (item: typeof stimulus.a | null, i: number) => (
+      <Cell key={i} size={size}>
+        {item ? <OddItemView item={item} size={size * 0.82} /> : undefined}
+      </Cell>
+    );
+    return (
+      <View
+        accessible
+        accessibilityLabel={`Birinci çift: ${describeOddItem(stimulus.a)} değişip ${describeOddItem(stimulus.b)} oluyor. İkinci çift: ${describeOddItem(stimulus.c)} soru işaretine.`}
+        style={[styles.analogyWrap, { gap: rowGap }]}
+      >
+        <View style={[styles.analogyRow, { gap: colGap }]}>
+          {fillCell(stimulus.a, 0)}
+          <AnalogyArrow width={arrowW} />
+          {fillCell(stimulus.b, 1)}
+        </View>
+        <View style={[styles.analogyRow, { gap: colGap }]}>
+          {fillCell(stimulus.c, 2)}
+          <AnalogyArrow width={arrowW} />
+          {fillCell(null, 3)}
+        </View>
+      </View>
+    );
+  }
+  if (stimulus.type === 'numberTable') return <NumberTableStimulusView cells={stimulus.cells} />;
+  if (stimulus.type === 'numberMachine')
+    return <NumberMachineStimulusView examples={stimulus.examples} queryInput={stimulus.queryInput} />;
+  if (stimulus.type === 'shapeNumber')
+    return <ShapeNumberStimulusView examples={stimulus.examples} query={stimulus.query} />;
+  if (stimulus.type === 'cipherTable')
+    return (
+      <CipherTableStimulusView
+        size={stimulus.size}
+        cells={stimulus.cells}
+        example={stimulus.example}
+        query={stimulus.query}
+      />
+    );
+  if (stimulus.type === 'figurePairs') return <FigurePairsStimulusView examples={stimulus.examples} />;
+  if (stimulus.type === 'balanceEquation')
+    return <BalanceEquationStimulusView equations={stimulus.equations} query={stimulus.query} />;
+  if (stimulus.type === 'spanMarked')
+    return <SpanMarkedView grid={stimulus.grid} px={Math.min(stimW, unit * 3.2)} />;
+  if (stimulus.type === 'spanShapes')
+    return <SpanShapesView size={stimulus.size} items={stimulus.items} px={Math.min(stimW, unit * 3.2)} />;
+  if (stimulus.type === 'spanSingle')
+    return (
+      <View style={styles.gridFrame}>
+        <PathGridView
+          size={stimulus.size}
+          cell={stimulus.cell}
+          marker={stimulus.marker}
+          color={stimulus.color}
+          px={Math.min(stimW - 16, unit * 3.0)}
+        />
+      </View>
+    );
+  if (stimulus.type === 'pathRoute') return <PathRouteStimulusView stimulus={stimulus} />;
+  if (stimulus.type === 'pathTurns') return <PathTurnsStimulusView stimulus={stimulus} />;
   if (stimulus.type === 'analogy') {
     const arrowW = 40;
     const colGap = 12;
@@ -427,6 +595,12 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
     const viewSize = Math.min(stimW, unit * 3.1, landscape ? height - 180 : height * 0.38);
     return <SubgridStimulusView size={stimulus.size} cells={stimulus.cells} viewSize={viewSize} />;
   }
+  if (stimulus.type === 'subgridCountSeq') {
+    return <SubgridCountSeqStimulusView target={stimulus.target} items={stimulus.items} perRow={stimulus.perRow} />;
+  }
+  if (stimulus.type === 'subgridSameSeq') {
+    return <SubgridSameSeqStimulusView items={stimulus.items} />;
+  }
   if (stimulus.type === 'complete') {
     const viewSize = Math.min(stimW, unit * 3.0, landscape ? height - 180 : height * 0.38);
     return (
@@ -437,6 +611,32 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
         viewSize={viewSize}
       />
     );
+  }
+  if (stimulus.type === 'jigsawSquare') {
+    const viewSize = Math.min(stimW, unit * 2.9, landscape ? height - 180 : height * 0.36);
+    return (
+      <JigsawSquareStimulusView
+        piece={stimulus.piece}
+        side={stimulus.side}
+        color={stimulus.color}
+        viewSize={viewSize}
+      />
+    );
+  }
+  if (stimulus.type === 'patternedSquare') {
+    const viewSize = Math.min(stimW, unit * 3.0, landscape ? height - 180 : height * 0.38);
+    return (
+      <PatternedSquareStimulusView
+        size={stimulus.size}
+        cells={stimulus.cells}
+        missingTop={stimulus.missingTop}
+        missingLeft={stimulus.missingLeft}
+        viewSize={viewSize}
+      />
+    );
+  }
+  if (stimulus.type === 'twoPiecesSquare') {
+    return <TwoPiecesSquareStimulusView piece={stimulus.piece} />;
   }
   if (stimulus.type === 'odd') return null;
   if (stimulus.type === 'shadow') {
@@ -451,7 +651,15 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
   if (stimulus.type === 'assemble') {
     return <AssembleStimulusView pieces={stimulus.pieces} allowRotation={stimulus.allowRotation} />;
   }
-  if (stimulus.type === 'cubes') return <CubesStimulusView heights={stimulus.heights} />;
+  if (stimulus.type === 'cubes')
+    return <CubesStimulusView heights={stimulus.heights} colors={stimulus.colors} box={stimulus.box} />;
+  if (stimulus.type === 'cubeBlock') return <CubesStimulusView cubes={stimulus.cubes} />;
+  if (stimulus.type === 'colorNet') return <ColorNetView cells={stimulus.cells} />;
+  if (stimulus.type === 'cubeRoll') return <CubeRollView {...stimulus} />;
+  if (stimulus.type === 'heightPlan') return <HeightPlanView heights={stimulus.heights} size={180} />;
+  if (stimulus.type === 'story') {
+    return <StoryStimulusView text={stimulus.text} scene={stimulus.scene} cast={stimulus.cast} things={stimulus.things} />;
+  }
   if (stimulus.type === 'emojiAnalogy') {
     return <EmojiAnalogyStimulusView a={stimulus.a} b={stimulus.b} c={stimulus.c} />;
   }
@@ -460,6 +668,20 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
     return <BalanceStimulusView scales={stimulus.scales} queryLeft={stimulus.queryLeft} />;
   if (stimulus.type === 'fold')
     return <FoldStimulusView size={stimulus.size} folds={stimulus.folds} punches={stimulus.punches} />;
+  if (stimulus.type === 'foldCut')
+    return <FoldCutStimulusView size={stimulus.size} folds={stimulus.folds} cuts={stimulus.cuts} />;
+  if (stimulus.type === 'foldTransparent')
+    return <FoldTransparentStimulusView size={stimulus.size} fold={stimulus.fold} lit={stimulus.lit} />;
+  if (stimulus.type === 'mirrorGrid')
+    return <MirrorGridStimulusView grid={stimulus.grid} axis={stimulus.axis} />;
+  if (stimulus.type === 'mirrorClock')
+    return <MirrorClockStimulusView hour={stimulus.hour} minute={stimulus.minute} />;
+  if (stimulus.type === 'mirrorText') return <MirrorTextStimulusView text={stimulus.text} />;
+  if (stimulus.type === 'mirrorSymmetric') return <MirrorSymmetricStimulusView axis={stimulus.axis} />;
+  if (stimulus.type === 'negativeCutout')
+    return <NegativeCutoutStimulusView size={stimulus.size} cutout={stimulus.cutout} color={stimulus.color} />;
+  if (stimulus.type === 'negativeHalf')
+    return <NegativeHalfStimulusView grid={stimulus.grid} half={stimulus.half} />;
   if (stimulus.type === 'closure') {
     const viewSize = Math.min(stimW, unit * 2.8, landscape ? height - 180 : height * 0.36);
     return <ClosureStimulusView figure={stimulus.figure} masks={stimulus.masks} size={viewSize} />;
@@ -469,9 +691,45 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
     return <PuzzleStimulusView regions={stimulus.regions} targetIndex={stimulus.targetIndex} size={viewSize} />;
   }
   if (stimulus.type === 'hidden') return <HiddenStimulusView stimulus={stimulus} />;
+  if (stimulus.type === 'hiddenPaint') return <HiddenPaintStimulusView stimulus={stimulus} />;
+  if (stimulus.type === 'hiddenLetterFilter') return <HiddenLetterFilterStimulusView stimulus={stimulus} />;
+  if (stimulus.type === 'hiddenPictureKey') return <HiddenPictureKeyStimulusView stimulus={stimulus} />;
+  if (stimulus.type === 'hiddenArrowWalk') return <HiddenArrowWalkStimulusView stimulus={stimulus} />;
   if (stimulus.type === 'count') return <CountStimulusView stimulus={stimulus} />;
+  if (stimulus.type === 'countObjects') return <CountObjectsStimulusView stimulus={stimulus} />;
+  if (stimulus.type === 'memoryItems') {
+    const items = answerPhase && stimulus.after ? stimulus.after : stimulus.items;
+    return <MemoryItemsStimulusView items={items} />;
+  }
+  if (stimulus.type === 'memorySequence') return <MemorySequenceStimulusView items={stimulus.items} />;
+  if (stimulus.type === 'memoryPairs') {
+    return answerPhase ? (
+      <MemoryPairQueryView query={stimulus.query} />
+    ) : (
+      <MemoryPairsStimulusView pairs={stimulus.pairs} />
+    );
+  }
+  if (stimulus.type === 'gridSequence') return <GridSequenceStimulusView items={stimulus.items} />;
+  if (stimulus.type === 'gridAnalogy')
+    return <GridAnalogyStimulusView a={stimulus.a} b={stimulus.b} c={stimulus.c} />;
+  if (stimulus.type === 'rotationWheel')
+    return (
+      <RotationWheelStimulusView
+        slices={stimulus.slices}
+        direction={stimulus.direction}
+        steps={stimulus.steps}
+      />
+    );
+  if (stimulus.type === 'rotationTray')
+    return <RotationTrayView items={stimulus.items} size={Math.min(200, stimW - 36)} />;
+  if (stimulus.type === 'objectTransform')
+    return <ObjectTransformStimulusView item={stimulus.item} mirrorLine={stimulus.mirrorLine} />;
   if (stimulus.type === 'difference') return <DifferenceStimulusView {...stimulus} />;
-  if (stimulus.type === 'constancy') return <ScaledShapeView cells={stimulus.cells} scale={1} px={Math.min(stimW, unit * 2.8)} />;
+  if (stimulus.type === 'differenceWhere') return <DifferenceWhereStimulusView {...stimulus} />;
+  if (stimulus.type === 'ornament')
+    return <OrnamentView items={stimulus.items} size={Math.min(168, unit * 2.1)} framed />;
+  if (stimulus.type === 'constancy' || stimulus.type === 'constancyEmbedded')
+    return <ScaledShapeView cells={stimulus.cells} scale={1} px={Math.min(stimW, unit * 2.8)} />;
   if (stimulus.type === 'span') return <SpanGridView size={stimulus.size} order={stimulus.order} px={Math.min(stimW, unit * 3.2)} />;
   if (stimulus.type === 'cubeNet') return <CubeNetStimulusView stimulus={stimulus} />;
   if (stimulus.type === 'path') return <PathStimulusView stimulus={stimulus} />;

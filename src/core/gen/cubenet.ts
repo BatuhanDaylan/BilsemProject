@@ -1,4 +1,5 @@
 import { assemble } from '../generators';
+import { generateNetToCube, generateRollingCube } from './cube3d';
 import { pick, randInt, sample, shuffle } from '../random';
 import type {
   CubeFaceColor,
@@ -76,7 +77,7 @@ export const INVALID_TRICKY: readonly Poly6[] = [
   [[0, 0], [0, 1], [1, 1], [2, 0], [2, 1], [3, 0]], // S-kıvrım
 ];
 
-function transformPoly(poly: Poly6, rot: number, flip: boolean): [number, number][] {
+export function transformPoly(poly: Poly6, rot: number, flip: boolean): [number, number][] {
   let pts: [number, number][] = poly.map(([r, c]) => [r, flip ? -c : c]);
   for (let k = 0; k < rot; k++) {
     pts = pts.map(([r, c]) => [c, -r]);
@@ -217,9 +218,12 @@ function generateOpposite(rng: Rng, d: number): Question {
   );
 }
 
-/** Küp Açınımı: d1-3 geçerli açınım bulma (valid-net), d3-5 karşı yüz bulma (opposite). */
+/** Küp Açınımı: d1-3 geçerli açınım, d2-5 yuvarlanan küp, d3-5 karşı yüz ve açınımdan küpe. */
 export function generateCubenet(rng: Rng, d: number): Question {
   const level = Math.max(1, Math.min(5, Math.round(d)));
+  const roll = rng();
+  if (level >= 2 && roll < 0.3) return generateRollingCube(rng, level);
+  if (level >= 3 && roll < 0.6) return generateNetToCube(rng, level);
   if (level <= 2) return generateValidNet(rng, level);
   if (level === 3) return rng() < 0.5 ? generateValidNet(rng, level) : generateOpposite(rng, level);
   return generateOpposite(rng, level);

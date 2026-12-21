@@ -81,7 +81,7 @@ export async function pushProfile(childId: string, profile: Profile): Promise<vo
 export async function fetchBank(): Promise<BankQuestion[]> {
   const { data, error } = await supabase
     .from('questions')
-    .select('id, skill, difficulty, instruction, content, options, answer_index, explanation');
+    .select('id, skill, difficulty, instruction, content, options, answer_index, explanation, pictures');
   if (error) throw error;
   return data.flatMap((row) => {
     const v = validateBankItem({ ...row, answerIndex: row.answer_index }, row.skill);

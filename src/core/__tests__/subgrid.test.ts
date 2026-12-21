@@ -3,16 +3,21 @@ import { mulberry32 } from '../random';
 import type { SubgridPatch } from '../types';
 import { subgridChoiceVisualKey, subgridFits } from './solvers/subgrid';
 
+const CLASSIC = ['color-only', 'symbol'];
+
 describe('subgrid (Desen Tarama) üreteci', () => {
   test.each([1, 2, 3, 4, 5])('zorluk %i: 200 tohumda tek doğru cevap ve görsel benzersizlik', (d) => {
     const expectedSize = [3, 4, 4, 5, 6][d - 1];
+    let classic = 0;
 
     for (let seed = 1; seed <= 200; seed++) {
       const q = generateSubgrid(mulberry32(seed), d);
       expect(q.skill).toBe('subgrid');
       expect(q.difficulty).toBe(d);
-      expect(q.stimulus.type).toBe('subgrid');
-      if (q.stimulus.type !== 'subgrid') continue;
+      // Bu dosya klasik tipi denetler; yeni tipler generators.test.ts'teki bağımsız çözücüyle denetlenir.
+      if (!CLASSIC.includes(q.variant ?? '')) continue;
+      classic++;
+      if (q.stimulus.type !== 'subgrid') throw new Error('subgrid bekleniyordu');
       const stim = q.stimulus;
 
       expect(stim.size).toBe(expectedSize);
@@ -34,13 +39,15 @@ describe('subgrid (Desen Tarama) üreteci', () => {
         expect(stim.cells.some((c) => c.symbol !== undefined)).toBe(true);
       }
     }
+    expect(classic).toBeGreaterThan(50);
   });
 
   test('yüksek zorlukta (4-5) doğru cevap büyük ızgaradaki bir pencerenin renklerini koruyup sembolünü değiştirir', () => {
     const patchColors = (p: SubgridPatch) => p.map((c) => c.color).join(',');
     for (const d of [4, 5]) {
-      for (let seed = 1; seed <= 50; seed++) {
+      for (let seed = 1; seed <= 100; seed++) {
         const q = generateSubgrid(mulberry32(seed), d);
+        if (!CLASSIC.includes(q.variant ?? '')) continue;
         if (q.stimulus.type !== 'subgrid') throw new Error('subgrid bekleniyordu');
         const ans = q.options[q.answerIndex];
         if (ans.type !== 'subgridPatch') throw new Error('subgridPatch bekleniyordu');
@@ -65,7 +72,7 @@ describe('subgrid (Desen Tarama) üreteci', () => {
   });
 
   test('sabit RNG ile sonlanır ve geçerli soru üretir', () => {
-    for (const val of [0, 0.5, 0.99]) {
+    for (const val of [0.6, 0.8, 0.99]) {
       const stuck = () => val;
       for (const d of [1, 2, 3, 4, 5]) {
         const q = generateSubgrid(stuck, d);

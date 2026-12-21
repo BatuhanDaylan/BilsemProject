@@ -13,6 +13,8 @@ const SUPER_TAGS: readonly EmojiOddTag[] = ['bird', 'vehicle', 'stationery', 'cl
 function choiceKey(choice: Choice): string {
   if (choice.type === 'oddItem') return oddChoiceVisualKey(choice.item);
   if (choice.type === 'emoji') return relationChoiceVisualKey(choice.item);
+  if (choice.type === 'figures')
+    return `figures:${choice.figures.map((f) => `${f.shape}:${f.color}:${f.rotation}`).join('|')}`;
   throw new Error(`Beklenmeyen odd seçeneği: ${choice.type}`);
 }
 
@@ -38,16 +40,19 @@ describe('odd (Farklı Olanı Bul) üreteci', () => {
     let d1Color = 0;
     let d2Dots = 0;
     let d2Sides = 0;
+    let d2Direction = 0;
     let d3Mirror = 0;
+    let d3Direction = 0;
     let d4DotsSides = 0;
     let d4Inner = 0;
     let d5DotsSides = 0;
     let d5Inner = 0;
     let d5Mirror = 0;
+    let d5Direction = 0;
     const emojiCounts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
 
     const oddItemsOf = (q: ReturnType<typeof generateOdd>): OddItem[] | null => {
-      if (q.options.some((o) => o.type === 'emoji')) return null;
+      if (q.options.some((o) => o.type === 'emoji' || o.type === 'figures')) return null;
       return q.options.map((o) => {
         if (o.type !== 'oddItem') throw new Error('oddItem bekleniyordu');
         return o.item;
@@ -74,20 +79,28 @@ describe('odd (Farklı Olanı Bul) üreteci', () => {
         }
 
         const items = oddItemsOf(q);
-        if (!items) continue;
+        if (!items || q.variant === 'fill') continue;
 
         if (d === 1) {
           if (new Set(items.map((x) => x.shape)).size === 2) d1Shape++;
           if (new Set(items.map((x) => x.color)).size === 2) d1Color++;
         } else if (d === 2) {
-          if (items.some((x) => x.dots > 0)) d2Dots++;
+          if (q.variant === 'direction') {
+            expect(new Set(items.map((x) => x.rotation)).size).toBe(2);
+            d2Direction++;
+          } else if (items.some((x) => x.dots > 0)) d2Dots++;
           else d2Sides++;
         } else if (d === 3) {
-          expect(ODD_CHIRAL_SHAPES).toContain(items[0].shape);
-          expect(items.filter((x) => x.mirrored).length === 1 || items.filter((x) => !x.mirrored).length === 1).toBe(
-            true,
-          );
-          d3Mirror++;
+          if (q.variant === 'direction') {
+            expect(new Set(items.map((x) => x.rotation)).size).toBe(2);
+            d3Direction++;
+          } else {
+            expect(ODD_CHIRAL_SHAPES).toContain(items[0].shape);
+            expect(items.filter((x) => x.mirrored).length === 1 || items.filter((x) => !x.mirrored).length === 1).toBe(
+              true,
+            );
+            d3Mirror++;
+          }
         } else if (d === 4) {
           if (items.some((x) => x.dots > 0)) {
             d4DotsSides++;
@@ -97,7 +110,10 @@ describe('odd (Farklı Olanı Bul) üreteci', () => {
             expect(items.filter((x) => x.innerShape === x.shape)).toHaveLength(3);
           }
         } else {
-          if (items.some((x) => x.dots > 0)) {
+          if (q.variant === 'direction') {
+            expect(new Set(items.map((x) => x.rotation)).size).toBe(2);
+            d5Direction++;
+          } else if (items.some((x) => x.dots > 0)) {
             d5DotsSides++;
             expect(items.filter((x) => ODD_POLYGON_SIDES[x.shape] === x.dots)).toHaveLength(4);
           } else if (items.some((x) => x.innerShape !== undefined)) {
@@ -115,12 +131,15 @@ describe('odd (Farklı Olanı Bul) üreteci', () => {
     expect(d1Color).toBeGreaterThan(0);
     expect(d2Dots).toBeGreaterThan(0);
     expect(d2Sides).toBeGreaterThan(0);
+    expect(d2Direction).toBeGreaterThan(0);
     expect(d3Mirror).toBeGreaterThan(0);
+    expect(d3Direction).toBeGreaterThan(0);
     expect(d4DotsSides).toBeGreaterThan(0);
     expect(d4Inner).toBeGreaterThan(0);
     expect(d5DotsSides).toBeGreaterThan(0);
     expect(d5Inner).toBeGreaterThan(0);
     expect(d5Mirror).toBeGreaterThan(0);
+    expect(d5Direction).toBeGreaterThan(0);
     for (const d of [1, 2, 3, 4, 5]) expect(emojiCounts[d]).toBeGreaterThan(0);
   });
 

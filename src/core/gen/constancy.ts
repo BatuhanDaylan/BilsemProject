@@ -1,5 +1,5 @@
-import { pick, shuffle } from '../random';
-import type { Cell, Question, Rng } from '../types';
+import { pick, randInt, shuffle } from '../random';
+import type { Cell, Grid, Question, Rng } from '../types';
 import { assemble } from '../generators';
 
 /**
@@ -31,9 +31,17 @@ function connected(cells: Cell[]): boolean {
 
 function grow(rng: Rng, m: number): Cell[] {
   const cells: Cell[] = [[0, 0]];
-  while (cells.length < m) {
-    const nb = pick(rng, neighbors(pick(rng, cells)));
-    if (!has(cells, nb)) cells.push(nb);
+  // Rastgele komşu dolu çıkarsa tekrar dene; şanssız/bozuk RNG'de sonsuz dönmesin diye 20 denemeden sonra ilk boş
+  // komşuyu sırayla al (şekil her durumda m hücreye ulaşır).
+  for (let tries = 0; cells.length < m; tries++) {
+    const nb =
+      tries < 20
+        ? pick(rng, neighbors(pick(rng, cells)))
+        : cells.flatMap((c) => neighbors(c)).find((n) => !has(cells, n))!;
+    if (!has(cells, nb)) {
+      cells.push(nb);
+      tries = 0;
+    }
   }
   return norm(cells);
 }
@@ -41,6 +49,8 @@ function grow(rng: Rng, m: number): Cell[] {
 const chiral = (cells: Cell[]) => !rotKeys(cells).includes(key(mirror(cells)));
 
 export function generateConstancy(rng: Rng, d: number): Question {
+  if (rng() < 0.4) return generateConstancyEmbedded(rng, d);
+
   const m = SIZE[d - 1];
   let target: Cell[] = [[0, 0], [1, 0], [2, 0], [2, 1]]; // L: kiral yedek
   for (let t = 0; t < 200; t++) {
@@ -72,6 +82,20 @@ export function generateConstancy(rng: Rng, d: number): Question {
     seen.add(k);
     pool.push(option);
   }
+  // Yedek (şanssız/bozuk RNG): kare taşımalarını sırayla dene; seçenek sayısı her durumda 4 olsun.
+  for (const from of target) {
+    const rest = target.filter((c) => c !== from);
+    for (const to of rest.flatMap(neighbors)) {
+      if (pool.length >= 3) break;
+      if (has(target, to)) continue;
+      const cells = [...rest, to];
+      if (!connected(cells) || targetKeys.has(key(cells))) continue;
+      const k = key(cells) + scales[0];
+      if (seen.has(k)) continue;
+      seen.add(k);
+      pool.push({ cells: norm(cells), scale: scales[0] });
+    }
+  }
   // Yönerge tipe göre: doğru seçenek küçültülmüş de olabilir; d≤2'de dönme yok.
   const ask = d <= 2
     ? 'Hangisi aynı şeklin büyütülmüş ya da küçültülmüş hâli?'
@@ -79,4 +103,115 @@ export function generateConstancy(rng: Rng, d: number): Question {
   return assemble(rng, 'constancy', d, ask,
     { type: 'constancy', cells: target }, correct, shuffle(rng, pool), (o) => ({ type: 'scaledShape', ...o }),
     d <= 2 ? 'scale' : 'scale-rotate');
+}
+
+// --- Gizlenmiş şekil (embedded) -------------------------------------------
+function containsShapeTranslated(grid: Grid, shape: readonly Cell[]): boolean {
+  const set = new Set(grid.lit);
+  const n = grid.size;
+  const maxR = Math.max(...shape.map(([r]) => r));
+  const maxC = Math.max(...shape.map(([, c]) => c));
+  for (let dr = 0; dr <= n - 1 - maxR; dr++) {
+    for (let dc = 0; dc <= n - 1 - maxC; dc++) {
+      if (shape.every(([r, c]) => set.has((r + dr) * n + (c + dc)))) return true;
+    }
+  }
+  return false;
+}
+
+function allOrientations(cells: Cell[]): Cell[][] {
+  const out: Cell[][] = [];
+  const seen = new Set<string>();
+  for (const base of [cells, mirror(cells)]) {
+    for (let k = 0; k < 4; k++) {
+      const n = norm(rotN(base, k));
+      const kStr = key(n);
+      if (!seen.has(kStr)) {
+        seen.add(kStr);
+        out.push(n);
+      }
+    }
+  }
+  return out;
+}
+
+function containsAnyOrientation(grid: Grid, orientations: readonly Cell[][]): boolean {
+  return orientations.some((o) => containsShapeTranslated(grid, o));
+}
+
+/** Rastgele kutuları sırayla yakar; `ok` bozulacaksa o kutuyu atlar. total'e ulaşamazsa eksik döner. */
+function fillGrid(rng: Rng, size: number, seed: readonly number[], total: number, ok: (g: Grid) => boolean): Grid {
+  let lit = [...seed];
+  for (const idx of shuffle(rng, Array.from({ length: size * size }, (_, i) => i))) {
+    if (lit.length >= total) break;
+    if (lit.includes(idx)) continue;
+    const next = [...lit, idx].sort((a, b) => a - b);
+    if (ok({ size, lit: next })) lit = next;
+  }
+  return { size, lit: lit.sort((a, b) => a - b) };
+}
+
+function generateConstancyEmbedded(rng: Rng, d: number): Question {
+  const gridSize = d <= 3 ? 4 : 5;
+  const targetLen = d <= 2 ? 4 : d <= 4 ? 5 : 6;
+  const totalLit = [6, 7, 8, 10, 11][Math.max(0, Math.min(4, d - 1))];
+
+  // Hedef şekil: ızgaraya rahat sığan, kiral (mümkünse) bağlantılı şekil
+  let target: Cell[] = [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [2, 1],
+  ];
+  for (let t = 0; t < 200; t++) {
+    const cand = grow(rng, targetLen);
+    const maxR = Math.max(...cand.map(([r]) => r));
+    const maxC = Math.max(...cand.map(([, c]) => c));
+    if (maxR < gridSize && maxC < gridSize && chiral(cand)) {
+      target = cand;
+      break;
+    }
+  }
+
+  const orientations = allOrientations(target);
+  const maxR = Math.max(...target.map(([r]) => r));
+  const maxC = Math.max(...target.map(([, c]) => c));
+  const dr = randInt(rng, 0, gridSize - 1 - maxR);
+  const dc = randInt(rng, 0, gridSize - 1 - maxC);
+  const placed = target.map(([r, c]) => (r + dr) * gridSize + (c + dc));
+  const correct = fillGrid(rng, gridSize, placed, totalLit, () => true);
+
+  const gKey = (g: Grid) => `${g.size}:${g.lit.join(',')}`;
+  const seen = new Set<string>([gKey(correct)]);
+  const distractors: Grid[] = [];
+
+  const tryAdd = (g: Grid) => {
+    if (distractors.length >= 3) return;
+    const k = gKey(g);
+    if (seen.has(k)) return;
+    if (containsAnyOrientation(g, orientations)) return;
+    seen.add(k);
+    distractors.push(g);
+  };
+
+  // Çeldiriciler doğruyla AYNI sayıda kutu taşır (sayıdan belli olmasın) ama şekli hiçbir yönde içermez.
+  const free = (g: Grid) => !containsAnyOrientation(g, orientations);
+  for (let t = 0; distractors.length < 3 && t < 300; t++) {
+    const g = fillGrid(rng, gridSize, [], totalLit, free);
+    if (g.lit.length === totalLit) tryAdd(g);
+  }
+  // Yedek (sabit RNG): başlangıç kutusunu gezdir, eksik kutu sayısını kabul et.
+  for (let i = 0; distractors.length < 3 && i < gridSize * gridSize; i++) tryAdd(fillGrid(rng, gridSize, [i], totalLit, free));
+
+  return assemble(
+    rng,
+    'constancy',
+    d,
+    'Bu şekil hangi kutunun içinde gizlidir?',
+    { type: 'constancyEmbedded', cells: target },
+    correct,
+    distractors,
+    (grid) => ({ type: 'grid', grid }),
+    'embedded',
+  );
 }

@@ -1,8 +1,10 @@
-import { pick, randInt, shuffle } from '../random';
-import type { Choice, ColorKey, CountSegment, CountTarget, Question, Rng } from '../types';
+import { pick, randInt, sample, shuffle } from '../random';
+import type { Choice, ColorKey, CountSegment, CountTarget, EmojiItem, Question, Rng } from '../types';
+import { PICTURE_POOL } from './picturePool';
 
 const ASK_SQUARES = 'Resimde kaç tane kare var?';
 const ASK_TRIANGLES = 'Resimde kaç tane üçgen var?';
+const ASK_OBJECTS = 'Bu resimden kaç tane var?';
 
 const COLORS: readonly ColorKey[] = ['blue', 'purple', 'green', 'red', 'orange'];
 
@@ -386,8 +388,55 @@ function pickCountDistractors(rng: Rng, total: number): number[] {
   return [start, start + 1, start + 2, start + 3].filter((v) => v !== total);
 }
 
+function generateCountObjects(rng: Rng, level: number): Question {
+  const cfg = [
+    { rows: 3, cols: 3, kinds: 2, min: 3, max: 5 },
+    { rows: 3, cols: 4, kinds: 3, min: 3, max: 6 },
+    { rows: 4, cols: 4, kinds: 3, min: 4, max: 7 },
+    { rows: 4, cols: 4, kinds: 4, min: 4, max: 8 },
+    { rows: 4, cols: 5, kinds: 4, min: 5, max: 9 },
+  ][level - 1];
+
+  const totalCells = cfg.rows * cfg.cols;
+  const chosen = sample(rng, PICTURE_POOL, cfg.kinds);
+  const target = chosen[0];
+  const others = chosen.slice(1);
+  const targetCount = randInt(rng, cfg.min, cfg.max);
+
+  const items: EmojiItem[] = Array.from({ length: targetCount }, () => target);
+  const restCount = totalCells - targetCount;
+  for (let i = 0; i < restCount; i++) {
+    items.push(others[i % others.length]);
+  }
+  const mixed = shuffle(rng, items);
+  const jitter = () => Math.round((rng() * 0.32 - 0.16) * 100) / 100;
+  const cells = mixed.map((item) => ({ item, dx: jitter(), dy: jitter() }));
+
+  // ±1, ±2 şıkları: targetCount >= 3 olduğundan tüm adaylar pozitif.
+  const distractors = sample(rng, [targetCount - 2, targetCount - 1, targetCount + 1, targetCount + 2], 3);
+  const options = shuffle(rng, [targetCount, ...distractors]);
+
+  return {
+    id: `count-${level}-${Math.floor(rng() * 1e9)}`,
+    skill: 'count',
+    difficulty: level,
+    prompt: ASK_OBJECTS,
+    stimulus: {
+      type: 'countObjects',
+      target,
+      rows: cfg.rows,
+      cols: cfg.cols,
+      cells,
+    },
+    options: options.map((value): Choice => ({ type: 'number', value })),
+    answerIndex: options.indexOf(targetCount),
+    variant: 'objects',
+  };
+}
+
 export function generateCount(rng: Rng, d: number): Question {
   const level = Math.max(1, Math.min(5, Math.round(d)));
+  if (rng() < 0.35) return generateCountObjects(rng, level);
   const fig = sampleFigure(rng, level);
   const color = pick(rng, COLORS);
   const distractors = pickCountDistractors(rng, fig.count);

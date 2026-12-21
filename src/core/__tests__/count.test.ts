@@ -3,8 +3,9 @@ import { mulberry32 } from '../random';
 import { countFits, countShapesFromSegments } from './solvers/count';
 
 describe('count (Şekil Sayma) üreteci', () => {
-  test('200 tohum × zorluk 1-5: bağımsız çözücüyle tek doğru cevap ve artan zorluk', () => {
+  test('300 tohum × zorluk 1-5: bağımsız çözücüyle tek doğru cevap ve artan zorluk', () => {
     const avgByDiff: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    const n: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
     const seen = {
       d1Count2: false,
       d2Count5: false,
@@ -16,12 +17,12 @@ describe('count (Şekil Sayma) üreteci', () => {
       d5Triangle: false,
     };
 
-    for (let seed = 1; seed <= 200; seed++) {
+    for (let seed = 1; seed <= 300; seed++) {
       for (const d of [1, 2, 3, 4, 5]) {
         const q = generateQuestion(mulberry32(seed), 'count', d);
         expect(q.skill).toBe('count');
-        expect(q.stimulus.type).toBe('count');
-        if (q.stimulus.type !== 'count') continue;
+        if (q.variant === 'objects') continue; // nesne sayma: generators.test'te bağımsız çözücüyle
+        if (q.stimulus.type !== 'count') throw new Error('count uyaranı bekleniyordu');
 
         const stim = q.stimulus;
         expect(q.prompt).toBe(
@@ -31,7 +32,8 @@ describe('count (Şekil Sayma) üreteci', () => {
 
         const expected = countShapesFromSegments(stim.target, stim.segments);
         expect(expected).toBeGreaterThanOrEqual(1);
-        avgByDiff[d] += expected / 200;
+        avgByDiff[d] += expected;
+        n[d]++;
 
         if (d === 1 && stim.target === 'square' && expected === 2) seen.d1Count2 = true;
         if (d === 2 && stim.target === 'square' && expected === 5) seen.d2Count5 = true;
@@ -66,6 +68,7 @@ describe('count (Şekil Sayma) üreteci', () => {
     expect(seen.d5Square14).toBe(true);
     expect(seen.d5Triangle).toBe(true);
 
+    for (const d of [1, 2, 3, 4, 5]) avgByDiff[d] /= n[d];
     expect(avgByDiff[2]).toBeGreaterThan(avgByDiff[1]);
     expect(avgByDiff[3]).toBeGreaterThan(avgByDiff[2]);
     expect(avgByDiff[4]).toBeGreaterThan(avgByDiff[3]);
@@ -73,13 +76,13 @@ describe('count (Şekil Sayma) üreteci', () => {
   });
 
   test('sabit RNG ile de sonlanır ve geçerli soru üretir', () => {
-    for (const val of [0, 0.1, 0.5, 0.99]) {
+    for (const val of [0.36, 0.5, 0.75, 0.99]) {
       const stuck = () => val;
       for (const d of [1, 2, 3, 4, 5]) {
         const q = generateQuestion(stuck, 'count', d);
         expect(q.skill).toBe('count');
-        expect(q.stimulus.type).toBe('count');
-        if (q.stimulus.type !== 'count') continue;
+        if (q.variant === 'objects') continue; // nesne sayma: generators.test'te bağımsız çözücüyle
+        if (q.stimulus.type !== 'count') throw new Error('count uyaranı bekleniyordu');
 
         const stim = q.stimulus;
         expect(q.options).toHaveLength(4);

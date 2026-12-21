@@ -66,7 +66,7 @@ describe('çeldirici ve zorluk kalitesi (generators.ts)', () => {
   test.each([1, 2, 3, 4, 5])('1. sayı örüntüsü (d=%i): gösterilen terim yok ve ≥2 çeldirici doğru yönde', (d) => {
     for (let seed = 1; seed <= 200; seed++) {
       const q = generateQuestion(mulberry32(seed), 'number', d);
-      expect(q.stimulus.type).toBe('numbers');
+      expect(['numbers', 'numberTable', 'numberMachine', 'shapeNumber']).toContain(q.stimulus.type);
       if (q.stimulus.type !== 'numbers') continue;
 
       const items = q.stimulus.items;
@@ -153,7 +153,7 @@ describe('çeldirici ve zorluk kalitesi (generators.ts)', () => {
   test.each([1, 2, 3, 4, 5])('4. döndürme grid-rotate (d=%i): tüm seçenekler aynı kare sayısı ve 4-bağlı', (d) => {
     for (let seed = 1; seed <= 200; seed++) {
       const q = generateQuestion(mulberry32(seed), 'rotation', d);
-      expect(q.variant).toBe('grid-rotate');
+      if (q.variant !== 'grid-rotate') continue; // diğer döndürme tipleri generators.test'te çözücüyle denetlenir
       expect(q.stimulus.type).toBe('shape');
       if (q.stimulus.type !== 'shape') continue;
 

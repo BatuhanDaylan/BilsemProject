@@ -1,7 +1,8 @@
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, G, Path, Polygon, Rect } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 
 import type {
+  ColorCube,
   CubeFaceColor,
   CubeFaceSymbol,
   CubeNetCell,
@@ -231,6 +232,109 @@ export function CubeNetStimulusView({
               <G transform={`translate(${cx} ${cy}) scale(0.86)`}>
                 <SymbolGlyph symbol={cell.face.symbol} />
               </G>
+            </G>
+          );
+        })}
+      </Svg>
+    </View>
+  );
+}
+
+export const describeColorCube = (cube: ColorCube) =>
+  `Üstü ${COLOR_NAMES[cube.top]}, solu ${COLOR_NAMES[cube.left]}, sağı ${COLOR_NAMES[cube.right]} küp`;
+
+/** Köşesinden görünen renkli küp; merkez (0,0) = üst yüzün ortası, yarı genişlik 44. */
+function ColorCubeShape({ cube }: { cube: ColorCube }) {
+  const faces = [
+    [cube.top, '0,-24 44,0 0,24 -44,0'],
+    [cube.left, '-44,0 0,24 0,72 -44,48'],
+    [cube.right, '44,0 44,48 0,72 0,24'],
+  ] as const;
+  return (
+    <G>
+      {faces.map(([color, points]) => (
+        <Polygon key={points} points={points} fill={FACE_HEX[color]} stroke={C.text} strokeWidth={2.4} strokeLinejoin="round" />
+      ))}
+    </G>
+  );
+}
+
+export function ColorCubeView({ cube, size }: { cube: ColorCube; size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="-52 -30 104 108">
+      <ColorCubeShape cube={cube} />
+    </Svg>
+  );
+}
+
+/** Açınımdan küpe: yüzleri düz renkli açınım (renkli taraf dışta kalır). */
+export function ColorNetView({ cells }: { cells: { row: number; col: number; color: CubeFaceColor }[] }) {
+  const { unit } = useLayout();
+  const rows = Math.max(...cells.map((c) => c.row)) + 1;
+  const cols = Math.max(...cells.map((c) => c.col)) + 1;
+  const px = Math.max(34, Math.min(54, unit * 0.6));
+  return (
+    <View accessible accessibilityLabel={`Küp açınımı: ${cells.map((c) => COLOR_NAMES[c.color]).join(', ')}`} style={styles.frame}>
+      <Svg width={cols * px} height={rows * px} viewBox={`-3 -3 ${cols * 100 + 6} ${rows * 100 + 6}`}>
+        {cells.map((c) => (
+          <Rect key={`${c.row}-${c.col}`} x={c.col * 100} y={c.row * 100} width={100} height={100} fill={FACE_HEX[c.color]} stroke={C.text} strokeWidth={5} />
+        ))}
+      </Svg>
+    </View>
+  );
+}
+
+/** Yuvarlanan küp: izometrik tahta, başlangıçta küp, oklar ve sondaki soru işareti. */
+export function CubeRollView({ size, path, cube }: { size: number; path: number[]; cube: ColorCube }) {
+  const { stimW } = useLayout();
+  const W = 52;
+  const H = 30;
+  const center = (i: number) => {
+    const r = Math.floor(i / size);
+    const c = i % size;
+    return [(c - r) * W, (c + r) * H] as const;
+  };
+  const vbW = size * 2 * W + 12;
+  const vbH = size * 2 * H + 72;
+  const width = Math.min(stimW - 28, 290);
+  const [sx, sy] = center(path[0]);
+  const [ex, ey] = center(path[path.length - 1]);
+  return (
+    <View accessible accessibilityLabel={`${path.length - 1} adım yuvarlanan küp. ${describeColorCube(cube)}`} style={styles.frame}>
+      <Svg width={width} height={(width * vbH) / vbW} viewBox={`${-vbW / 2} ${-H - 62} ${vbW} ${vbH}`}>
+        {Array.from({ length: size * size }, (_, i) => {
+          const [x, y] = center(i);
+          return (
+            <Polygon
+              key={i}
+              points={`${x},${y - H} ${x + W},${y} ${x},${y + H} ${x - W},${y}`}
+              fill={path.includes(i) ? C.accentSoft : C.surface}
+              stroke={C.borderStrong}
+              strokeWidth={2}
+            />
+          );
+        })}
+        <SvgText x={ex} y={ey + 13} fontSize={38} fontWeight="800" fill={C.accent} textAnchor="middle">
+          ?
+        </SvgText>
+        {/* Küp karenin içine oturur: taban merkezi kare merkezinde. */}
+        <G transform={`translate(${sx} ${sy - 33}) scale(0.7)`}>
+          <ColorCubeShape cube={cube} />
+        </G>
+        {path.slice(1).map((to, i) => {
+          const [x1, y1] = center(path[i]);
+          const [x2, y2] = center(to);
+          const at = (t: number) => [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t] as const;
+          // İlk ok küpün, son ok soru işaretinin üstüne binmesin.
+          const [ax, ay] = at(i === 0 ? 0.5 : 0.28);
+          const [bx, by] = at(i === path.length - 2 ? 0.66 : 0.76);
+          const len = Math.hypot(x2 - x1, y2 - y1);
+          const ux = (x2 - x1) / len;
+          const uy = (y2 - y1) / len;
+          return (
+            <G key={to}>
+              <Line x1={ax} y1={ay} x2={bx - ux * 6} y2={by - uy * 6} stroke={C.text} strokeWidth={5} strokeLinecap="round" />
+              <Polygon points={`${bx + ux * 5},${by + uy * 5} ${bx - ux * 9 - uy * 9},${by - uy * 9 + ux * 9} ${bx - ux * 9 + uy * 9},${by - uy * 9 - ux * 9}`} fill={C.text} />
             </G>
           );
         })}

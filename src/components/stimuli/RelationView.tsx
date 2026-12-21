@@ -1,17 +1,25 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Polyline } from 'react-native-svg';
 
-import type { EmojiItem } from '@/core/types';
+import type { EmojiItem, Figure } from '@/core/types';
 
+import { describeFigure, FigureView } from '../FigureView';
+import { PICTURE_IMAGES } from '../pictureImages';
 import { C, R, SHADOW, useLayout } from '../theme';
 
 export function describeEmoji(item: EmojiItem): string {
   return item.label;
 }
 
-function EmojiGlyph({ item, boxSize }: { item: EmojiItem; boxSize: number }) {
-  const fontSize = Math.max(28, Math.round(boxSize * 0.56));
+export function EmojiGlyph({ item, boxSize }: { item: EmojiItem; boxSize: number }) {
+  // En az 28; ama küçük kutuda (sıra şıkları) kutudan taşıp kırpılmasın.
+  const fontSize = Math.round(Math.min(boxSize * 0.78, Math.max(28, boxSize * 0.56)));
+  const source = item.image ? PICTURE_IMAGES[item.image] : undefined;
+  if (source) {
+    const side = Math.round(boxSize * 0.78);
+    return <Image source={source} style={{ width: side, height: side, borderRadius: R.sm }} resizeMode="contain" />;
+  }
   return (
     <Text
       style={[styles.glyph, { fontSize, lineHeight: Math.round(fontSize * 1.18) }]}
@@ -25,7 +33,12 @@ function EmojiGlyph({ item, boxSize }: { item: EmojiItem; boxSize: number }) {
 export function EmojiOptionView({ item, size }: { item: EmojiItem; size: number }) {
   return (
     <View accessible accessibilityLabel={describeEmoji(item)} style={styles.optionWrap}>
-      <EmojiGlyph item={item} boxSize={size} />
+      <EmojiGlyph item={item} boxSize={item.name ? size * 0.78 : size} />
+      {item.name ? (
+        <Text style={styles.caption} numberOfLines={1} adjustsFontSizeToFit>
+          {item.name}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -117,7 +130,108 @@ export function EmojiSequenceStimulusView({ items }: { items: (EmojiItem | null)
   );
 }
 
+export function FigurePairsStimulusView({ examples }: { examples: [Figure, Figure][] }) {
+  const { stimW, unit } = useLayout();
+  const figSize = Math.max(42, Math.min(unit * 0.78, Math.floor((stimW - 60) / 4)));
+  const label = `Örnek şekil ikilileri: ${examples
+    .map(([a, b], i) => `${i + 1}. ikili: ${describeFigure(a)} ve ${describeFigure(b)}`)
+    .join('. ')}.`;
+
+  return (
+    <View accessible accessibilityLabel={label} style={[styles.row, { gap: 12, flexWrap: 'wrap' }]}>
+      {examples.map(([a, b], idx) => (
+        <View key={idx} style={styles.pairCard}>
+          <FigureView figure={a} size={figSize} />
+          <FigureView figure={b} size={figSize} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Resimli sözel mantık sorusu: üstte sahne ve kavramlar (ör. 4 meyve), altta isimli karakterler, en altta metin
+ * (sesli okunur; 2-3. sınıf okuyabilir). 1. sınıf karakterleri ve kavramları resimden tanır.
+ */
+export function StoryStimulusView({
+  text,
+  scene,
+  cast,
+  things,
+}: {
+  text: string;
+  scene?: EmojiItem;
+  cast: EmojiItem[];
+  things: EmojiItem[];
+}) {
+  const { stimW, unit, landscape } = useLayout();
+  const gap = 8;
+  const perRow = Math.max(cast.length, things.length + (scene ? 1 : 0), 4);
+  const size = Math.max(52, Math.min(unit * 0.9, (stimW - gap * (perRow - 1)) / perRow));
+  const top = scene ? [scene, ...things] : things;
+  return (
+    <View style={[styles.storyWrap, { maxWidth: stimW }]}>
+      {top.length ? (
+        <View
+          accessible
+          accessibilityLabel={top.map((t) => t.label).join(', ')}
+          style={[styles.row, { gap, flexWrap: 'wrap' }]}
+        >
+          {top.map((t, i) => (
+            <View key={i} style={[styles.cell, i === 0 && scene ? styles.sceneCell : null, { width: size, height: size }]}>
+              <EmojiGlyph item={t} boxSize={size} />
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <View
+        accessible
+        accessibilityLabel={`Kişiler: ${cast.map((c) => c.label).join(', ')}`}
+        style={[styles.row, { gap, flexWrap: 'wrap' }]}
+      >
+        {cast.map((c, i) => (
+          <View key={i} style={[styles.castCard, { width: size, minHeight: size * 1.18 }]}>
+            <EmojiGlyph item={c} boxSize={size * 0.8} />
+            <Text style={styles.caption} numberOfLines={1} adjustsFontSizeToFit>
+              {c.name ?? c.label}
+            </Text>
+          </View>
+        ))}
+      </View>
+      <Text style={[styles.storyText, { fontSize: landscape ? 19 : 17, lineHeight: landscape ? 27 : 24 }]}>{text}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  storyWrap: { alignItems: 'center', gap: 12, alignSelf: 'center', width: '100%' },
+  sceneCell: { backgroundColor: C.accentSoft, borderColor: C.accent },
+  castCard: {
+    backgroundColor: C.card,
+    borderRadius: R.md,
+    borderWidth: 2,
+    borderBottomWidth: 3,
+    borderColor: C.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 4,
+    ...SHADOW.card,
+  },
+  caption: { fontSize: 14, fontWeight: '800', color: C.text, textAlign: 'center', paddingHorizontal: 2 },
+  storyText: { color: C.text, fontWeight: '600', textAlign: 'left', alignSelf: 'stretch' },
+  pairCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: C.card,
+    borderRadius: R.lg,
+    borderWidth: 2,
+    borderBottomWidth: 3,
+    borderColor: C.border,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    ...SHADOW.card,
+  },
   optionWrap: {
     alignItems: 'center',
     justifyContent: 'center',

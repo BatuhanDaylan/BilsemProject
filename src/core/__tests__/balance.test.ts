@@ -1,6 +1,12 @@
 import { generateBalance } from '../gen/balance';
 import { mulberry32 } from '../random';
-import { balanceChoiceVisualKey, balanceFits, balanceWeightsProportional, solveBalanceWeights } from './solvers/balance';
+import {
+  balanceChoiceVisualKey,
+  balanceEquationFits,
+  balanceFits,
+  balanceWeightsProportional,
+  solveBalanceWeights,
+} from './solvers/balance';
 
 describe('balance (Figürsel Eşitlik) üreteci', () => {
   test.each([1, 2, 3, 4, 5])('zorluk %i: 200 tohumda tek doğru cevap ve tek türlü ağırlık oranı', (d) => {
@@ -8,7 +14,19 @@ describe('balance (Figürsel Eşitlik) üreteci', () => {
       const q = generateBalance(mulberry32(seed), d);
       expect(q.skill).toBe('balance');
       expect(q.difficulty).toBe(d);
-      expect(q.stimulus.type).toBe('balance');
+      expect(['balance', 'balanceEquation']).toContain(q.stimulus.type);
+      if (q.stimulus.type === 'balanceEquation') {
+        const stim = q.stimulus;
+        expect(q.options).toHaveLength(4);
+        const vals = q.options.map((o) => {
+          if (o.type !== 'number') throw new Error('balanceEquation seçeneği number olmalı');
+          return o.value;
+        });
+        expect(new Set(vals).size).toBe(4);
+        const fitting = vals.map((v, i) => (balanceEquationFits(stim, v) ? i : -1)).filter((i) => i >= 0);
+        expect(fitting).toEqual([q.answerIndex]);
+        continue;
+      }
       if (q.stimulus.type !== 'balance') continue;
 
       const stim = q.stimulus;
@@ -47,6 +65,17 @@ describe('balance (Figürsel Eşitlik) üreteci', () => {
         const q = generateBalance(stuck, d);
         expect(q.skill).toBe('balance');
         expect(q.options).toHaveLength(4);
+        if (q.stimulus.type === 'balanceEquation') {
+          const stim = q.stimulus;
+          const vals = q.options.map((o) => {
+            if (o.type !== 'number') throw new Error('number bekleniyordu');
+            return o.value;
+          });
+          expect(new Set(vals).size).toBe(4);
+          const fitting = vals.map((v, i) => (balanceEquationFits(stim, v) ? i : -1)).filter((i) => i >= 0);
+          expect(fitting).toEqual([q.answerIndex]);
+          continue;
+        }
         if (q.stimulus.type !== 'balance') throw new Error('balance bekleniyordu');
         const stim = q.stimulus;
         const pans = q.options.map((o) => {

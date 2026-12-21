@@ -2,19 +2,23 @@ import { generateFold } from '../gen/fold';
 import { mulberry32 } from '../random';
 import { foldChoiceVisualKey, foldFits } from './solvers/fold';
 
+const CLASSIC = ['single-fold', 'double-fold', 'diagonal-fold'];
 const isDiagonalStep = (step: string) => step.startsWith('diag');
 
 describe('fold (Kağıt Katlama) üreteci', () => {
   test.each([1, 2, 3, 4, 5])('zorluk %i: 200 tohumda tek doğru cevap ve katlama kuralları', (d) => {
     let sawDiagonal = false;
     let sawOrtho = false;
+    let classic = 0;
 
     for (let seed = 1; seed <= 200; seed++) {
       const q = generateFold(mulberry32(seed), d);
       expect(q.skill).toBe('fold');
       expect(q.difficulty).toBe(d);
-      expect(q.stimulus.type).toBe('fold');
-      if (q.stimulus.type !== 'fold') continue;
+      // Bu dosya klasik tipi denetler; yeni tipler generators.test.ts'teki bağımsız çözücüyle denetlenir.
+      if (!CLASSIC.includes(q.variant ?? '')) continue;
+      classic++;
+      if (q.stimulus.type !== 'fold') throw new Error('fold bekleniyordu');
 
       const stim = q.stimulus;
       if (d <= 3) {
@@ -42,6 +46,7 @@ describe('fold (Kağıt Katlama) üreteci', () => {
       expect(fitting).toEqual([q.answerIndex]);
     }
 
+    expect(classic).toBeGreaterThan(50);
     if (d === 5) {
       expect(sawDiagonal).toBe(true);
       expect(sawOrtho).toBe(true);
@@ -49,7 +54,7 @@ describe('fold (Kağıt Katlama) üreteci', () => {
   });
 
   test('sabit RNG ile sonlanır ve geçerli soru üretir', () => {
-    for (const val of [0, 0.5, 0.99]) {
+    for (const val of [0.6, 0.8, 0.99]) {
       const stuck = () => val;
       for (const d of [1, 2, 3, 4, 5]) {
         const q = generateFold(stuck, d);

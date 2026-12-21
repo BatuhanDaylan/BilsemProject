@@ -11,9 +11,10 @@ test.each([1, 2, 3, 4, 5])('etiketler uyaranla tutarlı (zorluk %i)', (d) => {
   for (let seed = 1; seed <= 100; seed++) {
     const rng = mulberry32(seed);
     const top = generateQuestion(rng, 'topview', d);
-    if (top.stimulus.type === 'cubes') expect(top.variant).toBe(top.stimulus.view);
+    if (top.stimulus.type === 'cubes' && top.stimulus.view) expect(top.variant).toBe(top.stimulus.view);
     const count = generateQuestion(rng, 'count', d);
     if (count.stimulus.type === 'count') expect(count.variant).toBe(count.stimulus.target);
+    if (count.stimulus.type === 'countObjects') expect(count.variant).toBe('objects');
     const hidden = generateQuestion(rng, 'hidden', d);
     if (hidden.stimulus.type === 'hidden') expect(hidden.variant).toBe(/^[0-9]+$/.test(hidden.stimulus.code) ? 'digits' : 'mixed');
     const shadow = generateQuestion(rng, 'shadow', d);

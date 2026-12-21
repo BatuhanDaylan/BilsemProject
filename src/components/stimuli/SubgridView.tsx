@@ -1,9 +1,10 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G, Polygon, Rect } from 'react-native-svg';
 
-import type { SubgridCell, SubgridColor, SubgridPatch, SubgridSymbol } from '@/core/types';
+import type { Figure, SubgridCell, SubgridColor, SubgridPatch, SubgridSymbol } from '@/core/types';
 
-import { C, FIGURE_COLORS, R, SHADOW } from '../theme';
+import { describeFigure, FigureView } from '../FigureView';
+import { C, FIGURE_COLORS, R, S, SHADOW, T, useLayout } from '../theme';
 
 const SUBGRID_HEX: Record<SubgridColor, string> = {
   red: FIGURE_COLORS.red,
@@ -170,4 +171,101 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...SHADOW.card,
   },
+  seqWrap: {
+    alignItems: 'center',
+    gap: S.sm,
+  },
+  targetBox: {
+    backgroundColor: C.accentSoft,
+    borderColor: C.accent,
+    borderWidth: 2,
+    borderRadius: R.lg,
+    paddingHorizontal: S.md,
+    paddingVertical: S.xs,
+    alignItems: 'center',
+    gap: 4,
+  },
+  targetLabel: {
+    ...T.caption,
+    fontWeight: '700',
+    color: C.accent,
+  },
+  tableBox: {
+    backgroundColor: C.card,
+    borderColor: C.border,
+    borderWidth: 2,
+    borderRadius: R.lg,
+    padding: S.sm,
+    gap: 6,
+    ...SHADOW.card,
+  },
+  figRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
+
+export function SubgridCountSeqStimulusView({
+  target,
+  items,
+  perRow,
+}: {
+  target: Figure[];
+  items: Figure[];
+  perRow: number;
+}) {
+  const { stimW, unit } = useLayout();
+  const gap = 6;
+  const itemSize = Math.max(30, Math.min(unit * 0.56, (stimW - 28 - gap * (perRow - 1)) / perRow));
+  const targetSize = Math.max(34, Math.min(unit * 0.62, itemSize * 1.12));
+  const rows = Array.from({ length: Math.ceil(items.length / perRow) }, (_, r) =>
+    items.slice(r * perRow, r * perRow + perRow),
+  );
+
+  return (
+    <View
+      accessible
+      accessibilityLabel={`Aranan dizi: ${target.map((f) => describeFigure(f)).join(', ')}. Tabloda ${items.length} şekil var.`}
+      style={styles.seqWrap}
+    >
+      <View style={styles.targetBox}>
+        <Text style={styles.targetLabel}>Aranan dizi</Text>
+        <View style={[styles.figRow, { gap: 8 }]}>
+          {target.map((f, i) => (
+            <FigureView key={i} figure={f} size={targetSize} />
+          ))}
+        </View>
+      </View>
+      <View style={styles.tableBox}>
+        {rows.map((row, r) => (
+          <View key={r} style={[styles.figRow, { gap }]}>
+            {row.map((f, c) => (
+              <FigureView key={c} figure={f} size={itemSize} />
+            ))}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+export function SubgridSameSeqStimulusView({ items }: { items: Figure[] }) {
+  const { stimW, unit } = useLayout();
+  const gap = 10;
+  const size = Math.max(42, Math.min(unit * 0.85, (stimW - 32 - gap * (items.length - 1)) / items.length));
+
+  return (
+    <View
+      accessible
+      accessibilityLabel={`Dizi: ${items.map((f) => describeFigure(f)).join(', ')}`}
+      style={[styles.tableBox, { paddingHorizontal: S.md, paddingVertical: S.sm }]}
+    >
+      <View style={[styles.figRow, { gap }]}>
+        {items.map((f, i) => (
+          <FigureView key={i} figure={f} size={size} />
+        ))}
+      </View>
+    </View>
+  );
+}
