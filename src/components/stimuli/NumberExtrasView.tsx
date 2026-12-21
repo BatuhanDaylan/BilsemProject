@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Line, Polygon, Polyline, Rect } from 'react-native-svg';
+import Svg, { Circle, Line, Polygon, Polyline, Rect } from 'react-native-svg';
 
 import type { ColorKey, Figure, ShapeNumberPoly } from '@/core/types';
 
@@ -104,8 +104,16 @@ export function NumberMachineStimulusView({
         <View style={[styles.machineBox, { height: boxSize * 0.82 }]}>
           <Svg width={26} height={22} viewBox="0 0 26 22">
             <Rect x={2} y={2} width={22} height={18} rx={5} fill={C.primarySoft} stroke={C.primary} strokeWidth={2} />
-            <Line x1={7} y1={11} x2={19} y2={11} stroke={C.primary} strokeWidth={2.5} strokeLinecap="round" />
-            <Line x1={13} y1={6} x2={13} y2={16} stroke={C.primary} strokeWidth={2.5} strokeLinecap="round" />
+            {/* Nötr dişli: kuralı (artı mı eksi mi) çocuk bulmalı, simge ele vermesin. */}
+            {[0, 60, 120].map((deg) => {
+              const a = (deg * Math.PI) / 180;
+              const dx = 6.5 * Math.cos(a);
+              const dy = 6.5 * Math.sin(a);
+              return (
+                <Line key={deg} x1={13 - dx} y1={11 - dy} x2={13 + dx} y2={11 + dy} stroke={C.primary} strokeWidth={2.6} strokeLinecap="round" />
+              );
+            })}
+            <Circle cx={13} cy={11} r={4} fill={C.primarySoft} stroke={C.primary} strokeWidth={2} />
           </Svg>
         </View>
         <SmallArrow width={22} />

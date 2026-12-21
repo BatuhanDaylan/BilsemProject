@@ -1,10 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
 
-import type { Cell, DiffCell, Figure, Grid } from '@/core/types';
+import type { Cell, DiffCell, EmojiItem, Figure, Grid } from '@/core/types';
 
 import { describeFigure, FigureView } from '../FigureView';
-import { C, R, useLayout } from '../theme';
+import { C, R, SHADOW, useLayout } from '../theme';
+import { EmojiGlyph } from './RelationView';
 
 /** Konum Hafızası: ızgarada numaralı hücreler (uyaran ve seçenek aynı çizim). */
 export function SpanGridView({ size, order, px }: { size: number; order: number[]; px: number }) {
@@ -163,4 +164,140 @@ const styles = StyleSheet.create({
   panel: { borderWidth: 2, borderColor: C.border, borderRadius: R.md, backgroundColor: C.card },
   pair: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
   square: { position: 'absolute', backgroundColor: C.lit, borderWidth: 1.5, borderColor: C.primaryDark },
+  whereCell: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 0.75,
+    borderColor: C.border,
+    borderRadius: 4,
+  },
+  whereBadge: {
+    position: 'absolute',
+    top: 1,
+    left: 2,
+    backgroundColor: C.accentSoft,
+    borderRadius: 4,
+    paddingHorizontal: 3,
+    zIndex: 1,
+  },
+  whereBadgeText: { fontSize: 10, fontWeight: '800', color: C.accent },
+  ornamentFrame: {
+    backgroundColor: C.card,
+    borderRadius: R.lg,
+    borderWidth: 2,
+    borderColor: C.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...SHADOW.card,
+  },
+  ornamentCol: { alignItems: 'center', justifyContent: 'center' },
+  ornamentRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
 });
+
+function WherePanel({
+  rows,
+  cols,
+  cells,
+  px,
+  numbered,
+}: {
+  rows: number;
+  cols: number;
+  cells: (EmojiItem | null)[];
+  px: number;
+  numbered: boolean;
+}) {
+  const cell = Math.floor(px / cols);
+  return (
+    <View style={[styles.panel, { width: cell * cols + 10, padding: 4 }]}>
+      {Array.from({ length: rows }, (_, r) => (
+        <View key={r} style={{ flexDirection: 'row' }}>
+          {cells.slice(r * cols, r * cols + cols).map((item, c) => {
+            const idx = r * cols + c;
+            return (
+              <View key={c} style={[styles.whereCell, { width: cell, height: cell }]}>
+                {numbered ? (
+                  <View style={styles.whereBadge}>
+                    <Text style={styles.whereBadgeText}>{idx + 1}</Text>
+                  </View>
+                ) : null}
+                {item ? <EmojiGlyph item={item} boxSize={Math.max(20, cell - 4)} /> : null}
+              </View>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Fark Bulma (değişen yer): sol normal, sağda numaralı iki resim ızgarası. */
+export function DifferenceWhereStimulusView({
+  rows,
+  cols,
+  left,
+  right,
+}: {
+  rows: number;
+  cols: number;
+  left: (EmojiItem | null)[];
+  right: (EmojiItem | null)[];
+}) {
+  const { stimW } = useLayout();
+  const px = Math.min(176, Math.floor((stimW - 32) / 2));
+  return (
+    <View
+      accessible
+      accessibilityLabel={`Yan yana iki ${rows}x${cols} resim ızgarası, sağdakinde kutular 1'den ${rows * cols}'e numaralı`}
+      style={styles.pair}
+    >
+      <WherePanel rows={rows} cols={cols} cells={left} px={px} numbered={false} />
+      <WherePanel rows={rows} cols={cols} cells={right} px={px} numbered />
+    </View>
+  );
+}
+
+export function describeOrnament(items: Figure[]): string {
+  return `Süsleme: ${items.map((f) => describeFigure(f)).join(', ')}`;
+}
+
+/** Fark Bulma (tıpatıp aynısı / farklı süsleme): 3-5 şekilden oluşan simetrik yerleşimli süsleme. */
+export function OrnamentView({
+  items,
+  size,
+  framed = false,
+}: {
+  items: Figure[];
+  size: number;
+  framed?: boolean;
+}) {
+  const n = items.length;
+  const rows: Figure[][] =
+    n <= 3
+      ? [items.slice(0, 1), items.slice(1, 3)]
+      : n === 4
+        ? [items.slice(0, 2), items.slice(2, 4)]
+        : [items.slice(0, 2), items.slice(2, 3), items.slice(3, 5)];
+  const figSize = Math.round(size * (n >= 5 ? 0.27 : 0.36));
+  const gap = Math.max(3, Math.round(size * 0.04));
+
+  return (
+    <View
+      accessible
+      accessibilityLabel={describeOrnament(items)}
+      style={[
+        styles.ornamentCol,
+        framed && styles.ornamentFrame,
+        { width: size, height: size, gap },
+      ]}
+    >
+      {rows.map((row, r) => (
+        <View key={r} style={[styles.ornamentRow, { gap }]}>
+          {row.map((fig, c) => (
+            <FigureView key={c} figure={fig} size={figSize} />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}

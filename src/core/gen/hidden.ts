@@ -1,5 +1,6 @@
-import { randInt, sample, shuffle } from '../random';
-import type { Choice, ColorKey, HiddenBand, HiddenBlob, HiddenGlyph, Question, Rng } from '../types';
+import { pick, randInt, sample, shuffle } from '../random';
+import type { Choice, ColorKey, EmojiItem, HiddenBand, HiddenBlob, HiddenGlyph, PathDir, Question, Rng, ShapeKind } from '../types';
+import { PICTURE_POOL } from './picturePool';
 
 const ASK_HIDDEN = 'Resmin içinde hangi şifre saklı?';
 
@@ -8,6 +9,296 @@ const DIGITS = ['2', '3', '4', '5', '6', '7', '8', '9'] as const;
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'K', 'M', 'N', 'P', 'R', 'S', 'T', 'V', 'Y', 'Z'] as const;
 const PRIME_MIXED_LETTERS = ['E', 'F', 'B', 'S', 'Z', 'P', 'R', 'C', 'G', 'D'] as const;
 const PRIME_MIXED_DIGITS = ['2', '3', '5', '6', '8', '9'] as const;
+
+const TR_ALPHABET = [
+  'A', 'B', 'C', 'Ç', 'D', 'E', 'F', 'G', 'H', 'I', 'İ', 'K', 'L', 'M', 'N', 'O', 'Ö', 'P', 'R', 'S', 'Ş', 'T', 'U', 'Ü', 'V', 'Y', 'Z',
+] as const;
+
+/** Çocuk dostu, büyük harfi elle yazılmış Türkçe kelimeler (toUpperCase kullanılmaz). */
+const WORDS_3 = ['KUŞ', 'ARI', 'BAL', 'GÜL', 'TOP', 'KAZ', 'NAR', 'SÜT', 'TAŞ', 'DAL', 'KAR', 'BUZ'] as const;
+const WORDS_4 = ['ELMA', 'KEDİ', 'OKUL', 'MASA', 'KALE', 'KUTU', 'AYNA', 'SARI', 'MAVİ', 'KAPI', 'GEMİ', 'KAYA', 'YUVA', 'AĞAÇ'] as const;
+const WORDS_5 = ['ARABA', 'KALEM', 'BALON', 'ÇİÇEK', 'GÜNEŞ', 'DENİZ', 'BULUT', 'KİTAP', 'KÖPEK', 'ORMAN', 'ŞAPKA', 'PASTA', 'SEPET', 'ÇİLEK'] as const;
+
+const FILTER_SHAPES: readonly ShapeKind[] = ['circle', 'square', 'triangle', 'diamond', 'hexagon'];
+
+const PAINT_BITMAPS_5X5: Record<string, readonly string[]> = {
+  A: ['..#..', '.#.#.', '#####', '#...#', '#...#'],
+  C: ['.####', '#....', '#....', '#....', '.####'],
+  E: ['#####', '#....', '####.', '#....', '#####'],
+  F: ['#####', '#....', '####.', '#....', '#....'],
+  H: ['#...#', '#...#', '#####', '#...#', '#...#'],
+  L: ['#....', '#....', '#....', '#....', '#####'],
+  O: ['.###.', '#...#', '#...#', '#...#', '.###.'],
+  P: ['####.', '#...#', '####.', '#....', '#....'],
+  T: ['#####', '..#..', '..#..', '..#..', '..#..'],
+  U: ['#...#', '#...#', '#...#', '#...#', '.###.'],
+  Z: ['#####', '...#.', '..#..', '.#...', '#####'],
+  '2': ['####.', '....#', '.###.', '#....', '#####'],
+  '3': ['####.', '....#', '.###.', '....#', '####.'],
+  '5': ['#####', '#....', '####.', '....#', '####.'],
+  '8': ['.###.', '#...#', '.###.', '#...#', '.###.'],
+};
+
+const PAINT_BITMAPS_5X7: Record<string, readonly string[]> = {
+  A: ['..#..', '.#.#.', '#...#', '#####', '#...#', '#...#', '#...#'],
+  C: ['.####', '#....', '#....', '#....', '#....', '#....', '.####'],
+  E: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
+  F: ['#####', '#....', '#....', '####.', '#....', '#....', '#....'],
+  H: ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  L: ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
+  O: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+  P: ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
+  T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
+  U: ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+  Z: ['#####', '....#', '...#.', '..#..', '.#...', '#....', '#####'],
+  '2': ['####.', '....#', '....#', '.###.', '#....', '#....', '#####'],
+  '3': ['####.', '....#', '....#', '.###.', '....#', '....#', '####.'],
+  '5': ['#####', '#....', '#....', '####.', '....#', '....#', '####.'],
+  '8': ['.###.', '#...#', '#...#', '.###.', '#...#', '#...#', '.###.'],
+};
+
+const PAINT_LETTER_CHARS = ['A', 'C', 'E', 'F', 'H', 'L', 'O', 'P', 'T', 'U', 'Z'] as const;
+const PAINT_DIGIT_CHARS = ['2', '3', '5', '8'] as const;
+
+const PAINT_SIMILAR: Record<string, readonly string[]> = {
+  A: ['H', 'U', 'O', 'P'],
+  C: ['O', 'U', 'E', 'L'],
+  E: ['F', 'L', 'P', 'C'],
+  F: ['E', 'P', 'T', 'L'],
+  H: ['A', 'U', 'E', 'T'],
+  L: ['E', 'F', 'C', 'U'],
+  O: ['C', 'U', 'A', 'P'],
+  P: ['F', 'E', 'O', 'A'],
+  T: ['F', 'L', 'H', 'Z'],
+  U: ['O', 'C', 'H', 'L'],
+  Z: ['E', 'T', 'L', 'F'],
+  '2': ['3', '5', '8'],
+  '3': ['8', '5', '2'],
+  '5': ['3', '8', '2'],
+  '8': ['3', '5', '2'],
+};
+
+const wordPoolFor = (d: number): readonly string[] => (d <= 1 ? WORDS_3 : d <= 3 ? WORDS_4 : WORDS_5);
+
+/**
+ * İki gerçek kelime + doğru kelimenin bir harf bozuğu: tek gerçek kelime doğru olsaydı çocuk şifreyi çözmeden bulurdu.
+ * Gerçek kelimelerden en çok harfi aynı yerde olanlar öne alınır.
+ */
+function buildWordDistractors(rng: Rng, word: string, pool: readonly string[], letters: readonly string[] = TR_ALPHABET): string[] {
+  const chars = Array.from(word);
+  const same = (w: string) => Array.from(w).filter((ch, i) => ch === chars[i]).length;
+  const real = shuffle(rng, pool.filter((w) => w !== word)).sort((a, b) => same(b) - same(a)).slice(0, 2);
+  const at = randInt(rng, 0, chars.length - 1);
+  const near = letters
+    .filter((ch) => ch !== chars[at])
+    .map((ch) => chars.map((old, i) => (i === at ? ch : old)).join(''))
+    .filter((w) => !real.includes(w));
+  return [...real, pick(rng, near)];
+}
+
+function generateHiddenPaintLetter(rng: Rng, d: number): Question {
+  const rows = d >= 4 ? 7 : 5;
+  const cols = 5;
+  const useDigit = d >= 3 && rng() < 0.3;
+  const char = useDigit ? pick(rng, PAINT_DIGIT_CHARS) : pick(rng, PAINT_LETTER_CHARS);
+  const bitmaps = rows === 7 ? PAINT_BITMAPS_5X7 : PAINT_BITMAPS_5X5;
+  const pattern = bitmaps[char];
+
+  const fillerCount = d <= 2 ? 3 : 4;
+  const pickedPics = sample(rng, PICTURE_POOL, fillerCount + 1);
+  const target = pickedPics[0];
+  const fillers = pickedPics.slice(1);
+
+  const cells: EmojiItem[] = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      cells.push(pattern[r][c] === '#' ? target : pick(rng, fillers));
+    }
+  }
+
+  const sameGroup = useDigit ? PAINT_DIGIT_CHARS : PAINT_LETTER_CHARS;
+  const distractors: string[] = [];
+  const seen = new Set<string>([char]);
+  for (const cand of shuffle(rng, [...(PAINT_SIMILAR[char] ?? []), ...sameGroup])) {
+    if (distractors.length >= 3) break;
+    if (!seen.has(cand)) {
+      seen.add(cand);
+      distractors.push(cand);
+    }
+  }
+
+  const options = shuffle(rng, [char, ...distractors]);
+  const prompt = useDigit
+    ? 'Yalnızca bu resmin olduğu kareler boyanırsa hangi rakam çıkar?'
+    : 'Yalnızca bu resmin olduğu kareler boyanırsa hangi harf çıkar?';
+
+  return {
+    id: `hidden-${d}-${Math.floor(rng() * 1e9)}`,
+    skill: 'hidden',
+    difficulty: d,
+    prompt,
+    stimulus: { type: 'hiddenPaint', target, rows, cols, cells },
+    options: options.map((value): Choice => ({ type: 'text', value })),
+    answerIndex: options.indexOf(char),
+    variant: 'paint-letter',
+  };
+}
+
+function generateHiddenLetterFilter(rng: Rng, d: number): Question {
+  const pool = wordPoolFor(d);
+  const word = pick(rng, pool);
+  const wordChars = Array.from(word);
+  const targetShape = pick(rng, FILTER_SHAPES);
+  const otherShapes = FILTER_SHAPES.filter((s) => s !== targetShape);
+  const color = pick(rng, COLORS);
+
+  const total = Math.min(10, wordChars.length + (d <= 2 ? 3 : d <= 4 ? 4 : 5));
+  const positions = sample(
+    rng,
+    Array.from({ length: total }, (_, i) => i),
+    wordChars.length,
+  ).sort((a, b) => a - b);
+  const posMap = new Map<number, string>();
+  positions.forEach((pos, idx) => posMap.set(pos, wordChars[idx]));
+
+  const items: { shape: ShapeKind; letter: string }[] = Array.from({ length: total }, (_, i) => {
+    const targetLetter = posMap.get(i);
+    if (targetLetter !== undefined) return { shape: targetShape, letter: targetLetter };
+    return { shape: pick(rng, otherShapes), letter: pick(rng, TR_ALPHABET) };
+  });
+
+  const distractors = buildWordDistractors(rng, word, pool);
+  const options = shuffle(rng, [word, ...distractors]);
+
+  return {
+    id: `hidden-${d}-${Math.floor(rng() * 1e9)}`,
+    skill: 'hidden',
+    difficulty: d,
+    prompt: 'Yalnızca örnek şeklin içindeki harfleri sırayla oku. Hangi kelime çıkar?',
+    stimulus: { type: 'hiddenLetterFilter', targetShape, color, items },
+    options: options.map((value): Choice => ({ type: 'text', value })),
+    answerIndex: options.indexOf(word),
+    variant: 'letter-filter',
+  };
+}
+
+function generateHiddenPictureKey(rng: Rng, d: number): Question {
+  const pool = wordPoolFor(d);
+  const word = pick(rng, pool);
+  const wordChars = Array.from(word);
+  const uniqueLetters = [...new Set(wordChars)];
+
+  const extraCount = d >= 3 ? Math.min(2, 6 - uniqueLetters.length) : 0;
+  const extraLetters = sample(
+    rng,
+    TR_ALPHABET.filter((ch) => !uniqueLetters.includes(ch)),
+    extraCount,
+  );
+  const allKeyLetters = [...uniqueLetters, ...extraLetters];
+  const pics = sample(rng, PICTURE_POOL, allKeyLetters.length);
+  const letterToPic = new Map<string, EmojiItem>();
+  allKeyLetters.forEach((letter, i) => letterToPic.set(letter, pics[i]));
+
+  const key = shuffle(
+    rng,
+    allKeyLetters.map((letter) => ({ item: letterToPic.get(letter)!, letter })),
+  );
+  const query = wordChars.map((ch) => letterToPic.get(ch)!);
+
+  const distractors = buildWordDistractors(rng, word, pool, allKeyLetters);
+  const options = shuffle(rng, [word, ...distractors]);
+
+  return {
+    id: `hidden-${d}-${Math.floor(rng() * 1e9)}`,
+    skill: 'hidden',
+    difficulty: d,
+    prompt: 'Anahtara bakarak resimleri harflere çevir. Hangi kelime yazıyor?',
+    stimulus: { type: 'hiddenPictureKey', key, query },
+    options: options.map((value): Choice => ({ type: 'text', value })),
+    answerIndex: options.indexOf(word),
+    variant: 'picture-key',
+  };
+}
+
+const WALK_DIRS: readonly { dir: PathDir; dr: number; dc: number }[] = [
+  { dir: 'up', dr: -1, dc: 0 },
+  { dir: 'right', dr: 0, dc: 1 },
+  { dir: 'down', dr: 1, dc: 0 },
+  { dir: 'left', dr: 0, dc: -1 },
+];
+
+function buildWalk(rng: Rng, size: number, len: number): { path: number[]; steps: PathDir[] } {
+  for (let tries = 0; tries < 50; tries++) {
+    let r = randInt(rng, 0, size - 1);
+    let c = randInt(rng, 0, size - 1);
+    const path = [r * size + c];
+    const visited = new Set<number>(path);
+    const steps: PathDir[] = [];
+    let ok = true;
+
+    for (let k = 1; k < len; k++) {
+      const nexts = WALK_DIRS.map((d) => ({ ...d, nr: r + d.dr, nc: c + d.dc })).filter(
+        ({ nr, nc }) => nr >= 0 && nr < size && nc >= 0 && nc < size && !visited.has(nr * size + nc),
+      );
+      if (nexts.length === 0) {
+        ok = false;
+        break;
+      }
+      const chosen = pick(rng, nexts);
+      r = chosen.nr;
+      c = chosen.nc;
+      const idx = r * size + c;
+      visited.add(idx);
+      path.push(idx);
+      steps.push(chosen.dir);
+    }
+    if (ok) return { path, steps };
+  }
+
+  // Deterministik yedek (sabit RNG için): üst satırdan sağa, sonra aşağı.
+  const coords: [number, number][] = [
+    [0, 0],
+    [0, 1],
+    [0, 2],
+    [1, 2],
+    [2, 2],
+  ].slice(0, len) as [number, number][];
+  const path = coords.map(([r, c]) => r * size + c);
+  const steps: PathDir[] = [];
+  for (let i = 1; i < coords.length; i++) {
+    const dr = coords[i][0] - coords[i - 1][0];
+    const dc = coords[i][1] - coords[i - 1][1];
+    steps.push(dr === 1 ? 'down' : dr === -1 ? 'up' : dc === 1 ? 'right' : 'left');
+  }
+  return { path, steps };
+}
+
+function generateHiddenArrowWalk(rng: Rng, d: number): Question {
+  const size = d <= 2 ? 3 : 4;
+  const pool = wordPoolFor(d);
+  const word = pick(rng, pool);
+  const wordChars = Array.from(word);
+
+  const { path, steps } = buildWalk(rng, size, wordChars.length);
+  const letters = Array.from({ length: size * size }, () => pick(rng, TR_ALPHABET) as string);
+  path.forEach((cellIdx, i) => {
+    letters[cellIdx] = wordChars[i];
+  });
+
+  const distractors = buildWordDistractors(rng, word, pool);
+  const options = shuffle(rng, [word, ...distractors]);
+
+  return {
+    id: `hidden-${d}-${Math.floor(rng() * 1e9)}`,
+    skill: 'hidden',
+    difficulty: d,
+    prompt: 'Kırmızı kareden başlayıp okları takip et. Hangi kelime çıkar?',
+    stimulus: { type: 'hiddenArrowWalk', size, letters, start: path[0], steps },
+    options: options.map((value): Choice => ({ type: 'text', value })),
+    answerIndex: options.indexOf(word),
+    variant: 'arrow-walk',
+  };
+}
 
 export const HIDDEN_DIGIT_SIMILAR: Record<string, readonly string[]> = {
   '2': ['3', '7', '5'],
@@ -173,6 +464,12 @@ function buildBlobs(rng: Rng, spec: HiddenSpec): HiddenBlob[] {
 
 export function generateHidden(rng: Rng, d: number): Question {
   const level = Math.max(1, Math.min(5, Math.round(d)));
+  const roll = rng();
+  if (roll < 0.2) return generateHiddenPaintLetter(rng, level);
+  if (roll < 0.4) return generateHiddenLetterFilter(rng, level);
+  if (roll < 0.6) return generateHiddenPictureKey(rng, level);
+  if (roll < 0.8) return generateHiddenArrowWalk(rng, level);
+
   const spec = SPECS[level];
   const chars = generateChars(rng, spec);
   const code = chars.join('');

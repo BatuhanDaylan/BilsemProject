@@ -162,8 +162,8 @@ describe('çeldirici kalitesi (relation, topview, shadow)', () => {
     for (const d of [1, 2, 3]) {
       for (let seed = 1; seed <= SEEDS; seed++) {
         const q = generateQuestion(mulberry32(seed), 'topview', d);
+        if (q.variant === 'plan-to-model' || q.variant === 'height-map') continue;
         expect(q.variant).toBe('top');
-        expect(q.stimulus.type).toBe('cubes');
         if (q.stimulus.type !== 'cubes') continue;
 
         const grids = q.options.map((o) => {

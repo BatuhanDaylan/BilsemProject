@@ -24,13 +24,16 @@ function hammingDistance(a: string, b: string): number {
 }
 
 describe('hidden (Gizli Şifre) üreteci', () => {
-  test('200 tohum × zorluk 1-5: tek doğru seçenek, I/1/O/0 yok, d1-2 yalnızca rakam, gürültü ≤ 0.45', () => {
+  test('200 tohum × zorluk 1-5: klasik tiplerde tek doğru seçenek, I/1/O/0 yok, d1-2 yalnızca rakam, gürültü ≤ 0.45', () => {
     let sawMixedVisualPair = false;
+    let classicCount = 0;
 
     for (let seed = 1; seed <= 200; seed++) {
       for (const d of [1, 2, 3, 4, 5]) {
         const q = generateQuestion(mulberry32(seed), 'hidden', d);
         expect(q.skill).toBe('hidden');
+        if (q.variant !== 'digits' && q.variant !== 'mixed') continue;
+        classicCount++;
         expect(q.prompt).toBe('Resmin içinde hangi şifre saklı?');
         expect(q.stimulus.type).toBe('hidden');
         if (q.stimulus.type !== 'hidden') continue;
@@ -88,6 +91,7 @@ describe('hidden (Gizli Şifre) üreteci', () => {
       }
     }
 
+    expect(classicCount).toBeGreaterThan(0);
     expect(sawMixedVisualPair).toBe(true);
   });
 
@@ -97,19 +101,18 @@ describe('hidden (Gizli Şifre) üreteci', () => {
       for (const d of [1, 2, 3, 4, 5]) {
         const q = generateQuestion(stuck, 'hidden', d);
         expect(q.skill).toBe('hidden');
-        expect(q.stimulus.type).toBe('hidden');
-        if (q.stimulus.type !== 'hidden') continue;
-
         expect(q.options).toHaveLength(4);
         const values = q.options.map((o) => {
           if (o.type !== 'text') throw new Error('hidden seçeneği text olmalı');
-          expect(FORBIDDEN.test(o.value)).toBe(false);
           return o.value;
         });
         expect(new Set(values).size).toBe(4);
-        const stim = q.stimulus;
-        const fitting = values.map((v, i) => (hiddenFits(stim, v) ? i : -1)).filter((i) => i >= 0);
-        expect(fitting).toEqual([q.answerIndex]);
+        if (q.stimulus.type === 'hidden') {
+          for (const v of values) expect(FORBIDDEN.test(v)).toBe(false);
+          const stim = q.stimulus;
+          const fitting = values.map((v, i) => (hiddenFits(stim, v) ? i : -1)).filter((i) => i >= 0);
+          expect(fitting).toEqual([q.answerIndex]);
+        }
       }
     }
   });

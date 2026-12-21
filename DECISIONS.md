@@ -59,3 +59,13 @@ Değişen karar silinmez; yeni kayıt açılır ve eskisine "→ #N ile değişt
 **Kanıt:** `topicTests.test.ts` (güvenilmez satır süzme, dondurulmuş soru gidiş-dönüş, eksik/başka konu sorusu testi açmaz, kilit, en iyi sonuç, plan: tekrarsız, ≤ yarı hazır, artan zorluk); canlı veride 316 testin hepsi uygulama ayrıştırıcısıyla 10 soruya çözüldü; betik ikinci çalıştırmada aynı içeriği üretir.
 **Güncelleme (2026-12-21, kullanıcı):** Üretecin kalitesine şimdilik güvenilmiyor → testler **yalnız hazır sorulardan** (ve sözel bankadan): `olustur.mjs` `USE_GENERATOR = false`, `planPool` bütün havuzu kolaydan zora 10'arlı böler (194 test; Zihinsel Döndürme 32, Sayı 2). Kullanılmayan dondurulmuş sorular `rejected` (cihaza inmez). Üreteç yalnız sınırsız pratik, macera yolu ve denemede kalır; güvenilince bayrak açılır.
 **Bedeli:** Üreteç kodu değişince dondurulmuş sorular değişir → betik, çözülmüş bir testin içeriği değişecekse durur (`--zorla` ile bilerek). Yayından sonra mevcut testleri değiştirmek yerine sona yeni test eklenmeli. Sözel bankada 23 onaylı soru var → şimdilik 2 test.
+
+## 9. Resimli sözel sorular (1. sınıf okuyamaz)
+
+**Karar (2026-12-21, kullanıcı):** Sözel sorular resimli gösterilir ve sesli okunur. Resimler emoji + (emojisi olmayan /
+yanıltıcı kavramlar için) çizim. Kavram anahtarları `src/core/pictures.ts`'te; soru başına eşleme `questions.pictures`
+(jsonb): `analogy` (A → B, C → ?, mevcut `emojiAnalogy` çizimi) veya `story` (sahne + isimli karakterler + kavramlar).
+**Güvenlik ağı:** bilinmeyen anahtar, aynı görünen iki öğe (çizimsiz makas/kesmek) ya da emojisi yanıltıcı (`weak`, ör. pul)
+kavram varsa soru metin olarak gösterilir — yanlış resimli soru göstermektense. `bank:generate` artık resimsiz soruyu eler.
+Mevcut 23 soru `scripts/sozel-resim/esle.mjs` ile eşlendi; 17'si resimli, 6'sı çizim bekliyor.
+

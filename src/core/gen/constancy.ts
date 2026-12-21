@@ -139,29 +139,16 @@ function containsAnyOrientation(grid: Grid, orientations: readonly Cell[][]): bo
   return orientations.some((o) => containsShapeTranslated(grid, o));
 }
 
-function growGridFrom(rng: Rng, size: number, seed: number[], totalCount: number): Grid {
-  const lit = new Set(seed);
-  for (let t = 0; lit.size < totalCount && t < 120; t++) {
-    const frontier: number[] = [];
-    for (const idx of lit) {
-      const r = Math.floor(idx / size);
-      const c = idx % size;
-      for (const [nr, nc] of [
-        [r - 1, c],
-        [r + 1, c],
-        [r, c - 1],
-        [r, c + 1],
-      ]) {
-        if (nr >= 0 && nr < size && nc >= 0 && nc < size) {
-          const nIdx = nr * size + nc;
-          if (!lit.has(nIdx)) frontier.push(nIdx);
-        }
-      }
-    }
-    if (frontier.length === 0) break;
-    lit.add(pick(rng, frontier));
+/** Rastgele kutuları sırayla yakar; `ok` bozulacaksa o kutuyu atlar. total'e ulaşamazsa eksik döner. */
+function fillGrid(rng: Rng, size: number, seed: readonly number[], total: number, ok: (g: Grid) => boolean): Grid {
+  let lit = [...seed];
+  for (const idx of shuffle(rng, Array.from({ length: size * size }, (_, i) => i))) {
+    if (lit.length >= total) break;
+    if (lit.includes(idx)) continue;
+    const next = [...lit, idx].sort((a, b) => a - b);
+    if (ok({ size, lit: next })) lit = next;
   }
-  return { size, lit: [...lit].sort((a, b) => a - b) };
+  return { size, lit: lit.sort((a, b) => a - b) };
 }
 
 function generateConstancyEmbedded(rng: Rng, d: number): Question {
@@ -192,7 +179,7 @@ function generateConstancyEmbedded(rng: Rng, d: number): Question {
   const dr = randInt(rng, 0, gridSize - 1 - maxR);
   const dc = randInt(rng, 0, gridSize - 1 - maxC);
   const placed = target.map(([r, c]) => (r + dr) * gridSize + (c + dc));
-  const correct = growGridFrom(rng, gridSize, placed, totalLit);
+  const correct = fillGrid(rng, gridSize, placed, totalLit, () => true);
 
   const gKey = (g: Grid) => `${g.size}:${g.lit.join(',')}`;
   const seen = new Set<string>([gKey(correct)]);
@@ -207,21 +194,14 @@ function generateConstancyEmbedded(rng: Rng, d: number): Question {
     distractors.push(g);
   };
 
-  for (let t = 0; distractors.length < 3 && t < 350; t++) {
-    const start = randInt(rng, 0, gridSize * gridSize - 1);
-    const g = growGridFrom(rng, gridSize, [start], totalLit);
-    tryAdd(g);
+  // Çeldiriciler doğruyla AYNI sayıda kutu taşır (sayıdan belli olmasın) ama şekli hiçbir yönde içermez.
+  const free = (g: Grid) => !containsAnyOrientation(g, orientations);
+  for (let t = 0; distractors.length < 3 && t < 300; t++) {
+    const g = fillGrid(rng, gridSize, [], totalLit, free);
+    if (g.lit.length === totalLit) tryAdd(g);
   }
-  // Yedek: daha az hücreli bağlı şekiller (hedefi kesinlikle içermez)
-  for (let t = 0; distractors.length < 3 && t < 200; t++) {
-    const start = randInt(rng, 0, gridSize * gridSize - 1);
-    const g = growGridFrom(rng, gridSize, [start], Math.max(3, targetLen - 1));
-    tryAdd(g);
-  }
-  // Deterministik yedek (sabit RNG için)
-  for (let i = 0; distractors.length < 3 && i < gridSize * gridSize; i++) {
-    tryAdd({ size: gridSize, lit: [i] });
-  }
+  // Yedek (sabit RNG): başlangıç kutusunu gezdir, eksik kutu sayısını kabul et.
+  for (let i = 0; distractors.length < 3 && i < gridSize * gridSize; i++) tryAdd(fillGrid(rng, gridSize, [i], totalLit, free));
 
   return assemble(
     rng,

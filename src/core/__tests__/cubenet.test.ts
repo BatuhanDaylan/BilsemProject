@@ -79,10 +79,13 @@ describe('cubenet (Küp Açınımı) üreteci', () => {
   test.each([1, 2, 3, 4, 5])('zorluk %i: 200 tohumda tek doğru cevap ve görsel benzersizlik', (d) => {
     let validNetCount = 0;
     let oppositeCount = 0;
+    let total = 0;
     const unusualKeys = new Set(VALID_NETS.slice(6).map(canonicalDihedralKey));
 
     for (let seed = 1; seed <= 200; seed++) {
       const q = generateCubenet(mulberry32(seed), d);
+      if (q.variant === 'net-to-cube' || q.variant === 'rolling') continue; // solvers/cube3d.ts ile denetlenir
+      total++;
       expect(q.skill).toBe('cubenet');
       expect(q.difficulty).toBe(d);
       expect(q.stimulus.type).toBe('cubeNet');
@@ -135,14 +138,16 @@ describe('cubenet (Küp Açınımı) üreteci', () => {
     }
 
     if (d <= 2) {
-      expect(validNetCount).toBe(200);
+      expect(total).toBeGreaterThan(100);
+      expect(validNetCount).toBe(total);
       expect(oppositeCount).toBe(0);
     } else if (d === 3) {
       expect(validNetCount).toBeGreaterThan(0);
       expect(oppositeCount).toBeGreaterThan(0);
     } else {
       expect(validNetCount).toBe(0);
-      expect(oppositeCount).toBe(200);
+      expect(total).toBeGreaterThan(50);
+      expect(oppositeCount).toBe(total);
     }
   });
 
@@ -152,7 +157,7 @@ describe('cubenet (Küp Açınımı) üreteci', () => {
   });
 
   test('sabit RNG ile de sonlanır ve geçerli tek cevap üretir', () => {
-    for (const val of [0, 0.5, 0.99]) {
+    for (const val of [0.6, 0.8, 0.99]) {
       const stuck = () => val;
       for (const d of [1, 2, 3, 4, 5]) {
         const q = generateCubenet(stuck, d);

@@ -1,7 +1,8 @@
 import { assemble } from '../generators';
 import { mirror as mirrorH, randomPolyomino, shapeKey } from '../gridShapes';
 import { pick, randInt, shuffle } from '../random';
-import type { Grid, Question, Rng } from '../types';
+import type { Grid, Question, Rng, Rotation } from '../types';
+import { ASYMMETRIC_PICTURE_POOL } from './picturePool';
 
 const toCells = (g: Grid): [number, number][] =>
   g.lit.map((i) => [Math.floor(i / g.size), i % g.size]);
@@ -276,7 +277,6 @@ export function generateMirrorClock(rng: Rng, d: number): Question {
   const shiftH = (h: number, delta: number) => ((((h - 1 + delta) % 12) + 12) % 12) + 1;
 
   const raw: string[] = [
-    formatClock(hour, minute),
     formatClock(shiftH(mir.hour, 1), mir.minute),
     formatClock(shiftH(mir.hour, -1), mir.minute),
     formatClock(mir.hour, (mir.minute + 30) % 60),
@@ -286,7 +286,8 @@ export function generateMirrorClock(rng: Rng, d: number): Question {
   ];
 
   const distractors: string[] = [];
-  for (const cand of shuffle(rng, raw)) {
+  // İlk çeldirici hep aynayı unutup saati doğrudan okumak (en sık yanılgı).
+  for (const cand of [formatClock(hour, minute), ...shuffle(rng, raw)]) {
     if (distractors.length < 3 && cand !== correct && !distractors.includes(cand)) {
       distractors.push(cand);
     }
@@ -503,5 +504,27 @@ export function generateMirrorSymmetric(rng: Rng, d: number): Question {
     distractors,
     (grid) => ({ type: 'grid', grid }),
     'symmetric',
+  );
+}
+
+export function generateMirrorObject(rng: Rng, d: number): Question {
+  const item = pick(rng, ASYMMETRIC_PICTURE_POOL);
+  const correct = { item, rotation: 0 as Rotation, flipX: true, flipY: false };
+  const distractors = [
+    { item, rotation: 0 as Rotation, flipX: false, flipY: false },
+    { item, rotation: 180 as Rotation, flipX: false, flipY: false },
+    { item, rotation: 0 as Rotation, flipX: false, flipY: true },
+  ];
+
+  return assemble(
+    rng,
+    'mirror',
+    d,
+    'Bu resmin aynadaki görüntüsü hangisidir?',
+    { type: 'objectTransform', item, mirrorLine: true },
+    correct,
+    distractors,
+    (v) => ({ type: 'transformedEmoji', ...v }),
+    'object',
   );
 }

@@ -49,6 +49,8 @@ uyarlanan çalışma öncelikli. Yol haritası: `ROADMAP.md`. Expo kuralları: `
 - Soru denetimi: `/katalog?skill=<beceri>` (yalnız `__DEV__`) her tipin zorluk 1/3/5 örneğini doğru cevap yeşil
   çerçeveli çizer. Ekran görüntüsünü **412 px genişlikte** al (çizimler pencere genişliğine göre boyutlanır; geniş
   pencerede taşar, web'de `adjustsFontSizeToFit` çalışmaz → sayı kesik görünür: bunlar katalog yanılsaması).
+- Emülatörde Expo Go "Downloading 99.9%"da takılırsa (10.0.2.2 ağı son baytlarda duruyor): `adb reverse tcp:8081 tcp:8081` yapıp
+  `exp://127.0.0.1:8081/--/katalog?skill=…&variant=…` ile aç. Metro'yu/emülatörü yeniden başlatmak çözmüyor.
 - Örüntüde boşluk, grup uzunlukları tekrarla kesinleşmeden gelmemeli (AAABB?A iki türlü okunur): `patternAmbiguity.test.ts`.
 - Şekil sorularında karşılaştırma `shapeKey` ile (kaydırmadan bağımsız); kaydırılmış doğru şekil de "doğru" görünür.
 - `bankValidation.ts` Node script'i tarafından da doğrudan içe aktarılır (Node 24 TS çalıştırır): yalnızca

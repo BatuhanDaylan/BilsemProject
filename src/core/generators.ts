@@ -4,6 +4,7 @@ import { generateOdd } from './gen/odd';
 import { generateShadow } from './gen/shadow';
 import { generateAssemble } from './gen/assemble';
 import { generateBalance } from './gen/balance';
+import { generateCubeBlock } from './gen/cube3d';
 import { generateCubes } from './gen/cubes';
 import { generateRelation } from './gen/relation';
 import { generateFold } from './gen/fold';
@@ -18,9 +19,25 @@ import { generateConstancy } from './gen/constancy';
 import { generateNegative } from './gen/negative';
 import { generateCubenet } from './gen/cubenet';
 import {
+  generateMemoryMissingItem,
+  generateMemoryPairRecall,
+  generateMemoryRecognize,
+  generateMemorySequenceRecall,
+} from './gen/memory';
+import {
+  generateRotationMirrorLetter,
+  generateRotationObject,
+  generateRotationOddMirror,
+  generateRotationSameTurn,
+  generateRotationSequence,
+  generateRotationTray,
+  generateRotationWheel,
+} from './gen/rotation';
+import {
   generateMirrorClock,
   generateMirrorDiagonal,
   generateMirrorDouble,
+  generateMirrorObject,
   generateMirrorSymmetric,
   generateMirrorText,
   generateMirrorWater,
@@ -1609,6 +1626,12 @@ export function generateNumber(rng: Rng, d: number): Question {
 
 // --- Görsel bellek ----------------------------------------------------------
 export function generateMemory(rng: Rng, d: number): Question {
+  const roll = rng();
+  if (roll < 0.2) return generateMemoryRecognize(rng, d);
+  if (roll < 0.4) return generateMemoryMissingItem(rng, d);
+  if (roll < 0.6) return generateMemorySequenceRecall(rng, d);
+  if (roll < 0.8) return generateMemoryPairRecall(rng, d);
+
   const size = d <= 3 ? 3 : 4;
   const count = [3, 4, 5, 5, 6][d - 1];
   const memorizeMs = [4000, 4000, 3000, 4000, 3000][d - 1]; // tam saniye: geri sayım yarım saniyede yanıltmasın
@@ -1616,13 +1639,24 @@ export function generateMemory(rng: Rng, d: number): Question {
   const lit = sample(rng, cells, count).sort((a, b) => a - b);
   const correct: Grid = { size, lit };
 
-  // Çeldirici: boyalı bir hücreyi boş bir hücreye kaydır.
+  // Çeldirici: boyalı bir hücreyi boş bir hücreye kaydır (sabit RNG için sınırlı + deterministik yedekli).
+  const empty = cells.filter((c) => !lit.includes(c));
   const distractors: Grid[] = [];
-  while (distractors.length < 3) {
+  const tryAdd = (g: Grid) => {
+    if (distractors.length < 3 && !sameGrid(g, correct) && !distractors.some((x) => sameGrid(x, g))) {
+      distractors.push(g);
+    }
+  };
+  for (let tries = 0; distractors.length < 3 && tries < 200; tries++) {
     const from = pick(rng, lit);
-    const to = pick(rng, cells.filter((c) => !lit.includes(c)));
-    const g: Grid = { size, lit: [...lit.filter((c) => c !== from), to].sort((a, b) => a - b) };
-    if (!distractors.some((x) => sameGrid(x, g))) distractors.push(g);
+    const to = pick(rng, empty);
+    tryAdd({ size, lit: [...lit.filter((c) => c !== from), to].sort((a, b) => a - b) });
+  }
+  for (const from of lit) {
+    for (const to of empty) {
+      if (distractors.length >= 3) break;
+      tryAdd({ size, lit: [...lit.filter((c) => c !== from), to].sort((a, b) => a - b) });
+    }
   }
   return assemble(rng, 'memory', d, 'Az önce hangi kutular boyalıydı?',
     { type: 'memory', grid: correct, memorizeMs }, correct, distractors, (grid) => ({ type: 'grid', grid }), 'grid-recall');
@@ -1820,31 +1854,35 @@ function generateCompoundMirror(rng: Rng, d: number): Question {
 export function generateMirror(rng: Rng, d: number): Question {
   const roll = rng();
   if (d <= 1) {
-    if (roll < 0.2) return generateMirrorWater(rng, d);
-    if (roll < 0.4) return generateMirrorClock(rng, d);
-    if (roll < 0.6) return generateMirrorText(rng, d);
-    if (roll < 0.8) return generateMirrorSymmetric(rng, d);
+    if (roll < 0.17) return generateMirrorWater(rng, d);
+    if (roll < 0.34) return generateMirrorClock(rng, d);
+    if (roll < 0.5) return generateMirrorText(rng, d);
+    if (roll < 0.67) return generateMirrorSymmetric(rng, d);
+    if (roll < 0.84) return generateMirrorObject(rng, d);
   } else if (d === 2) {
-    if (roll < 0.16) return generateMirrorWater(rng, d);
-    if (roll < 0.32) return generateMirrorDiagonal(rng, d);
-    if (roll < 0.48) return generateMirrorClock(rng, d);
-    if (roll < 0.64) return generateMirrorText(rng, d);
-    if (roll < 0.8) return generateMirrorSymmetric(rng, d);
-  } else if (d === 3) {
     if (roll < 0.14) return generateMirrorWater(rng, d);
     if (roll < 0.28) return generateMirrorDiagonal(rng, d);
-    if (roll < 0.42) return generateMirrorDouble(rng, d);
-    if (roll < 0.56) return generateMirrorClock(rng, d);
-    if (roll < 0.7) return generateMirrorText(rng, d);
-    if (roll < 0.84) return generateMirrorSymmetric(rng, d);
+    if (roll < 0.42) return generateMirrorClock(rng, d);
+    if (roll < 0.56) return generateMirrorText(rng, d);
+    if (roll < 0.7) return generateMirrorSymmetric(rng, d);
+    if (roll < 0.85) return generateMirrorObject(rng, d);
+  } else if (d === 3) {
+    if (roll < 0.125) return generateMirrorWater(rng, d);
+    if (roll < 0.25) return generateMirrorDiagonal(rng, d);
+    if (roll < 0.375) return generateMirrorDouble(rng, d);
+    if (roll < 0.5) return generateMirrorClock(rng, d);
+    if (roll < 0.625) return generateMirrorText(rng, d);
+    if (roll < 0.75) return generateMirrorSymmetric(rng, d);
+    if (roll < 0.875) return generateMirrorObject(rng, d);
   } else {
-    if (roll < 0.2) return generateCompoundMirror(rng, d);
-    if (roll < 0.32) return generateMirrorWater(rng, d);
-    if (roll < 0.44) return generateMirrorDiagonal(rng, d);
-    if (roll < 0.56) return generateMirrorDouble(rng, d);
-    if (roll < 0.68) return generateMirrorClock(rng, d);
-    if (roll < 0.8) return generateMirrorText(rng, d);
-    if (roll < 0.9) return generateMirrorSymmetric(rng, d);
+    if (roll < 0.16) return generateCompoundMirror(rng, d);
+    if (roll < 0.27) return generateMirrorWater(rng, d);
+    if (roll < 0.38) return generateMirrorDiagonal(rng, d);
+    if (roll < 0.49) return generateMirrorDouble(rng, d);
+    if (roll < 0.6) return generateMirrorClock(rng, d);
+    if (roll < 0.71) return generateMirrorText(rng, d);
+    if (roll < 0.82) return generateMirrorSymmetric(rng, d);
+    if (roll < 0.91) return generateMirrorObject(rng, d);
   }
   const size = shapeSize(d);
   const count = shapeCount(d);
@@ -1904,6 +1942,16 @@ export function generateMirror(rng: Rng, d: number): Question {
 }
 
 export function generateRotation(rng: Rng, d: number): Question {
+  if (d >= 3 && rng() < 0.2) return generateCubeBlock(rng, d);
+  const roll = rng();
+  if (roll < 0.125) return generateRotationOddMirror(rng, d);
+  if (roll < 0.25) return generateRotationSequence(rng, d);
+  if (roll < 0.375) return generateRotationSameTurn(rng, d);
+  if (roll < 0.5) return generateRotationMirrorLetter(rng, d);
+  if (roll < 0.625) return generateRotationWheel(rng, d);
+  if (roll < 0.75) return generateRotationTray(rng, d);
+  if (roll < 0.875) return generateRotationObject(rng, d);
+
   // 3 hücreli şekiller (I, L) hep aynalı-simetrik → en az 4 hücre.
   const size = shapeSize(d);
   const count = Math.max(4, shapeCount(d));

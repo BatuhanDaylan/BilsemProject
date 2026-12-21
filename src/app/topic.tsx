@@ -284,7 +284,7 @@ function TopicScreen({ skill }: { skill: Skill }) {
 
               {hasTests ? (
                 <>
-                  <TestList tests={ordered} results={testResults} />
+                  <TestList tests={ordered} results={testResults} theme={heroTheme} />
                   {/* Testler bitse de çalışma sürsün: üreteç + hazır sorular, zayıf tipe göre uyarlanır. */}
                   <Pressable
                     accessibilityRole="button"

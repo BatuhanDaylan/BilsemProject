@@ -39,6 +39,10 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
   },
   memory: {
     'grid-recall': 'Kutu ezberleme',
+    recognize: 'Görseli tanıma',
+    'missing-item': 'Eksik görsel',
+    'sequence-recall': 'Sıralı görsel',
+    'pair-recall': 'Eşli görsel',
   },
   mirror: {
     grid: 'Kareli şekil',
@@ -49,9 +53,18 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
     text: 'Aynadaki yazı ve sayı',
     water: 'Sudaki yansıma',
     symmetric: 'Simetri',
+    object: 'Nesnenin aynası',
   },
   rotation: {
     'grid-rotate': 'Şekil döndürme',
+    'odd-mirror': 'Ayna olanı bulma',
+    'rotate-sequence': 'Dönme dizisi',
+    'same-turn': 'Aynı şekilde çevirme',
+    'mirror-letter': 'Ters harf',
+    'cube-block': 'Küp yapı döndürme',
+    wheel: 'Dönme dolap ve ibre',
+    tray: 'Yuvarlak masa',
+    object: 'Nesne döndürme',
   },
   analogy: {
     color: 'Renk değişimi',
@@ -104,6 +117,11 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
   },
   cubes: {
     'stack-count': 'Küp sayma',
+    'hidden-cubes': 'Görünmeyen küpler',
+    'fill-box': 'Kutuyu doldurma',
+    'color-count': 'Renkli küp sayma',
+    neighbors: 'Komşu küpler',
+    compare: 'Yapıları karşılaştırma',
   },
   relation: {
     analogy: 'Kavram eşleştirme',
@@ -134,23 +152,34 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
   hidden: {
     digits: 'Yalnızca rakam',
     mixed: 'Harf ve rakam',
+    'paint-letter': 'Boyayınca çıkan harf',
+    'letter-filter': 'Harf eleme',
+    'picture-key': 'Resimli şifre',
+    'arrow-walk': 'Ok şifresi',
   },
   count: {
     square: 'Kare sayma',
     triangle: 'Üçgen sayma',
+    objects: 'Nesne sayma',
   },
   topview: {
     top: 'Üstten görünüş',
     side: 'Yandan görünüş',
+    'plan-to-model': 'Plandan yapı',
+    'height-map': 'Yükseklik haritası',
   },
   span: {
     'order-recall': 'Sıralı konum',
     'marked-cells': 'İşaretli kutular',
     'shape-places': 'Şekillerin yerleri',
     'single-place': 'Tek konum',
+    'lost-place': 'Kaybolan konum',
   },
   difference: {
     'count-diff': 'Fark sayma',
+    'where-changed': 'Değişen yer',
+    identical: 'Tıpatıp aynısı',
+    'odd-ornament': 'Farklı süsleme',
   },
   constancy: {
     scale: 'Yalnızca ölçek',
@@ -165,6 +194,8 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
   cubenet: {
     'valid-net': 'Küp olan açınım',
     opposite: 'Karşı yüz',
+    'net-to-cube': 'Açınımdan küpe',
+    rolling: 'Yuvarlanan küp',
   },
   path: {
     arrows: 'Ok takibi',
@@ -181,54 +212,15 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
  * kazandırılınca buradan GENERATED_VARIANTS'a taşınır (variantTargeting.test üretecin hepsine ulaştığını denetler).
  */
 export const READY_ONLY_VARIANTS: Partial<Record<Skill, Record<string, string>>> = {
-  memory: {
-    'sequence-recall': 'Sıralı görsel',
-    'missing-item': 'Eksik görsel',
-    'pair-recall': 'Eşli görsel',
-    recognize: 'Görseli tanıma',
-  },
-  span: {
-    'lost-place': 'Kaybolan konum',
-  },
   assemble: { 'scrambled-picture': 'Karışık resim', 'which-pieces': 'Hangi parçalar' },
   closure: { 'missing-part': 'Eksik bölüm', wallpaper: 'Duvar kâğıdı' },
   puzzle: { jigsaw: 'Düz yapboz', 'picture-jigsaw': 'Resimli yapboz', 'piece-place': 'Parçanın yeri' },
   shadow: { 'whose-shadow': 'Gölge kimin', group: 'Grup gölgesi', stacked: 'Üst üste şekiller' },
-  hidden: {
-    'paint-letter': 'Boyayınca çıkan harf',
-    'letter-filter': 'Harf eleme',
-    'picture-key': 'Resimli şifre',
-    'arrow-walk': 'Ok şifresi',
-  },
-  count: { 'picture-shapes': 'Resimdeki şekiller', objects: 'Nesne sayma' },
-  difference: { identical: 'Tıpatıp aynısı', 'where-changed': 'Değişen yer', 'odd-ornament': 'Farklı süsleme' },
-  rotation: {
-    object: 'Nesne döndürme',
-    'odd-mirror': 'Ayna olanı bulma',
-    'mirror-letter': 'Ters harf',
-    tray: 'Yuvarlak masa',
-    wheel: 'Dönme dolap ve ibre',
-    'cube-block': 'Küp yapı döndürme',
-    'same-turn': 'Aynı şekilde çevirme',
-    'rotate-sequence': 'Dönme dizisi',
-  },
-  mirror: {
-    object: 'Nesnenin aynası',
-  },
-  cubes: {
-    'color-count': 'Renkli küp sayma',
-    'hidden-cubes': 'Görünmeyen küpler',
-    compare: 'Yapıları karşılaştırma',
-    'fill-box': 'Kutuyu doldurma',
-    neighbors: 'Komşu küpler',
-  },
+  count: { 'picture-shapes': 'Resimdeki şekiller' },
   topview: {
     'objects-top': 'Cisimleri tepeden',
     map: 'Kuşbakışı harita',
-    'plan-to-model': 'Plandan yapı',
-    'height-map': 'Yükseklik haritası',
   },
-  cubenet: { 'net-to-cube': 'Açınımdan küpe', rolling: 'Yuvarlanan küp' },
 };
 
 /** Bütün tip etiketleri: üretecin tipleri + yalnız hazır sorularda olanlar. */

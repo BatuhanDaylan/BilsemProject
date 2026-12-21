@@ -52,8 +52,12 @@ export function topsVisible(h: number[][]): boolean {
 export const spanFits = (s: Extract<Stimulus, { type: 'span' }>, c: Extract<Choice, { type: 'spanGrid' }>) =>
   c.size === s.size && c.order.join(',') === s.order.join(',');
 
-export const spanMarkedFits = (s: Extract<Stimulus, { type: 'spanMarked' }>, c: Extract<Choice, { type: 'grid' }>) =>
-  gridKey(s.grid) === gridKey(c.grid);
+export const spanMarkedFits = (s: Extract<Stimulus, { type: 'spanMarked' }>, c: Extract<Choice, { type: 'grid' }>) => {
+  if (!s.after) return gridKey(s.grid) === gridKey(c.grid);
+  // Kaybolan konum: ilk ızgarada olup ikincide olmayan tek kutu.
+  const lost = s.grid.lit.filter((x) => !s.after!.lit.includes(x));
+  return lost.length === 1 && c.grid.size === s.grid.size && c.grid.lit.length === 1 && c.grid.lit[0] === lost[0];
+};
 
 export const spanShapesFits = (s: Extract<Stimulus, { type: 'spanShapes' }>, c: Extract<Choice, { type: 'grid' }>) =>
   c.grid.size === s.size && c.grid.lit.length === 1 && c.grid.lit[0] === s.items[s.targetIndex].cell;

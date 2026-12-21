@@ -13,7 +13,47 @@ export type BankItem = {
   options: string[]; // tam 4
   answerIndex: number; // 0-3
   explanation: string; // veliye/öğretmene: neden bu cevap
+  pictures?: BankPictures; // resimli gösterim (1. sınıf okuyamaz); yoksa metin
 };
+
+/**
+ * Resimli sözel soru (anahtarlar `pictures.ts`'te; burada yalnız biçim denetlenir — bu dosya çalışma zamanı import
+ * edemez). `options[i]` metin şıkkı `options[i]`'nin resmi; karakter anahtarında (kiz1, erkek3…) etiket şıkkın metni.
+ * analogy: a → b, c → ?   story: sahne + isim→karakter + kavramlar, metin sesli okunur.
+ */
+export type BankPictures =
+  | { kind: 'analogy'; a: string; b: string; c: string; options: string[] }
+  | { kind: 'story'; scene?: string; cast: Record<string, string>; things: string[]; options: string[] };
+
+const KEY = /^[a-z0-9-]{2,24}$/;
+const isKey = (v: unknown): v is string => typeof v === 'string' && KEY.test(v);
+
+/** Bozuk resim bilgisi soruyu düşürmez, yalnız resimsiz (metin) gösterilir → null. */
+export function parsePictures(raw: unknown): BankPictures | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  if (!Array.isArray(r.options) || r.options.length !== 4 || !r.options.every(isKey)) return null;
+  const options = r.options as string[];
+  if (r.kind === 'analogy') {
+    return isKey(r.a) && isKey(r.b) && isKey(r.c) ? { kind: 'analogy', a: r.a, b: r.b, c: r.c, options } : null;
+  }
+  if (r.kind === 'story') {
+    if (typeof r.cast !== 'object' || r.cast === null || Array.isArray(r.cast)) return null;
+    const cast = Object.entries(r.cast as Record<string, unknown>);
+    if (cast.length < 2 || cast.length > 6 || !cast.every(([n, k]) => n.trim().length > 0 && n.length <= 20 && isKey(k))) return null;
+    const things = r.things ?? [];
+    if (!Array.isArray(things) || things.length > 5 || !things.every(isKey)) return null;
+    if (r.scene !== undefined && !isKey(r.scene)) return null;
+    return {
+      kind: 'story',
+      ...(r.scene !== undefined ? { scene: r.scene as string } : {}),
+      cast: Object.fromEntries(cast) as Record<string, string>,
+      things: things as string[],
+      options,
+    };
+  }
+  return null;
+}
 
 // content 300: paketten gelen çok ipuçlu sözel sorular için (AI üretimine istemde yine 160 denir).
 export const LIMITS = { instruction: 80, content: 300, option: 30, explanation: 200 };
@@ -59,6 +99,15 @@ export function validateBankItem(raw: unknown, skill: Skill): Validation {
 
   return {
     ok: true,
-    item: { skill, difficulty, instruction, content, options: options as string[], answerIndex, explanation },
+    item: {
+      skill,
+      difficulty,
+      instruction,
+      content,
+      options: options as string[],
+      answerIndex,
+      explanation,
+      ...(r.pictures != null && parsePictures(r.pictures) ? { pictures: parsePictures(r.pictures)! } : {}),
+    },
   };
 }

@@ -181,7 +181,8 @@ export type SubgridPatch = [SubgridCell, SubgridCell, SubgridCell, SubgridCell];
 export type CompletePiece = { rows: number; cols: number; cells: number[]; color: ColorKey };
 
 /** İlişkilendirme, olay sıralama ve resimli farklı olanı bul öğesi. */
-export type EmojiItem = { emoji: string; label: string };
+/** `image`: emojinin yerine çizilecek resim anahtarı (`pictures.ts`); `name`: karakterin altında yazan isim. */
+export type EmojiItem = { emoji: string; label: string; image?: string; name?: string };
 /** Figürsel Eşitlik: dengedeki bir terazi (sol ve sağ kefedeki şekiller). */
 export type BalanceScale = { left: Figure[]; right: Figure[] };
 
@@ -252,6 +253,10 @@ export type Cell = [number, number];
 /** Küp açınımı: 6 renk × 6 sembol yüzleri (rengi tek ayırt edici yapmaz). */
 export type CubeFaceColor = ColorKey | 'gray';
 export type CubeFaceSymbol = 'star' | 'circle' | 'triangle' | 'square' | 'plus' | 'heart';
+/** İzometrik görünümde küp konumu: r sola-öne, c sağa-öne, z yukarı. */
+export type CubeAt = readonly [r: number, c: number, z: number];
+/** Bir köşesinden bakılan küpün görünen üç yüzü. */
+export type ColorCube = { top: CubeFaceColor; left: CubeFaceColor; right: CubeFaceColor };
 export type CubeNetFace = { color: CubeFaceColor; symbol: CubeFaceSymbol };
 export type CubeNetCell = { row: number; col: number; face: CubeNetFace };
 /** Yön takibi: ok yönü, işaretçi biçimi, tekrarlı adım ve yön değiştirme komutu. */
@@ -296,11 +301,18 @@ export type Stimulus =
   | { type: 'odd' }
   | { type: 'shadow'; parts: ShadowSilhouettePart[]; mirrored?: boolean }
   | { type: 'assemble'; pieces: AssembleGrid[]; allowRotation: boolean }
-  | { type: 'cubes'; heights: number[][]; view?: CubeView } // view: kuşbakışı/yandan görünüş sorusu
+  // view: kuşbakışı/yandan görünüş sorusu · colors: 'r,c,z' → boyalı küp · box: tamamlanacak büyük küpün kenarı
+  | { type: 'cubes'; heights: number[][]; view?: CubeView; colors?: Record<string, ColorKey>; box?: number }
+  | { type: 'colorNet'; cells: { row: number; col: number; color: CubeFaceColor }[] }
+  | { type: 'cubeRoll'; size: number; path: number[]; cube: ColorCube }
+  | { type: 'cubeBlock'; cubes: CubeAt[] }
+  | { type: 'heightPlan'; heights: number[][] } // kuşbakışı plan: karede üst üste küp sayısı
   | { type: 'overlapAnalogy'; a: OverlapFigure; b: OverlapFigure; c: OverlapFigure }
   | { type: 'sliceMatrix'; cells: (SliceCircle | null)[] }
   | { type: 'emojiAnalogy'; a: EmojiItem; b: EmojiItem; c: EmojiItem }
   | { type: 'emojiSequence'; items: (EmojiItem | null)[] }
+  /** Resimli sözel mantık sorusu: sahne + karakterler (isimli) + kavramlar; metin sesli okunur (1. sınıf okuyamaz). */
+  | { type: 'story'; text: string; scene?: EmojiItem; cast: EmojiItem[]; things: EmojiItem[] }
   | { type: 'balance'; scales: BalanceScale[]; queryLeft: Figure[] }
   | { type: 'fold'; size: number; folds: FoldStep[]; punches: number[] }
   | { type: 'closure'; figure: ClosureFigure; masks: ClosureMaskRect[] }
@@ -340,7 +352,8 @@ export type Stimulus =
       example: { figure: Figure; code: number };
       query: Figure[];
     }
-  | { type: 'spanMarked'; grid: Grid; memorizeMs: number }
+  /** `after` varsa (kaybolan konum): ezberden sonra bu ızgara gösterilir, grid'den eksilen kutu sorulur. */
+  | { type: 'spanMarked'; grid: Grid; memorizeMs: number; after?: Grid }
   | {
       type: 'spanShapes';
       size: number;
@@ -384,7 +397,61 @@ export type Stimulus =
   | { type: 'subgridSameSeq'; items: Figure[] }
   | { type: 'negativeCutout'; size: number; cutout: number[]; color: ColorKey }
   | { type: 'negativeHalf'; grid: Grid; half: 'left' | 'right' | 'top' | 'bottom' }
-  | { type: 'constancyEmbedded'; cells: Cell[] };
+  | { type: 'constancyEmbedded'; cells: Cell[] }
+  /** Resimli bellek: `after` varsa (eksik görsel) ezberden sonra bu liste gösterilir. */
+  | { type: 'memoryItems'; items: EmojiItem[]; memorizeMs: number; after?: EmojiItem[] }
+  | { type: 'memorySequence'; items: EmojiItem[]; memorizeMs: number }
+  | { type: 'memoryPairs'; pairs: [EmojiItem, EmojiItem][]; query: EmojiItem; memorizeMs: number }
+  | { type: 'gridSequence'; items: (Grid | null)[] }
+  | { type: 'gridAnalogy'; a: Grid; b: Grid; c: Grid }
+  | {
+      type: 'countObjects';
+      target: EmojiItem;
+      rows: number;
+      cols: number;
+      cells: { item: EmojiItem; dx: number; dy: number }[];
+    }
+  | {
+      type: 'hiddenPaint';
+      target: EmojiItem;
+      rows: number;
+      cols: number;
+      cells: EmojiItem[];
+    }
+  | {
+      type: 'hiddenLetterFilter';
+      targetShape: ShapeKind;
+      color: ColorKey;
+      items: { shape: ShapeKind; letter: string }[];
+    }
+  | {
+      type: 'hiddenPictureKey';
+      key: { item: EmojiItem; letter: string }[];
+      query: EmojiItem[];
+    }
+  | {
+      type: 'hiddenArrowWalk';
+      size: number;
+      letters: string[];
+      start: number;
+      steps: PathDir[];
+    }
+  | {
+      type: 'differenceWhere';
+      rows: number;
+      cols: number;
+      left: (EmojiItem | null)[];
+      right: (EmojiItem | null)[];
+    }
+  | { type: 'ornament'; items: Figure[] }
+  | {
+      type: 'rotationWheel';
+      slices: EmojiItem[];
+      direction: 'cw' | 'ccw';
+      steps: number;
+    }
+  | { type: 'rotationTray'; items: EmojiItem[] }
+  | { type: 'objectTransform'; item: EmojiItem; mirrorLine?: boolean };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
@@ -411,7 +478,16 @@ export type Choice =
   | { type: 'spanGrid'; size: number; order: number[] }
   | { type: 'scaledShape'; cells: Cell[]; scale: number }
   | { type: 'cubeFace'; face: CubeNetFace }
-  | { type: 'pathCell'; size: number; cell: number; marker: PathMarker; color: ColorKey };
+  | { type: 'colorCube'; cube: ColorCube }
+  | { type: 'cubeBlock'; cubes: CubeAt[] }
+  | { type: 'cubes'; heights: number[][] }
+  | { type: 'heightPlan'; heights: number[][] }
+  | { type: 'pathCell'; size: number; cell: number; marker: PathMarker; color: ColorKey }
+  | { type: 'emojiSequence'; items: EmojiItem[] }
+  | { type: 'rotatedLetter'; letter: string; rotation: Rotation; mirrored: boolean; color: ColorKey }
+  | { type: 'ornament'; items: Figure[] }
+  | { type: 'tray'; items: EmojiItem[] }
+  | { type: 'transformedEmoji'; item: EmojiItem; rotation: Rotation; flipX: boolean; flipY: boolean };
 
 export type Question = {
   id: string;

@@ -8,6 +8,7 @@ import { assemble } from '../generators';
  * - marked-cells: işaretli kutuları hatırlama
  * - shape-places: belirli bir şeklin yerini hatırlama
  * - single-place: tek işaretli kutuyu hatırlama
+ * - lost-place: ezberden sonra bir kutu eksik gösterilir; kaybolanı bulma
  */
 const key = (order: number[]) => order.join(',');
 const gridKey = (g: Grid) => g.lit.join(',');
@@ -208,10 +209,34 @@ function generateSinglePlace(rng: Rng, d: number): Question {
   );
 }
 
+function generateLostPlace(rng: Rng, d: number): Question {
+  const size = d <= 2 ? 3 : 4;
+  const count = [3, 3, 4, 5, 6][d - 1];
+  const memorizeMs = Math.ceil((2500 + 500 * count) / 1000) * 1000;
+  const all = Array.from({ length: size * size }, (_, i) => i);
+  const lit = sample(rng, all, count).sort((a, b) => a - b);
+  const lost = pick(rng, lit);
+  const after: Grid = { size, lit: lit.filter((c) => c !== lost) };
+  // Çeldiriciler hiç işaretlenmemiş kutular: ikinci ızgarada onlar da boş, ayırmak için hatırlamak gerekir.
+  const empty = shuffle(rng, all.filter((c) => !lit.includes(c))).slice(0, 3);
+  return assemble(
+    rng,
+    'span',
+    d,
+    'Kaybolan kutu hangisi?',
+    { type: 'spanMarked', grid: { size, lit }, memorizeMs, after },
+    lost,
+    empty,
+    (cell) => ({ type: 'grid', grid: { size, lit: [cell] } }),
+    'lost-place',
+  );
+}
+
 export function generateSpan(rng: Rng, d: number): Question {
   const roll = rng();
-  if (roll < 0.25) return generateOrderRecall(rng, d);
-  if (roll < 0.5) return generateMarkedCells(rng, d);
-  if (roll < 0.75) return generateShapePlaces(rng, d);
-  return generateSinglePlace(rng, d);
+  if (roll < 0.2) return generateOrderRecall(rng, d);
+  if (roll < 0.4) return generateMarkedCells(rng, d);
+  if (roll < 0.6) return generateShapePlaces(rng, d);
+  if (roll < 0.8) return generateSinglePlace(rng, d);
+  return generateLostPlace(rng, d);
 }

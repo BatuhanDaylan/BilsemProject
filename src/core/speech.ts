@@ -49,8 +49,19 @@ export function questionSpeechText(question: Question): string {
   const prompt = question.prompt.trim();
   // Hazır sorularda resimden çıkarılan yönerge (note) de okunur.
   const st = question.stimulus;
-  const textContent = st.type === 'text' ? st.text.trim() : st.type === 'image' ? (st.note ?? '').trim() : '';
-  const hasTextOptions = question.options.length > 0 && question.options.every((o) => o.type === 'text');
+  const textContent =
+    st.type === 'text' || st.type === 'story'
+      ? st.text.trim()
+      : st.type === 'image'
+        ? (st.note ?? '').trim()
+        : // Resimli sözel ilişki: okuyamayan çocuğa resimlerin adı söylenir.
+          st.type === 'emojiAnalogy' && question.skill === 'verbal'
+          ? `${st.a.label}, ${st.b.label}. ${st.c.label}, soru işareti.`
+          : '';
+  // Resimli sözel şıklar da adlarıyla okunur (karakterlerde isim).
+  const optionText = (o: Question['options'][number]) =>
+    o.type === 'text' ? o.value : o.type === 'emoji' && question.skill === 'verbal' ? o.item.label : null;
+  const hasTextOptions = question.options.length > 0 && question.options.every((o) => optionText(o) !== null);
 
   if (!textContent && !hasTextOptions) {
     return prompt;
@@ -62,8 +73,7 @@ export function questionSpeechText(question: Question): string {
 
   if (hasTextOptions) {
     question.options.forEach((opt, i) => {
-      if (opt.type !== 'text') return;
-      const val = opt.value.trim();
+      const val = (optionText(opt) ?? '').trim();
       if (!val) return;
       parts.push(ensureSentenceEnd(`${ordinalLabel(i)} seçenek: ${val}`));
     });

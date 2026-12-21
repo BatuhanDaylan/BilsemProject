@@ -221,6 +221,54 @@ function sideQuestion(rng: Rng, d: number): Question {
     { type: 'cubes', heights: h, view: 'side' }, correct, pool, (grid) => ({ type: 'grid', grid }), 'side');
 }
 
+/** Yükseklik planının 8 simetri altındaki kanonik anahtarı (çizimde plan yönü yoruma açık). */
+function planKey(h: number[][]): string {
+  const keys: string[] = [];
+  let cur = h;
+  for (let k = 0; k < 4; k++) {
+    cur = cur[0].map((_, c) => cur.map((row) => row[c]).reverse());
+    keys.push(JSON.stringify(cur), JSON.stringify(cur.map((row) => [...row].reverse())));
+  }
+  return keys.sort()[0];
+}
+
+/** Plan ↔ yapı: çeldiriciler 1-2 karede yüksekliği değişen, yine tüm üst yüzleri görünen yapılar. */
+function planQuestion(rng: Rng, d: number, toModel: boolean): Question {
+  const correct = sampleCubeHeights(rng, d);
+  const maxH = d === 1 ? 2 : 3;
+  const n = correct.length;
+  const readable = (h: number[][]) =>
+    h[0][0] > 0 && h.every((row, r) => row.every((v, c) => v >= 0 && v <= maxH && (r === 0 || h[r - 1][c] >= v) && (c === 0 || row[c - 1] >= v)));
+  const edits: { h: number[][]; same: boolean }[] = [];
+  for (let i = 0; i < n * n; i++)
+    for (const a of [1, -1])
+      for (let j = i; j < n * n; j++)
+        for (const b of j === i ? [0] : [1, -1]) {
+          const h = correct.map((row) => [...row]);
+          h[Math.floor(i / n)][i % n] += a;
+          h[Math.floor(j / n)][j % n] += b;
+          if (readable(h)) edits.push({ h, same: a + b === 0 });
+        }
+  const seen = new Set([planKey(correct)]);
+  const pool: number[][][] = [];
+  const mixed = shuffle(rng, edits);
+  // Önce toplamı aynı kalanlar: yalnız küp sayarak elenemesin.
+  for (const { h } of [...mixed.filter((e) => e.same).slice(0, 6), ...mixed]) {
+    if (pool.length === 3) break;
+    if (seen.has(planKey(h))) continue;
+    seen.add(planKey(h));
+    pool.push(h);
+  }
+  return toModel
+    ? assemble(rng, 'topview', d, 'Karelerde üst üste küp sayısı yazıyor. Yapı hangisidir?', { type: 'heightPlan', heights: correct },
+        correct, pool, (heights) => ({ type: 'cubes', heights }), 'plan-to-model')
+    : assemble(rng, 'topview', d, 'Her kareye üst üste kaç küp olduğu yazılırsa hangisi olur?', { type: 'cubes', heights: correct },
+        correct, pool, (heights) => ({ type: 'heightPlan', heights }), 'height-map');
+}
+
 export function generateTopview(rng: Rng, d: number): Question {
+  const roll = rng();
+  if (roll < 0.25) return planQuestion(rng, d, true);
+  if (roll < 0.5) return planQuestion(rng, d, false);
   return d >= 4 ? sideQuestion(rng, d) : topQuestion(rng, d);
 }

@@ -31,9 +31,19 @@ import { GridView, Rows, StimulusView } from './StimulusView';
 import { CompletePieceView, describeCompletePiece } from './stimuli/CompleteView';
 import { describePuzzlePiece, PuzzlePieceView } from './stimuli/PuzzleView';
 import { describeSubgridPatch, SubgridPatchView } from './stimuli/SubgridView';
-import { describeSpanGrid, ScaledShapeView, SpanGridView } from './stimuli/NewTypesView';
-import { CubeFaceView, describeCubeFace } from './stimuli/CubeNetView';
+import { describeOrnament, describeSpanGrid, OrnamentView, ScaledShapeView, SpanGridView } from './stimuli/NewTypesView';
+import { ColorCubeView, CubeFaceView, describeColorCube, describeCubeFace } from './stimuli/CubeNetView';
+import { CubesSvg, HeightPlanView, describeCubes } from './stimuli/CubesView';
 import { describePathCell, PathGridView } from './stimuli/PathView';
+import { describeEmojiSequence, EmojiSequenceOptionView } from './stimuli/MemoryView';
+import {
+  describeRotatedLetter,
+  describeTransformedEmoji,
+  describeTray,
+  RotatedLetterView,
+  RotationTrayView,
+  TransformedEmojiView,
+} from './stimuli/RotationView';
 import { ReadyImageView } from './stimuli/ReadyImageView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 import { Button } from './ui';
@@ -61,7 +71,18 @@ export function describeChoice(choice: Choice): string {
   if (choice.type === 'spanGrid') return describeSpanGrid(choice.size, choice.order);
   if (choice.type === 'scaledShape') return `${choice.cells.length} kareden şekil`;
   if (choice.type === 'cubeFace') return describeCubeFace(choice.face);
+  if (choice.type === 'colorCube') return describeColorCube(choice.cube);
+  if (choice.type === 'cubeBlock') return `${choice.cubes.length} küplü yapı`;
+  if (choice.type === 'cubes') return describeCubes(choice.heights);
+  if (choice.type === 'heightPlan') return `Plan: ${choice.heights.map((row) => row.join(' ')).join(', ')}`;
   if (choice.type === 'pathCell') return describePathCell(choice.size, choice.cell);
+  if (choice.type === 'emojiSequence') return describeEmojiSequence(choice.items);
+  if (choice.type === 'rotatedLetter')
+    return describeRotatedLetter(choice.letter, choice.rotation, choice.mirrored);
+  if (choice.type === 'ornament') return describeOrnament(choice.items);
+  if (choice.type === 'tray') return describeTray(choice.items);
+  if (choice.type === 'transformedEmoji')
+    return describeTransformedEmoji(choice.item, choice.rotation, choice.flipX, choice.flipY);
   if (choice.type === 'image') return 'Resimli seçenek';
   return `${choice.grid.size}x${choice.grid.size} ızgara, ${choice.grid.lit.length} boyalı kutu`;
 }
@@ -128,6 +149,10 @@ export function ChoiceContent({
   if (choice.type === 'spanGrid') return <SpanGridView size={choice.size} order={choice.order} px={size * 0.8} />;
   if (choice.type === 'scaledShape') return <ScaledShapeView cells={choice.cells} scale={choice.scale} px={size * 0.84} />;
   if (choice.type === 'cubeFace') return <CubeFaceView face={choice.face} size={size * 0.8} />;
+  if (choice.type === 'colorCube') return <ColorCubeView cube={choice.cube} size={size * 0.85} />;
+  if (choice.type === 'cubeBlock') return <CubesSvg cubes={choice.cubes} maxW={size * 0.88} maxH={size * 0.88} />;
+  if (choice.type === 'cubes') return <CubesSvg heights={choice.heights} maxW={size * 0.88} maxH={size * 0.88} />;
+  if (choice.type === 'heightPlan') return <HeightPlanView heights={choice.heights} size={size * 0.75} />;
   if (choice.type === 'pathCell')
     return (
       <PathGridView
@@ -136,6 +161,30 @@ export function ChoiceContent({
         marker={choice.marker}
         color={choice.color}
         px={size * 0.82}
+      />
+    );
+  if (choice.type === 'emojiSequence')
+    return <EmojiSequenceOptionView items={choice.items} width={width} height={height} />;
+  if (choice.type === 'rotatedLetter')
+    return (
+      <RotatedLetterView
+        letter={choice.letter}
+        rotation={choice.rotation}
+        mirrored={choice.mirrored}
+        color={choice.color}
+        size={size * 0.84}
+      />
+    );
+  if (choice.type === 'ornament') return <OrnamentView items={choice.items} size={size * 0.88} />;
+  if (choice.type === 'tray') return <RotationTrayView items={choice.items} size={size * 0.86} />;
+  if (choice.type === 'transformedEmoji')
+    return (
+      <TransformedEmojiView
+        item={choice.item}
+        rotation={choice.rotation}
+        flipX={choice.flipX}
+        flipY={choice.flipY}
+        size={size * 0.84}
       />
     );
   return <GridView grid={choice.grid} size={size * 0.8} />;
@@ -180,7 +229,14 @@ export function QuestionCard({
   const s = question.stimulus;
   const memorizeMs = 'memorizeMs' in s ? (s.memorizeMs ?? 0) : 0;
   // Hazır sorularda ezber yönergesi ve görseli paketten gelir.
-  const memorizePrompt = s.type === 'image' && s.study ? s.study.prompt : MEMORIZE_PROMPT;
+  const memorizePrompt =
+    s.type === 'image' && s.study
+      ? s.study.prompt
+      : s.type === 'memoryItems' || s.type === 'memorySequence'
+        ? 'Resimleri aklında tut!'
+        : s.type === 'memoryPairs'
+          ? 'Eşleri aklında tut!'
+          : MEMORIZE_PROMPT;
   const [memorizing, setMemorizing] = useState(memorizeMs > 0);
   const [remainingMs, setRemainingMs] = useState(memorizeMs);
   const [selected, setSelected] = useState<number | null>(null);
@@ -272,18 +328,23 @@ export function QuestionCard({
     );
   }
 
-  const hasStimulus = s.type === 'image' ? !!(s.image || s.note) : !('memorizeMs' in s) && s.type !== 'odd';
+  // Kaybolan konum / eksik görsel / eşli görsel: ezber bitince cevap aşaması uyaranı gösterilir (öbür ezber sorularında gizlenir).
+  const afterGrid = s.type === 'spanMarked' && s.after ? s.after : null;
+  const hasAfterStimulus =
+    afterGrid !== null || (s.type === 'memoryItems' && Boolean(s.after)) || s.type === 'memoryPairs';
+  const hasStimulus =
+    s.type === 'image' ? !!(s.image || s.note) : hasAfterStimulus || (!('memorizeMs' in s) && s.type !== 'odd');
   const twoCol = landscape && hasStimulus;
   const perRow = question.options.length > 4 ? 3 : 2;
   const optGap = perRow === 3 ? 12 : 16;
   const optColW = twoCol ? (width - S.md * 2 - S.lg) / 2.2 : width - S.md * 2;
   const maxOptSize = (optColW - optGap * (perRow - 1)) / perRow;
   const optSize = Math.max(64, Math.min(unit * (landscape ? 1.5 : 1.3) * optionScale, maxOptSize));
-  const hasFigureSeqOptions = question.options.some((o) => o.type === 'figures');
-  const optW = hasFigureSeqOptions
+  const hasWideOptions = question.options.some((o) => o.type === 'figures' || o.type === 'emojiSequence');
+  const optW = hasWideOptions
     ? Math.min(maxOptSize, Math.max(optSize, unit * (landscape ? 1.9 : 1.8)))
     : optSize;
-  const optH = hasFigureSeqOptions ? Math.max(68, Math.round(optSize * 0.72)) : optSize;
+  const optH = hasWideOptions ? Math.max(68, Math.round(optSize * 0.72)) : optSize;
   const markSize = Math.max(22, Math.min(28, Math.round(Math.min(optW, optH) * 0.22)));
   const maxChoiceDigits = Math.max(
     1,
@@ -302,7 +363,9 @@ export function QuestionCard({
           <Text style={styles.prompt}>{question.prompt}</Text>
           <SpeakButton text={speechText} speechKey={`${question.id}:ask`} soundOn={soundOn} onToggle={onSoundToggle} />
         </View>
-        {hasStimulus ? <StimulusView stimulus={s} /> : null}
+        {hasStimulus ? (
+          <StimulusView stimulus={afterGrid && s.type === 'spanMarked' ? { ...s, grid: afterGrid } : s} answerPhase />
+        ) : null}
       </View>
 
       <View style={[styles.center, twoCol && { flex: 1 }]}>

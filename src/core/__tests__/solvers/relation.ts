@@ -24,9 +24,14 @@ function figurePairsFit(examples: [Figure, Figure][], cand: Figure[]): boolean {
       return sa !== undefined && sb !== undefined && sb === sa + 1;
     },
   ];
-  const matched = rules.filter((r) => examples.every(r));
+  const matched = rules.map((r, i) => (examples.every(r) ? i : -1)).filter((i) => i >= 0);
   if (matched.length === 0) return false;
-  return matched.every((r) => r([cand[0], cand[1]]));
+  // Şıkta gevşek kural: birebir aynı ikili de "aynı şekil"/"aynı renk" sayılır → çeldirici olarak kabul edilmez.
+  const loose = [
+    ([a, b]: Figure[]) => a.shape === b.shape,
+    ([a, b]: Figure[]) => a.color === b.color,
+  ];
+  return matched.every((i) => (loose[i] ?? rules[i])([cand[0], cand[1]]));
 }
 
 export function relationChoiceVisualKey(item: EmojiItem): string {

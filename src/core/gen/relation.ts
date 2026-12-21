@@ -340,8 +340,9 @@ function generateFigurePairRelation(rng: Rng, d: number): Question {
         { shape: s3, color: c0, rotation: 0 },
       ],
       [
+        // Birebir aynı ikili koyma: o da "aynı şekil" sayılır. Yanlış kural: aynı renk.
         { shape: s3, color: c1, rotation: 0 },
-        { shape: s3, color: c1, rotation: 0 },
+        { shape: s4, color: c1, rotation: 0 },
       ],
       [
         { shape: s4, color: c2, rotation: 0 },
@@ -372,8 +373,9 @@ function generateFigurePairRelation(rng: Rng, d: number): Question {
         { shape: s3, color: c3, rotation: 0 },
       ],
       [
+        // Birebir aynı ikili koyma: o da "aynı renk" sayılır. Yanlış kural: aynı şekil.
         { shape: s1, color: c4, rotation: 0 },
-        { shape: s1, color: c4, rotation: 0 },
+        { shape: s1, color: c3, rotation: 0 },
       ],
       [
         { shape: s2, color: c0, rotation: 0 },

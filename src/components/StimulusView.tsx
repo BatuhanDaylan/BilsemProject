@@ -32,11 +32,12 @@ import {
 import { ShadowSilhouetteView } from './stimuli/Shadow';
 import { AssembleStimulusView } from './stimuli/AssembleView';
 import { BalanceEquationStimulusView, BalanceStimulusView } from './stimuli/BalanceView';
-import { CubesStimulusView } from './stimuli/CubesView';
+import { CubesStimulusView, HeightPlanView } from './stimuli/CubesView';
 import {
   EmojiAnalogyStimulusView,
   EmojiSequenceStimulusView,
   FigurePairsStimulusView,
+  StoryStimulusView,
 } from './stimuli/RelationView';
 import { FoldCutStimulusView, FoldStimulusView, FoldTransparentStimulusView } from './stimuli/FoldView';
 import {
@@ -50,14 +51,35 @@ import { ClosureStimulusView } from './stimuli/ClosureView';
 import { PuzzleStimulusView } from './stimuli/PuzzleView';
 import {
   DifferenceStimulusView,
+  DifferenceWhereStimulusView,
+  OrnamentView,
   ScaledShapeView,
   SpanGridView,
   SpanMarkedView,
   SpanShapesView,
 } from './stimuli/NewTypesView';
-import { HiddenStimulusView } from './stimuli/HiddenView';
-import { CountStimulusView } from './stimuli/CountView';
-import { CubeNetStimulusView } from './stimuli/CubeNetView';
+import {
+  HiddenArrowWalkStimulusView,
+  HiddenLetterFilterStimulusView,
+  HiddenPaintStimulusView,
+  HiddenPictureKeyStimulusView,
+  HiddenStimulusView,
+} from './stimuli/HiddenView';
+import { CountObjectsStimulusView, CountStimulusView } from './stimuli/CountView';
+import {
+  MemoryItemsStimulusView,
+  MemoryPairQueryView,
+  MemoryPairsStimulusView,
+  MemorySequenceStimulusView,
+} from './stimuli/MemoryView';
+import {
+  GridAnalogyStimulusView,
+  GridSequenceStimulusView,
+  ObjectTransformStimulusView,
+  RotationTrayView,
+  RotationWheelStimulusView,
+} from './stimuli/RotationView';
+import { ColorNetView, CubeNetStimulusView, CubeRollView } from './stimuli/CubeNetView';
 import {
   PathGridView,
   PathRouteStimulusView,
@@ -190,7 +212,7 @@ export function GridView({ grid, size }: { grid: Grid; size: number }) {
   );
 }
 
-export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
+export function StimulusView({ stimulus, answerPhase = false }: { stimulus: Stimulus; answerPhase?: boolean }) {
   const { stimW, unit, landscape, height } = useLayout();
 
   if (stimulus.type === 'sequence') {
@@ -629,7 +651,15 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
   if (stimulus.type === 'assemble') {
     return <AssembleStimulusView pieces={stimulus.pieces} allowRotation={stimulus.allowRotation} />;
   }
-  if (stimulus.type === 'cubes') return <CubesStimulusView heights={stimulus.heights} />;
+  if (stimulus.type === 'cubes')
+    return <CubesStimulusView heights={stimulus.heights} colors={stimulus.colors} box={stimulus.box} />;
+  if (stimulus.type === 'cubeBlock') return <CubesStimulusView cubes={stimulus.cubes} />;
+  if (stimulus.type === 'colorNet') return <ColorNetView cells={stimulus.cells} />;
+  if (stimulus.type === 'cubeRoll') return <CubeRollView {...stimulus} />;
+  if (stimulus.type === 'heightPlan') return <HeightPlanView heights={stimulus.heights} size={180} />;
+  if (stimulus.type === 'story') {
+    return <StoryStimulusView text={stimulus.text} scene={stimulus.scene} cast={stimulus.cast} things={stimulus.things} />;
+  }
   if (stimulus.type === 'emojiAnalogy') {
     return <EmojiAnalogyStimulusView a={stimulus.a} b={stimulus.b} c={stimulus.c} />;
   }
@@ -661,8 +691,43 @@ export function StimulusView({ stimulus }: { stimulus: Stimulus }) {
     return <PuzzleStimulusView regions={stimulus.regions} targetIndex={stimulus.targetIndex} size={viewSize} />;
   }
   if (stimulus.type === 'hidden') return <HiddenStimulusView stimulus={stimulus} />;
+  if (stimulus.type === 'hiddenPaint') return <HiddenPaintStimulusView stimulus={stimulus} />;
+  if (stimulus.type === 'hiddenLetterFilter') return <HiddenLetterFilterStimulusView stimulus={stimulus} />;
+  if (stimulus.type === 'hiddenPictureKey') return <HiddenPictureKeyStimulusView stimulus={stimulus} />;
+  if (stimulus.type === 'hiddenArrowWalk') return <HiddenArrowWalkStimulusView stimulus={stimulus} />;
   if (stimulus.type === 'count') return <CountStimulusView stimulus={stimulus} />;
+  if (stimulus.type === 'countObjects') return <CountObjectsStimulusView stimulus={stimulus} />;
+  if (stimulus.type === 'memoryItems') {
+    const items = answerPhase && stimulus.after ? stimulus.after : stimulus.items;
+    return <MemoryItemsStimulusView items={items} />;
+  }
+  if (stimulus.type === 'memorySequence') return <MemorySequenceStimulusView items={stimulus.items} />;
+  if (stimulus.type === 'memoryPairs') {
+    return answerPhase ? (
+      <MemoryPairQueryView query={stimulus.query} />
+    ) : (
+      <MemoryPairsStimulusView pairs={stimulus.pairs} />
+    );
+  }
+  if (stimulus.type === 'gridSequence') return <GridSequenceStimulusView items={stimulus.items} />;
+  if (stimulus.type === 'gridAnalogy')
+    return <GridAnalogyStimulusView a={stimulus.a} b={stimulus.b} c={stimulus.c} />;
+  if (stimulus.type === 'rotationWheel')
+    return (
+      <RotationWheelStimulusView
+        slices={stimulus.slices}
+        direction={stimulus.direction}
+        steps={stimulus.steps}
+      />
+    );
+  if (stimulus.type === 'rotationTray')
+    return <RotationTrayView items={stimulus.items} size={Math.min(200, stimW - 36)} />;
+  if (stimulus.type === 'objectTransform')
+    return <ObjectTransformStimulusView item={stimulus.item} mirrorLine={stimulus.mirrorLine} />;
   if (stimulus.type === 'difference') return <DifferenceStimulusView {...stimulus} />;
+  if (stimulus.type === 'differenceWhere') return <DifferenceWhereStimulusView {...stimulus} />;
+  if (stimulus.type === 'ornament')
+    return <OrnamentView items={stimulus.items} size={Math.min(168, unit * 2.1)} framed />;
   if (stimulus.type === 'constancy' || stimulus.type === 'constancyEmbedded')
     return <ScaledShapeView cells={stimulus.cells} scale={1} px={Math.min(stimW, unit * 2.8)} />;
   if (stimulus.type === 'span') return <SpanGridView size={stimulus.size} order={stimulus.order} px={Math.min(stimW, unit * 3.2)} />;
