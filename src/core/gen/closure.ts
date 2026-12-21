@@ -9,11 +9,21 @@ import type {
   ClosureTheme,
   ClosureTop,
   ColorKey,
+  PictureCrop,
   Question,
   Rng,
+  VectorPicture,
 } from '../types';
+import {
+  colorSimilarity,
+  foregroundRatio,
+  pixelDiffRatio,
+  sampleCropGrid,
+  VECTOR_PICTURES,
+} from './vectorPictures';
 
 const PROMPT_CLOSURE = 'Üstü örtülen resim hangisi?';
+const PROMPT_MISSING_PART = 'Resmin eksik bölümü hangisidir?';
 
 const THEMES: readonly ClosureTheme[] = ['owl', 'robot', 'fish'];
 const COLORS: readonly ColorKey[] = ['red', 'blue', 'green', 'orange', 'purple'];
@@ -330,7 +340,101 @@ function buildDistractors(
   return distractors.slice(0, 3);
 }
 
-/** Kısmen beyaz maskeyle örtülü figür eşleştirme (Görsel Tamamlama) sorusu üretir. */
+const HOLE_SIZE = 36;
+const HOLE_POSITIONS: readonly [number, number][] = [
+  [12, 12],
+  [32, 12],
+  [52, 12],
+  [12, 32],
+  [32, 32],
+  [52, 32],
+  [12, 52],
+  [32, 52],
+  [52, 52],
+];
+
+type CropOption = { picture: VectorPicture; crop: PictureCrop };
+
+export function generateMissingPart(rng: Rng, d: number): Question {
+  const targetPic = pick(rng, VECTOR_PICTURES);
+  const scoredHoles = HOLE_POSITIONS.map(([x, y]) => {
+    const crop: PictureCrop = { x, y, size: HOLE_SIZE };
+    const samples = sampleCropGrid(targetPic, crop, 12, false);
+    const fg = foregroundRatio(samples);
+    return { crop, samples, fg };
+  });
+  const goodHoles = scoredHoles.filter((h) => h.fg >= 0.22);
+  const chosenHole = pick(rng, goodHoles.length > 0 ? goodHoles : scoredHoles);
+
+  const correct: CropOption = { picture: targetPic, crop: chosenHole.crop };
+  const accepted: CropOption[] = [correct];
+  const acceptedSamples: (readonly string[])[] = [chosenHole.samples];
+
+  const tryAdd = (opt: CropOption, samples: readonly string[], minDiff: number): boolean => {
+    if (accepted.length >= 4) return false;
+    if (foregroundRatio(samples) < 0.2) return false;
+    if (acceptedSamples.some((prev) => pixelDiffRatio(prev, samples) < minDiff)) return false;
+    accepted.push(opt);
+    acceptedSamples.push(samples);
+    return true;
+  };
+
+  // Önce aynı resmin başka bölgelerinden (zorluk arttıkça daha çok) çeldirici dene.
+  const samePicMax = d >= 3 ? 3 : 2;
+  const otherSame = shuffle(
+    rng,
+    scoredHoles.filter((h) => h.crop.x !== chosenHole.crop.x || h.crop.y !== chosenHole.crop.y),
+  );
+  for (const h of otherSame) {
+    if (accepted.length - 1 >= samePicMax) break;
+    tryAdd({ picture: targetPic, crop: h.crop }, h.samples, 0.14);
+  }
+
+  // Kalan çeldiricileri renk benzerliği yüksek diğer resimlerden doldur.
+  if (accepted.length < 4) {
+    const otherPics = VECTOR_PICTURES.filter((p) => p.id !== targetPic.id)
+      .map((p) => ({ p, sim: colorSimilarity(targetPic, p) }))
+      .sort((a, b) => b.sim - a.sim)
+      .map((x) => x.p);
+    const orderedPics = [...shuffle(rng, otherPics.slice(0, 6)), ...otherPics.slice(6)];
+    for (const pic of orderedPics) {
+      if (accepted.length >= 4) break;
+      for (const [x, y] of shuffle(rng, HOLE_POSITIONS)) {
+        if (accepted.length >= 4) break;
+        const crop: PictureCrop = { x, y, size: HOLE_SIZE };
+        const s = sampleCropGrid(pic, crop, 12, false);
+        if (tryAdd({ picture: pic, crop }, s, 0.14)) break;
+      }
+    }
+  }
+
+  // Deterministik yedek
+  if (accepted.length < 4) {
+    for (const pic of VECTOR_PICTURES) {
+      if (accepted.length >= 4) break;
+      for (const [x, y] of HOLE_POSITIONS) {
+        if (accepted.length >= 4) break;
+        const crop: PictureCrop = { x, y, size: HOLE_SIZE };
+        const s = sampleCropGrid(pic, crop, 12, false);
+        tryAdd({ picture: pic, crop }, s, 0.08);
+      }
+    }
+  }
+
+  return assemble(
+    rng,
+    'closure',
+    d,
+    PROMPT_MISSING_PART,
+    { type: 'missingPart', picture: targetPic, hole: chosenHole.crop },
+    correct,
+    accepted.slice(1, 4),
+    (opt) => ({ type: 'pictureCrop', picture: opt.picture, crop: opt.crop }),
+    'missing-part',
+  );
+}
+
+/** Kısmen beyaz maskeyle örtülü figür veya eksik bölüm (Görsel Tamamlama) sorusu üretir. */
 export function generateClosure(rng: Rng, d: number): Question {
   const theme = pick(rng, THEMES);
   const target: ClosureFigure = {

@@ -162,7 +162,7 @@ describe('çeldirici kalitesi (relation, topview, shadow)', () => {
     for (const d of [1, 2, 3]) {
       for (let seed = 1; seed <= SEEDS; seed++) {
         const q = generateQuestion(mulberry32(seed), 'topview', d);
-        if (q.variant === 'plan-to-model' || q.variant === 'height-map') continue;
+        if (['plan-to-model', 'height-map', 'objects-top', 'map'].includes(q.variant)) continue;
         expect(q.variant).toBe('top');
         if (q.stimulus.type !== 'cubes') continue;
 
@@ -192,6 +192,7 @@ describe('çeldirici kalitesi (relation, topview, shadow)', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const q = generateQuestion(mulberry32(seed), 'shadow', 5);
+      if (['stacked', 'whose-shadow', 'group'].includes(q.variant)) continue;
       expect(q.stimulus.type).toBe('shadow');
       if (q.stimulus.type !== 'shadow') continue;
 

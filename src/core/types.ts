@@ -215,6 +215,12 @@ export type ClosureMaskRect = { x: number; y: number; w: number; h: number };
 
 /** Yapboz: düz kesimlerle bölünmüş poligon parçalar. */
 export type PuzzlePoint = [number, number];
+export type StackedShape = { points: PuzzlePoint[]; color: ColorKey };
+export type TabKind = 'round' | 'square' | 'triangle';
+/** null: düz kenar. */
+export type TabEdge = { kind: TabKind; out: boolean } | null;
+/** Üst, sağ, alt, sol. */
+export type TabPiece = [TabEdge, TabEdge, TabEdge, TabEdge];
 export type PuzzlePiece = { points: PuzzlePoint[]; color: ColorKey };
 /** Gizli Şifre: üstüne yarı saydam dalgalı şerit ve lekeler çizilen şifre dizgesi. */
 export type HiddenBand = {
@@ -257,6 +263,8 @@ export type CubeFaceSymbol = 'star' | 'circle' | 'triangle' | 'square' | 'plus' 
 export type CubeAt = readonly [r: number, c: number, z: number];
 /** Bir köşesinden bakılan küpün görünen üç yüzü. */
 export type ColorCube = { top: CubeFaceColor; left: CubeFaceColor; right: CubeFaceColor };
+export type SolidKind = 'cube' | 'cylinder' | 'cone' | 'pyramid';
+export type BoardItem = { solid: SolidKind; color: ColorKey } | { picture: EmojiItem };
 export type CubeNetFace = { color: CubeFaceColor; symbol: CubeFaceSymbol };
 export type CubeNetCell = { row: number; col: number; face: CubeNetFace };
 /** Yön takibi: ok yönü, işaretçi biçimi, tekrarlı adım ve yön değiştirme komutu. */
@@ -265,6 +273,32 @@ export type PathMarker = 'circle' | 'star';
 export type PathStep = { dir: PathDir; count: number };
 export type PathTurnCommand = 'forward' | 'turnRight' | 'turnLeft';
 export type ShapeNumberPoly = 'triangle' | 'square' | 'pentagon' | 'hexagon';
+
+/** Vektör resim kitaplığı (100×100 alan): kırpılabilir ve gölgeye çevrilebilir temel şekiller. */
+export type VectorShape =
+  | { kind: 'rect'; x: number; y: number; w: number; h: number; rx?: number; fill: string; rotate?: number }
+  | { kind: 'circle'; cx: number; cy: number; r: number; fill: string }
+  | { kind: 'ellipse'; cx: number; cy: number; rx: number; ry: number; fill: string; rotate?: number }
+  | { kind: 'polygon'; points: [number, number][]; fill: string; rotate?: number };
+
+export type VectorPicture = {
+  id: string;
+  label: string;
+  bg?: string;
+  shapes: VectorShape[];
+};
+
+export type PictureCrop = { x: number; y: number; size: number };
+/** Yapboz kenarı: 0 düz kenar, 1 dışa çıkıntı (kulak), -1 içe girinti (yuva). */
+export type JigsawEdge = -1 | 0 | 1;
+export type JigsawEdges = [top: JigsawEdge, right: JigsawEdge, bottom: JigsawEdge, left: JigsawEdge];
+export type JigsawTabs = {
+  /** 3 satır × 2 iç dikey kenar (1: sağa çıkıntı, -1: sola çıkıntı). */
+  v: [JigsawEdge, JigsawEdge][];
+  /** 2 iç yatay kenar × 3 sütun (1: aşağı çıkıntı, -1: yukarı çıkıntı). */
+  h: [JigsawEdge, JigsawEdge, JigsawEdge][];
+};
+export type PictureShapeTarget = 'triangle' | 'circle' | 'rect';
 
 /** Hazır (paketten gelen) soru görseli: Supabase Storage'daki dosya adı ve piksel boyutu (yerleşim oranı için). */
 export type ReadyImage = { file: string; w: number; h: number };
@@ -304,6 +338,10 @@ export type Stimulus =
   // view: kuşbakışı/yandan görünüş sorusu · colors: 'r,c,z' → boyalı küp · box: tamamlanacak büyük küpün kenarı
   | { type: 'cubes'; heights: number[][]; view?: CubeView; colors?: Record<string, ColorKey>; box?: number }
   | { type: 'colorNet'; cells: { row: number; col: number; color: CubeFaceColor }[] }
+  | { type: 'wallpaper'; size: number; cells: (EmojiItem | null)[] }
+  | { type: 'jigsaw'; cols: number; pieces: (TabPiece | null)[]; color: ColorKey }
+  | { type: 'outline'; shapes: StackedShape[] }
+  | { type: 'board'; rows: number; cols: number; cells: (BoardItem | null)[] }
   | { type: 'cubeRoll'; size: number; path: number[]; cube: ColorCube }
   | { type: 'cubeBlock'; cubes: CubeAt[] }
   | { type: 'heightPlan'; heights: number[][] } // kuşbakışı plan: karede üst üste küp sayısı
@@ -451,7 +489,19 @@ export type Stimulus =
       steps: number;
     }
   | { type: 'rotationTray'; items: EmojiItem[] }
-  | { type: 'objectTransform'; item: EmojiItem; mirrorLine?: boolean };
+  | { type: 'objectTransform'; item: EmojiItem; mirrorLine?: boolean }
+  | { type: 'scrambledPicture'; picture: VectorPicture; order: [number, number, number, number] }
+  | { type: 'missingPart'; picture: VectorPicture; hole: PictureCrop }
+  | { type: 'pictureJigsaw'; picture: VectorPicture; missingCell: number; tabs: JigsawTabs }
+  | {
+      type: 'piecePlace';
+      picture: VectorPicture;
+      holes: [number, number, number, number];
+      pieceCrop: PictureCrop;
+    }
+  | { type: 'vectorShadow'; picture: VectorPicture }
+  | { type: 'vectorShadowGroup'; pictures: [VectorPicture, VectorPicture, VectorPicture] }
+  | { type: 'pictureShapes'; picture: VectorPicture; target: PictureShapeTarget };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
@@ -479,6 +529,11 @@ export type Choice =
   | { type: 'scaledShape'; cells: Cell[]; scale: number }
   | { type: 'cubeFace'; face: CubeNetFace }
   | { type: 'colorCube'; cube: ColorCube }
+  | { type: 'tiles'; tiles: EmojiItem[] }
+  | { type: 'tabPiece'; edges: TabPiece; color: ColorKey }
+  | { type: 'pieceSet'; pieces: PuzzlePoint[][] }
+  | { type: 'silhouette'; shapes: PuzzlePoint[][] }
+  | { type: 'boardPlan'; rows: number; cols: number; cells: (BoardItem | null)[] }
   | { type: 'cubeBlock'; cubes: CubeAt[] }
   | { type: 'cubes'; heights: number[][] }
   | { type: 'heightPlan'; heights: number[][] }
@@ -487,7 +542,11 @@ export type Choice =
   | { type: 'rotatedLetter'; letter: string; rotation: Rotation; mirrored: boolean; color: ColorKey }
   | { type: 'ornament'; items: Figure[] }
   | { type: 'tray'; items: EmojiItem[] }
-  | { type: 'transformedEmoji'; item: EmojiItem; rotation: Rotation; flipX: boolean; flipY: boolean };
+  | { type: 'transformedEmoji'; item: EmojiItem; rotation: Rotation; flipX: boolean; flipY: boolean }
+  | { type: 'vectorPicture'; picture: VectorPicture }
+  | { type: 'pictureCrop'; picture: VectorPicture; crop: PictureCrop }
+  | { type: 'jigsawPiece'; picture: VectorPicture; cell: number; edges: JigsawEdges }
+  | { type: 'vectorShadowGroup'; pictures: [VectorPicture, VectorPicture, VectorPicture] };
 
 export type Question = {
   id: string;

@@ -1,5 +1,6 @@
 import { pick, randInt, sample, shuffle } from '../random';
-import type { AssembleGrid, Choice, ColorKey, Question, Rng } from '../types';
+import type { AssembleGrid, Choice, ColorKey, Question, Rng, VectorPicture } from '../types';
+import { colorSimilarity, pixelDiffRatio, sampleCropGrid, VECTOR_PICTURES } from './vectorPictures';
 
 const COLORS: readonly ColorKey[] = ['red', 'blue', 'green', 'orange', 'purple'];
 
@@ -17,6 +18,52 @@ const DERANGEMENTS: readonly (readonly [number, number, number, number])[] = [
 
 const ASK_PLAIN = 'Parçaları döndürmeden birleştirince hangisi olur?';
 const ASK_ROTATED = 'Parçalar dönmüş olabilir. Birleşince hangisi olur?';
+const ASK_SCRAMBLED = 'Karışık parçalar düzeltilince hangi resim çıkar?';
+
+const FULL_CROP = { x: 0, y: 0, size: 100 };
+
+export function generateScrambledPicture(rng: Rng, d: number): Question {
+  const target = pick(rng, VECTOR_PICTURES);
+  const perm = pick(rng, DERANGEMENTS);
+  const order: [number, number, number, number] = [perm[0], perm[1], perm[2], perm[3]];
+
+  const targetSamples = sampleCropGrid(target, FULL_CROP, 12, false);
+  const ranked = VECTOR_PICTURES.filter((p) => p.id !== target.id)
+    .map((p) => ({ pic: p, sim: colorSimilarity(target, p) }))
+    .sort((a, b) => b.sim - a.sim);
+
+  // Renk olarak en benzer adaylar arasından çeşitlilikle 3 çeldirici seç.
+  const topPool = shuffle(rng, ranked.slice(0, 7).map((x) => x.pic));
+  const restPool = shuffle(rng, ranked.slice(7).map((x) => x.pic));
+  const accepted: VectorPicture[] = [target];
+  const acceptedSamples: (readonly string[])[] = [targetSamples];
+
+  for (const cand of [...topPool, ...restPool]) {
+    if (accepted.length >= 4) break;
+    const s = sampleCropGrid(cand, FULL_CROP, 12, false);
+    if (acceptedSamples.every((prev) => pixelDiffRatio(prev, s) >= 0.12)) {
+      accepted.push(cand);
+      acceptedSamples.push(s);
+    }
+  }
+  // Deterministik yedek
+  for (const cand of VECTOR_PICTURES) {
+    if (accepted.length >= 4) break;
+    if (!accepted.some((p) => p.id === cand.id)) accepted.push(cand);
+  }
+
+  const options = shuffle(rng, accepted);
+  return {
+    id: `assemble-scrambled-${d}-${Math.floor(rng() * 1e9)}`,
+    skill: 'assemble',
+    difficulty: d,
+    prompt: ASK_SCRAMBLED,
+    stimulus: { type: 'scrambledPicture', picture: target, order },
+    options: options.map((picture): Choice => ({ type: 'vectorPicture', picture })),
+    answerIndex: options.indexOf(target),
+    variant: 'scrambled-picture',
+  };
+}
 
 function makeQuestion(
   rng: Rng,

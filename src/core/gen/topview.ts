@@ -1,6 +1,7 @@
 import { pick, randInt, shuffle } from '../random';
 import type { Grid, Question, Rng } from '../types';
 import { assemble } from '../generators';
+import { generateBoardQuestion } from './board';
 import { sampleCubeHeights } from './cubes';
 
 /**
@@ -268,7 +269,9 @@ function planQuestion(rng: Rng, d: number, toModel: boolean): Question {
 
 export function generateTopview(rng: Rng, d: number): Question {
   const roll = rng();
-  if (roll < 0.25) return planQuestion(rng, d, true);
-  if (roll < 0.5) return planQuestion(rng, d, false);
+  if (roll < 0.2) return planQuestion(rng, d, true);
+  if (roll < 0.4) return planQuestion(rng, d, false);
+  if (roll < 0.6) return generateBoardQuestion(rng, d, true);
+  if (roll < 0.8) return generateBoardQuestion(rng, d, false);
   return d >= 4 ? sideQuestion(rng, d) : topQuestion(rng, d);
 }

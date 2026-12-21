@@ -1,10 +1,26 @@
 import { pick, randInt, sample, shuffle } from '../random';
-import type { Choice, ColorKey, CountSegment, CountTarget, EmojiItem, Question, Rng } from '../types';
+import type {
+  Choice,
+  ColorKey,
+  CountSegment,
+  CountTarget,
+  EmojiItem,
+  PictureShapeTarget,
+  Question,
+  Rng,
+  VectorPicture,
+  VectorShape,
+} from '../types';
 import { PICTURE_POOL } from './picturePool';
 
 const ASK_SQUARES = 'Resimde kaç tane kare var?';
 const ASK_TRIANGLES = 'Resimde kaç tane üçgen var?';
 const ASK_OBJECTS = 'Bu resimden kaç tane var?';
+const ASK_PICTURE_SHAPES: Record<PictureShapeTarget, string> = {
+  triangle: 'Bu resimde kaç tane üçgen kullanılmış?',
+  circle: 'Bu resimde kaç tane daire kullanılmış?',
+  rect: 'Bu resimde kaç tane dikdörtgen kullanılmış?',
+};
 
 const COLORS: readonly ColorKey[] = ['blue', 'purple', 'green', 'red', 'orange'];
 
@@ -431,6 +447,192 @@ function generateCountObjects(rng: Rng, level: number): Question {
     options: options.map((value): Choice => ({ type: 'number', value })),
     answerIndex: options.indexOf(targetCount),
     variant: 'objects',
+  };
+}
+
+type GeometricScene = {
+  id: string;
+  label: string;
+  bg: string;
+  /** Her kategori 7 adet birbirini örtmeyen şekil içerir (dikdörtgenlerin en-boy oranı >= 1.55). */
+  rects: readonly VectorShape[];
+  triangles: readonly VectorShape[];
+  circles: readonly VectorShape[];
+};
+
+const GEOMETRIC_SCENES: readonly GeometricScene[] = [
+  {
+    id: 'geo-house',
+    label: 'Ev',
+    bg: '#E8F4FD',
+    rects: [
+      { kind: 'rect', x: 16, y: 50, w: 48, h: 30, fill: '#F6C445' },
+      { kind: 'rect', x: 35, y: 63, w: 10, h: 17, fill: '#8D5524' },
+      { kind: 'rect', x: 52, y: 20, w: 8, h: 16, fill: '#B83A2E' },
+      { kind: 'rect', x: 78, y: 68, w: 7, h: 20, fill: '#8D5524' },
+      { kind: 'rect', x: 18, y: 86, w: 34, h: 7, fill: '#94A3B8' },
+      { kind: 'rect', x: 56, y: 86, w: 18, h: 7, fill: '#C68642' },
+      { kind: 'rect', x: 4, y: 66, w: 8, h: 22, fill: '#C68642' },
+    ],
+    triangles: [
+      { kind: 'polygon', points: [[12, 50], [40, 22], [68, 50]], fill: '#D93829' },
+      { kind: 'polygon', points: [[69, 68], [81.5, 46], [94, 68]], fill: '#187A4F' },
+      { kind: 'polygon', points: [[72, 49], [81.5, 31], [91, 49]], fill: '#2BB673' },
+      { kind: 'polygon', points: [[4, 48], [11, 32], [18, 48]], fill: '#009E73' },
+      { kind: 'polygon', points: [[34, 21], [40, 9], [46, 21]], fill: '#F29F05' },
+      { kind: 'polygon', points: [[64, 24], [74, 14], [74, 24]], fill: '#6A4BE0' },
+      { kind: 'polygon', points: [[86, 88], [92, 74], [98, 88]], fill: '#009E73' },
+    ],
+    circles: [
+      { kind: 'circle', cx: 14, cy: 14, r: 8, fill: '#FACC15' },
+      { kind: 'circle', cx: 25, cy: 61, r: 4.5, fill: '#38BDF8' },
+      { kind: 'circle', cx: 55, cy: 61, r: 4.5, fill: '#38BDF8' },
+      { kind: 'circle', cx: 88, cy: 14, r: 6.5, fill: '#FFFFFF' },
+      { kind: 'circle', cx: 76, cy: 12, r: 5.5, fill: '#FFFFFF' },
+      { kind: 'circle', cx: 26, cy: 16, r: 4.5, fill: '#FF6B8B' },
+      { kind: 'circle', cx: 40, cy: 40, r: 4.5, fill: '#BAE6FD' },
+    ],
+  },
+  {
+    id: 'geo-train',
+    label: 'Tren',
+    bg: '#FFF8EC',
+    rects: [
+      { kind: 'rect', x: 18, y: 46, w: 40, h: 22, fill: '#1B75BC' },
+      { kind: 'rect', x: 58, y: 30, w: 22, h: 38, fill: '#D93829' },
+      { kind: 'rect', x: 22, y: 28, w: 9, h: 18, fill: '#1F1A33' },
+      { kind: 'rect', x: 55, y: 23, w: 28, h: 7, fill: '#F29F05' },
+      { kind: 'rect', x: 8, y: 86, w: 38, h: 6, fill: '#8D5524' },
+      { kind: 'rect', x: 52, y: 86, w: 40, h: 6, fill: '#8D5524' },
+      { kind: 'rect', x: 82, y: 50, w: 12, h: 18, fill: '#009E73' },
+    ],
+    triangles: [
+      { kind: 'polygon', points: [[4, 68], [18, 52], [18, 68]], fill: '#F29F05' },
+      { kind: 'polygon', points: [[4, 34], [12, 16], [20, 34]], fill: '#009E73' },
+      { kind: 'polygon', points: [[34, 44], [43, 28], [52, 44]], fill: '#6A4BE0' },
+      { kind: 'polygon', points: [[84, 46], [91, 28], [98, 46]], fill: '#187A4F' },
+      { kind: 'polygon', points: [[56, 21], [66, 8], [76, 21]], fill: '#FF6B8B' },
+      { kind: 'polygon', points: [[4, 82], [11, 70], [18, 82]], fill: '#2BB673' },
+      { kind: 'polygon', points: [[84, 82], [91, 70], [98, 82]], fill: '#2BB673' },
+    ],
+    circles: [
+      { kind: 'circle', cx: 28, cy: 76, r: 7.5, fill: '#1F1A33' },
+      { kind: 'circle', cx: 48, cy: 76, r: 7.5, fill: '#1F1A33' },
+      { kind: 'circle', cx: 69, cy: 76, r: 7.5, fill: '#1F1A33' },
+      { kind: 'circle', cx: 26, cy: 16, r: 6, fill: '#CBD5E1' },
+      { kind: 'circle', cx: 40, cy: 12, r: 5.5, fill: '#E2E8F0' },
+      { kind: 'circle', cx: 69, cy: 42, r: 5.5, fill: '#BAE6FD' },
+      { kind: 'circle', cx: 88, cy: 14, r: 7, fill: '#FACC15' },
+    ],
+  },
+  {
+    id: 'geo-rocket',
+    label: 'Roket',
+    bg: '#ECE6FF',
+    rects: [
+      { kind: 'rect', x: 38, y: 28, w: 24, h: 44, fill: '#FFFFFF' },
+      { kind: 'rect', x: 26, y: 88, w: 48, h: 7, fill: '#64748B' },
+      { kind: 'rect', x: 8, y: 40, w: 8, h: 20, fill: '#6A4BE0' },
+      { kind: 'rect', x: 84, y: 40, w: 8, h: 20, fill: '#6A4BE0' },
+      { kind: 'rect', x: 6, y: 80, w: 16, h: 8, fill: '#1B75BC' },
+      { kind: 'rect', x: 78, y: 80, w: 16, h: 8, fill: '#1B75BC' },
+      { kind: 'rect', x: 25, y: 77, w: 12, h: 6, fill: '#009E73' },
+    ],
+    triangles: [
+      { kind: 'polygon', points: [[38, 28], [50, 6], [62, 28]], fill: '#D93829' },
+      { kind: 'polygon', points: [[22, 72], [38, 52], [38, 72]], fill: '#D93829' },
+      { kind: 'polygon', points: [[62, 52], [78, 72], [62, 72]], fill: '#D93829' },
+      { kind: 'polygon', points: [[42, 74], [50, 87], [58, 74]], fill: '#F29F05' },
+      { kind: 'polygon', points: [[6, 26], [14, 12], [22, 26]], fill: '#FACC15' },
+      { kind: 'polygon', points: [[78, 26], [86, 12], [94, 26]], fill: '#FACC15' },
+      { kind: 'polygon', points: [[22, 34], [29, 20], [36, 34]], fill: '#FF6B8B' },
+    ],
+    circles: [
+      { kind: 'circle', cx: 50, cy: 40, r: 6.5, fill: '#38BDF8' },
+      { kind: 'circle', cx: 50, cy: 55, r: 5, fill: '#FACC15' },
+      { kind: 'circle', cx: 28, cy: 12, r: 5.5, fill: '#F29F05' },
+      { kind: 'circle', cx: 72, cy: 12, r: 5.5, fill: '#009E73' },
+      { kind: 'circle', cx: 14, cy: 70, r: 5, fill: '#FF6B8B' },
+      { kind: 'circle', cx: 86, cy: 70, r: 5, fill: '#FF6B8B' },
+      { kind: 'circle', cx: 72, cy: 36, r: 5.5, fill: '#38BDF8' },
+    ],
+  },
+  {
+    id: 'geo-boat',
+    label: 'Tekne',
+    bg: '#E0F5F6',
+    rects: [
+      { kind: 'rect', x: 18, y: 66, w: 64, h: 18, fill: '#D93829' },
+      { kind: 'rect', x: 47, y: 18, w: 6, h: 48, fill: '#8D5524' },
+      { kind: 'rect', x: 8, y: 88, w: 38, h: 6, fill: '#1B75BC' },
+      { kind: 'rect', x: 54, y: 88, w: 38, h: 6, fill: '#1B75BC' },
+      { kind: 'rect', x: 6, y: 42, w: 10, h: 20, fill: '#F29F05' },
+      { kind: 'rect', x: 84, y: 42, w: 10, h: 20, fill: '#009E73' },
+      { kind: 'rect', x: 24, y: 6, w: 20, h: 7, fill: '#FFFFFF' },
+    ],
+    triangles: [
+      { kind: 'polygon', points: [[54, 24], [82, 62], [54, 62]], fill: '#F29F05' },
+      { kind: 'polygon', points: [[46, 26], [18, 62], [46, 62]], fill: '#FFFFFF' },
+      { kind: 'polygon', points: [[53, 14], [70, 19], [53, 24]], fill: '#D93829' },
+      { kind: 'polygon', points: [[4, 38], [11, 24], [18, 38]], fill: '#6A4BE0' },
+      { kind: 'polygon', points: [[82, 38], [89, 24], [96, 38]], fill: '#FF6B8B' },
+      { kind: 'polygon', points: [[6, 82], [12, 70], [18, 82]], fill: '#009E73' },
+      { kind: 'polygon', points: [[82, 82], [88, 70], [94, 82]], fill: '#009E73' },
+    ],
+    circles: [
+      { kind: 'circle', cx: 14, cy: 14, r: 7.5, fill: '#FACC15' },
+      { kind: 'circle', cx: 32, cy: 75, r: 4.5, fill: '#E0F5F6' },
+      { kind: 'circle', cx: 50, cy: 75, r: 4.5, fill: '#E0F5F6' },
+      { kind: 'circle', cx: 68, cy: 75, r: 4.5, fill: '#E0F5F6' },
+      { kind: 'circle', cx: 84, cy: 14, r: 6, fill: '#FFFFFF' },
+      { kind: 'circle', cx: 72, cy: 12, r: 5, fill: '#FFFFFF' },
+      { kind: 'circle', cx: 34, cy: 24, r: 5, fill: '#FF6B8B' },
+    ],
+  },
+];
+
+const TARGET_SHAPES: readonly PictureShapeTarget[] = ['triangle', 'circle', 'rect'];
+
+export function generatePictureShapes(rng: Rng, level: number): Question {
+  const scene = pick(rng, GEOMETRIC_SCENES);
+  const target = pick(rng, TARGET_SHAPES);
+
+  // Cevap 2-7 arası, tüm zorluklar toplamında dengeli dağılır.
+  const [minC, maxC] =
+    level === 1 ? [2, 4] : level === 2 ? [2, 5] : level === 3 ? [3, 6] : level === 4 ? [4, 7] : [5, 7];
+  const targetCount = randInt(rng, minC, maxC);
+  const otherCount = () => randInt(rng, 2, 5);
+
+  const nRects = target === 'rect' ? targetCount : otherCount();
+  const nTris = target === 'triangle' ? targetCount : otherCount();
+  const nCircles = target === 'circle' ? targetCount : otherCount();
+
+  // Katman sırası: büyük dikdörtgen gövdeler altta, üçgen ve daire ayrıntılar üstte (tümü görünür kalır).
+  const shapes: VectorShape[] = [
+    ...scene.rects.slice(0, nRects),
+    ...scene.triangles.slice(0, nTris),
+    ...scene.circles.slice(0, nCircles),
+  ];
+
+  const picture: VectorPicture = {
+    id: `${scene.id}-${target}-${targetCount}`,
+    label: scene.label,
+    bg: scene.bg,
+    shapes,
+  };
+
+  const distractors = pickCountDistractors(rng, targetCount);
+  const options = shuffle(rng, [targetCount, ...distractors]);
+
+  return {
+    id: `count-pic-${level}-${Math.floor(rng() * 1e9)}`,
+    skill: 'count',
+    difficulty: level,
+    prompt: ASK_PICTURE_SHAPES[target],
+    stimulus: { type: 'pictureShapes', picture, target },
+    options: options.map((value): Choice => ({ type: 'number', value })),
+    answerIndex: options.indexOf(targetCount),
+    variant: 'picture-shapes',
   };
 }
 

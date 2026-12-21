@@ -79,6 +79,8 @@ import {
   RotationTrayView,
   RotationWheelStimulusView,
 } from './stimuli/RotationView';
+import { JigsawBoardView, OutlineStimulusView, WallpaperView } from './stimuli/PiecesView';
+import { BoardStimulusView } from './stimuli/BoardView';
 import { ColorNetView, CubeNetStimulusView, CubeRollView } from './stimuli/CubeNetView';
 import {
   PathGridView,
@@ -94,6 +96,15 @@ import {
 } from './stimuli/NumberExtrasView';
 import { describeOddItem, OddItemView } from './stimuli/Odd';
 import { ReadyStimulusView } from './stimuli/ReadyImageView';
+import {
+  MissingPartStimulusView,
+  PictureJigsawStimulusView,
+  PictureShapesStimulusView,
+  PiecePlaceStimulusView,
+  ScrambledPictureStimulusView,
+  VectorShadowGroupStimulusView,
+  VectorShadowStimulusView,
+} from './stimuli/VectorPictureView';
 import { C, R, S, SHADOW, T, useLayout } from './theme';
 
 function Cell({ size, children }: { size: number; children?: ReactNode }) {
@@ -653,6 +664,10 @@ export function StimulusView({ stimulus, answerPhase = false }: { stimulus: Stim
   }
   if (stimulus.type === 'cubes')
     return <CubesStimulusView heights={stimulus.heights} colors={stimulus.colors} box={stimulus.box} />;
+  if (stimulus.type === 'wallpaper') return <WallpaperView size={stimulus.size} cells={stimulus.cells} />;
+  if (stimulus.type === 'jigsaw') return <JigsawBoardView {...stimulus} />;
+  if (stimulus.type === 'outline') return <OutlineStimulusView shapes={stimulus.shapes} />;
+  if (stimulus.type === 'board') return <BoardStimulusView {...stimulus} />;
   if (stimulus.type === 'cubeBlock') return <CubesStimulusView cubes={stimulus.cubes} />;
   if (stimulus.type === 'colorNet') return <ColorNetView cells={stimulus.cells} />;
   if (stimulus.type === 'cubeRoll') return <CubeRollView {...stimulus} />;
@@ -724,6 +739,30 @@ export function StimulusView({ stimulus, answerPhase = false }: { stimulus: Stim
     return <RotationTrayView items={stimulus.items} size={Math.min(200, stimW - 36)} />;
   if (stimulus.type === 'objectTransform')
     return <ObjectTransformStimulusView item={stimulus.item} mirrorLine={stimulus.mirrorLine} />;
+  if (stimulus.type === 'scrambledPicture')
+    return <ScrambledPictureStimulusView picture={stimulus.picture} order={stimulus.order} />;
+  if (stimulus.type === 'missingPart')
+    return <MissingPartStimulusView picture={stimulus.picture} hole={stimulus.hole} />;
+  if (stimulus.type === 'pictureJigsaw')
+    return (
+      <PictureJigsawStimulusView
+        picture={stimulus.picture}
+        missingCell={stimulus.missingCell}
+        tabs={stimulus.tabs}
+      />
+    );
+  if (stimulus.type === 'piecePlace')
+    return (
+      <PiecePlaceStimulusView
+        picture={stimulus.picture}
+        holes={stimulus.holes}
+        pieceCrop={stimulus.pieceCrop}
+      />
+    );
+  if (stimulus.type === 'vectorShadow') return <VectorShadowStimulusView picture={stimulus.picture} />;
+  if (stimulus.type === 'vectorShadowGroup')
+    return <VectorShadowGroupStimulusView pictures={stimulus.pictures} />;
+  if (stimulus.type === 'pictureShapes') return <PictureShapesStimulusView picture={stimulus.picture} />;
   if (stimulus.type === 'difference') return <DifferenceStimulusView {...stimulus} />;
   if (stimulus.type === 'differenceWhere') return <DifferenceWhereStimulusView {...stimulus} />;
   if (stimulus.type === 'ornament')

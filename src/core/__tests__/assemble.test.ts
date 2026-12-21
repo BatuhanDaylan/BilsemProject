@@ -1,4 +1,4 @@
-import { generateQuestion } from '../generators';
+import { generateAssemble } from '../gen/assemble';
 import { mulberry32 } from '../random';
 import { assembleChoiceKey, assembleFits, splitQuadrants } from './solvers/assemble';
 
@@ -6,7 +6,7 @@ describe('assemble (Parçaları Birleştir) üreteci', () => {
   test('200 tohum × zorluk 1-5: tek doğru seçenek, benzersiz seçenekler ve permütasyon != özdeşlik', () => {
     for (let seed = 1; seed <= 200; seed++) {
       for (const d of [1, 2, 3, 4, 5]) {
-        const q = generateQuestion(mulberry32(seed), 'assemble', d);
+        const q = generateAssemble(mulberry32(seed), d);
         expect(q.skill).toBe('assemble');
         expect(q.stimulus.type).toBe('assemble');
         if (q.stimulus.type !== 'assemble') continue;
@@ -44,7 +44,7 @@ describe('assemble (Parçaları Birleştir) üreteci', () => {
     for (const val of [0, 0.1, 0.5, 0.99]) {
       const stuck = () => val;
       for (const d of [1, 2, 3, 4, 5]) {
-        const q = generateQuestion(stuck, 'assemble', d);
+        const q = generateAssemble(stuck, d);
         expect(q.skill).toBe('assemble');
         expect(q.stimulus.type).toBe('assemble');
         if (q.stimulus.type !== 'assemble') continue;

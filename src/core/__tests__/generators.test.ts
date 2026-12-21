@@ -34,6 +34,8 @@ import { balanceChoiceVisualKey, balanceEquationFits, balanceFits } from './solv
 import { drawingKey } from '../gen/cubeSight';
 import { cubeKindFits } from './solvers/cubeKinds';
 import { cubesFits } from './solvers/cubes';
+import { PIECE_VARIANTS, pieceChoiceKey, piecesFits } from './solvers/pieces';
+import { boardFits, planKey } from './solvers/board';
 import { CUBE3D_VARIANTS, cube3dFits } from './solvers/cube3d';
 import { relationChoiceVisualKey, relationFits } from './solvers/relation';
 import {
@@ -91,6 +93,19 @@ import {
   transformedEmojiVisualKey,
   trayVisualKey,
 } from './solvers/group5';
+import {
+  jigsawPieceVisualKey,
+  missingPartFits,
+  pictureCropVisualKey,
+  pictureJigsawFits,
+  pictureShapesFits,
+  piecePlaceFits,
+  scrambledPictureFits,
+  vectorPictureVisualKey,
+  vectorShadowFits,
+  vectorShadowGroupFits,
+  vectorShadowGroupVisualKey,
+} from './solvers/group6';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -127,6 +142,8 @@ function choiceVisualKey(c: Choice): string {
   if (c.type === 'spanGrid') return `span:${c.size}:${c.order.join(',')}`;
   if (c.type === 'scaledShape') return scaledShapeKey(c);
   if (c.type === 'cubeFace') return cubeFaceVisualKey(c.face);
+  if (c.type === 'tiles' || c.type === 'tabPiece' || c.type === 'pieceSet' || c.type === 'silhouette') return pieceChoiceKey(c);
+  if (c.type === 'boardPlan') return planKey(c);
   if (c.type === 'colorCube') return JSON.stringify(c.cube);
   if (c.type === 'cubeBlock') return `cubeBlock:${drawingKey(c.cubes)}`;
   if (c.type === 'cubes' || c.type === 'heightPlan') return `${c.type}:${JSON.stringify(c.heights)}`;
@@ -136,6 +153,10 @@ function choiceVisualKey(c: Choice): string {
   if (c.type === 'ornament') return ornamentVisualKey(c.items);
   if (c.type === 'tray') return trayVisualKey(c.items);
   if (c.type === 'transformedEmoji') return transformedEmojiVisualKey(c);
+  if (c.type === 'vectorPicture') return vectorPictureVisualKey(c.picture);
+  if (c.type === 'pictureCrop') return pictureCropVisualKey(c.picture, c.crop);
+  if (c.type === 'jigsawPiece') return jigsawPieceVisualKey(c.picture, c.cell, c.edges);
+  if (c.type === 'vectorShadowGroup') return vectorShadowGroupVisualKey(c.pictures);
   if (c.type === 'image') return `image:${c.image.file}`;
   return `compound:${c.shape.layers.map((l) => `${l.piece}:${l.color}:${l.flipX ? 1 : 0}:${l.flipY ? 1 : 0}`).join('|')}`;
 }
@@ -648,6 +669,8 @@ function cipherTableFits(
 }
 
 function fits(q: Question, choice: Choice): boolean {
+  if (PIECE_VARIANTS.includes(q.variant)) return piecesFits(q, choice);
+  if (q.stimulus.type === 'board') return boardFits(q, choice);
   if (CUBE3D_VARIANTS.includes(q.variant)) return cube3dFits(q, choice);
   if (['hidden-cubes', 'fill-box', 'color-count', 'neighbors', 'compare', 'plan-to-model', 'height-map'].includes(q.variant ?? '') && ['cubes', 'topview'].includes(q.skill))
     return cubeKindFits(q, choice);
@@ -771,6 +794,14 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'rotationWheel' && choice.type === 'emoji') return rotationWheelFits(s, choice);
   if (s.type === 'rotationTray' && choice.type === 'tray') return rotationTrayFits(s, choice);
   if (s.type === 'objectTransform' && choice.type === 'transformedEmoji') return objectTransformFits(s, choice);
+  if (s.type === 'scrambledPicture' && choice.type === 'vectorPicture') return scrambledPictureFits(q, choice);
+  if (s.type === 'missingPart' && choice.type === 'pictureCrop') return missingPartFits(q, choice);
+  if (s.type === 'pictureJigsaw' && choice.type === 'jigsawPiece') return pictureJigsawFits(q, choice);
+  if (s.type === 'piecePlace' && choice.type === 'number') return piecePlaceFits(s, choice.value);
+  if (s.type === 'vectorShadow' && choice.type === 'vectorPicture') return vectorShadowFits(q, choice);
+  if (s.type === 'vectorShadowGroup' && choice.type === 'vectorShadowGroup')
+    return vectorShadowGroupFits(q, choice);
+  if (s.type === 'pictureShapes' && choice.type === 'number') return pictureShapesFits(s, choice.value);
   if (s.type === 'count' && choice.type === 'number') return countFits(s, choice.value);
   if (s.type === 'cubeNet') return cubenetFits(s, choice);
   if (s.type === 'path' && choice.type === 'pathCell') return pathFits(s, choice);
@@ -1494,8 +1525,22 @@ test('3B küp tipleri: üretilir, sabit RNG ile sonlanır ve tek doğrulu', () =
     }
 });
 
+test('parça tipleri: üretilir, sabit RNG ile sonlanır ve tek doğrulu', () => {
+  for (const [skill, variant] of [['closure', 'wallpaper'], ['puzzle', 'jigsaw'], ['assemble', 'which-pieces'], ['shadow', 'stacked']] as const)
+    for (const d of [1, 2, 3, 4, 5]) {
+      const found = Array.from({ length: 100 }, (_, i) => generateQuestion(mulberry32(i + 1), skill, d)).some((q) => q.variant === variant);
+      expect(found).toBe(true);
+      for (const val of [0, 0.05, 0.1, 0.19]) {
+        const q = generateQuestion(() => val, skill, d);
+        expect(q.variant).toBe(variant);
+        expect(new Set(q.options.map(choiceVisualKey)).size).toBe(4);
+        expect(q.options.filter((o) => fits(q, o))).toHaveLength(1);
+      }
+    }
+});
+
 test('küp ailesi: 7 yeni tip üretilir, sabit RNG ile sonlanır', () => {
-  const kinds = { cubes: ['hidden-cubes', 'fill-box', 'color-count', 'neighbors', 'compare'], topview: ['plan-to-model', 'height-map'] } as const;
+  const kinds = { cubes: ['hidden-cubes', 'fill-box', 'color-count', 'neighbors', 'compare'], topview: ['plan-to-model', 'height-map', 'objects-top', 'map'] } as const;
   for (const skill of ['cubes', 'topview'] as const)
     for (const d of [1, 2, 3, 4, 5]) {
       const seen = new Set<string | undefined>();
@@ -1577,5 +1622,49 @@ test('yeni grup-5 (gizli şifre, fark bulma, döndürme, resim aynası) tipleri 
   }
   for (const [skill, variant] of targets) {
     expect(seen.has(`${skill}:${variant}`)).toBe(true);
+  }
+});
+
+test('yeni grup-6 (parçalı resim, yapboz, gölge, resimdeki şekiller) tipleri üretilir ve sabit RNG ile sonlanır', () => {
+  const seen = new Set<string>();
+  const pictureShapeCounts = new Map<number, number>();
+  const targets = [
+    ['assemble', 'scrambled-picture'],
+    ['closure', 'missing-part'],
+    ['puzzle', 'picture-jigsaw'],
+    ['puzzle', 'piece-place'],
+    ['shadow', 'whose-shadow'],
+    ['shadow', 'group'],
+    ['count', 'picture-shapes'],
+  ] as const;
+
+  const skills = [...new Set(targets.map(([s]) => s))];
+  for (const skill of skills) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      for (let seed = 1; seed <= 200; seed++) {
+        const q = generateQuestion(mulberry32(seed), skill, d);
+        seen.add(`${skill}:${q.variant}`);
+        if (q.variant === 'picture-shapes') {
+          const ans = q.options[q.answerIndex];
+          if (ans.type === 'number') {
+            pictureShapeCounts.set(ans.value, (pictureShapeCounts.get(ans.value) ?? 0) + 1);
+          }
+        }
+      }
+      for (const val of [0, 0.1, 0.5, 0.99]) {
+        const q = generateQuestion(() => val, skill, d);
+        expect(q.options).toHaveLength(4);
+        expect(new Set(q.options.map(choiceVisualKey)).size).toBe(4);
+        const fitting = q.options.map((o, i) => (fits(q, o) ? i : -1)).filter((i) => i >= 0);
+        expect(fitting).toEqual([q.answerIndex]);
+      }
+    }
+  }
+  for (const [skill, variant] of targets) {
+    expect(seen.has(`${skill}:${variant}`)).toBe(true);
+  }
+  // picture-shapes cevapları 2..7 arasında dengeli dağılmalı
+  for (const n of [2, 3, 4, 5, 6, 7]) {
+    expect(pictureShapeCounts.get(n) ?? 0).toBeGreaterThan(15);
   }
 });
