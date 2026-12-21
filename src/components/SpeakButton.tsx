@@ -3,9 +3,28 @@ import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { SPEECH_LANGUAGE, SPEECH_RATE } from '@/core/speech';
+import { pickVoice, SPEECH_LANGUAGE, SPEECH_RATE } from '@/core/speech';
 
 import { C, R, SHADOW } from './theme';
+
+// Ses listesi bir kez sorulur; bulunamazsa cihaz varsayılanı (undefined).
+let voicePromise: Promise<string | undefined> | null = null;
+function fixedVoice(): Promise<string | undefined> {
+  voicePromise ??= Speech.getAvailableVoicesAsync()
+    .then((v) => pickVoice(v) ?? undefined)
+    .catch(() => undefined);
+  return voicePromise;
+}
+
+function speak(text: string, voice: string | undefined) {
+  Speech.speak(text, {
+    language: SPEECH_LANGUAGE,
+    rate: SPEECH_RATE,
+    voice,
+    // Seçilen ses bir nedenle çalışmazsa varsayılan sesle bir kez daha dene; soru sessiz kalmasın.
+    onError: voice ? () => speak(text, undefined) : undefined,
+  });
+}
 
 async function safeStop(): Promise<void> {
   try {
@@ -48,10 +67,12 @@ export function SpeakButton({
           // Bilinemezse okumaya devam et.
         }
         if (stale()) return;
+        const voice = await fixedVoice();
+        if (stale()) return;
         await safeStop();
         if (stale()) return;
         try {
-          Speech.speak(trimmed, { language: SPEECH_LANGUAGE, rate: SPEECH_RATE });
+          speak(trimmed, voice);
         } catch {
           // Web/tarayıcı TTS hatasında uygulama çökmesin.
         }

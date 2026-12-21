@@ -17,6 +17,7 @@ import { mulberry32 } from '@/core/random';
 import { isTopicVisible, TOPIC_TEST_LENGTH, testOutcome, topicExitAction } from '@/core/topicTest';
 import { SKILLS } from '@/core/types';
 import { useBank } from '@/state/bank';
+import { useReady } from '@/state/ready';
 import { useProgress, type Answer } from '@/state/progress';
 import { useSession } from '@/state/session';
 import { useSoundSetting } from '@/state/sound';
@@ -78,13 +79,14 @@ function StudySession() {
   const [rng] = useState(() => mulberry32(Date.now() >>> 0));
 
   const bank = useBank();
-  const [recent] = useState<string[]>(() => []); // yakın zamanda gösterilen banka soruları
+  const ready = useReady();
+  const [recent] = useState<string[]>(() => []); // yakın zamanda gösterilen banka ve hazır sorular
   const finishedRef = useRef(false);
   // Tip istatistiği bir cevap geriden gelebilir (state); pekiştirme için önemsiz.
   const next = (p: Profile, step: number) =>
     topic
-      ? nextTopicQuestion(rng, bank, recent, topic, step, variants)
-      : nextQuestion(rng, p, bank, recent, focus, level, category, variants);
+      ? nextTopicQuestion(rng, bank, recent, topic, step, variants, ready)
+      : nextQuestion(rng, p, bank, recent, focus, level, category, variants, ready);
   const [question, setQuestion] = useState(() => next(profile, 0));
   const [answers, setAnswers] = useState<Answer[]>([]);
 

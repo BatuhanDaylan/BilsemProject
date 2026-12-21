@@ -12,6 +12,7 @@ import { introStore } from '@/core/storage';
 import { BankProvider } from '@/state/bank';
 import { IntroProvider, useIntro } from '@/state/intro';
 import { ProgressProvider } from '@/state/progress';
+import { ReadyProvider } from '@/state/ready';
 import { SessionProvider, useSession } from '@/state/session';
 
 SplashScreen.preventAutoHideAsync();
@@ -35,6 +36,7 @@ function RootNavigator() {
 
   return (
     <BankProvider enabled={signedIn}>
+      <ReadyProvider enabled={signedIn}>
       <ProgressProvider userId={session?.user.id ?? null} childId={child?.id ?? null}>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
           <Stack.Protected guard={signedIn}>
@@ -76,6 +78,7 @@ function RootNavigator() {
           </Stack.Protected>
         </Stack>
       </ProgressProvider>
+      </ReadyProvider>
     </BankProvider>
   );
 }

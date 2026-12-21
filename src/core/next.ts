@@ -3,11 +3,14 @@ import type { Category } from './categories';
 import { bankId, pickBankQuestion, type BankQuestion } from './bank';
 import { generateQuestion } from './generators';
 import { mulberry32 } from './random';
+import { pickReady, READY_PREFIX, READY_SHARE, readyToQuestion, type ReadyQuestion } from './ready';
 import { topicDifficulty } from './topicTest';
 import { weakestVariant, type VariantStats } from './variantStats';
 import { BANK_SKILLS, PROCEDURAL_SKILLS, SKILLS, type ProceduralSkill, type Question, type Rng, type Skill } from './types';
 
 const RECENT_LIMIT = 30;
+/** Hazır sorularda tekrar koruması (havuz büyük: ~1.600 soru). */
+const READY_RECENT_LIMIT = 300;
 /** Seçilen beceride zayıf tipi hedefleme olasılığı; kalan sorular tipten bağımsız (çeşitlilik). */
 const VARIANT_FOCUS = 0.6;
 const VARIANT_TRIES = 40;
@@ -36,6 +39,17 @@ export function parseLevel(raw: unknown): number | undefined {
   return Number.isInteger(n) && n >= 1 && n <= 5 ? n : undefined;
 }
 
+/** `recent` listesinde yalnızca `mine` türündeki en eski kayıtları siler (banka ve hazır sorular aynı listede). */
+function trimRecent(recent: string[], mine: (id: string) => boolean, limit: number) {
+  let count = recent.filter(mine).length;
+  for (let i = 0; count > limit && i < recent.length; ) {
+    if (mine(recent[i])) {
+      recent.splice(i, 1);
+      count--;
+    } else i++;
+  }
+}
+
 function questionForSkill(
   rng: Rng,
   skill: Skill,
@@ -43,6 +57,7 @@ function questionForSkill(
   bank: BankQuestion[],
   recent: string[],
   variantStats?: VariantStats,
+  ready: readonly ReadyQuestion[] = [],
 ): Question {
   if ((BANK_SKILLS as readonly Skill[]).includes(skill)) {
     const pool = bank.filter((item) => item.skill === skill);
@@ -53,12 +68,36 @@ function questionForSkill(
     if (at >= 0) recent.splice(at, 1);
     recent.push(id);
     // max(0,…): boş/tek soruluk bankada sınır negatif olup döngü sonsuza dönmesin (cross-review).
-    while (recent.length > Math.max(0, Math.min(RECENT_LIMIT, pool.length - 1))) recent.shift();
+    trimRecent(recent, (x) => !x.startsWith(READY_PREFIX), Math.max(0, Math.min(RECENT_LIMIT, pool.length - 1)));
     return q;
   }
   const proc = skill as ProceduralSkill;
-  const target =
-    variantStats && rng() < VARIANT_FOCUS ? weakestVariant(variantStats, proc, rng, reachableVariants(proc, difficulty)) : null;
+  const own = ready.filter((r) => r.skill === proc);
+  const generated = reachableVariants(proc, difficulty);
+  // Zayıf tip adayları: üretecin bu zorlukta çıkardıkları + hazır sorularda bu zorluğa yakın olanlar.
+  const readyVariants = own.length
+    ? [...new Set(own.filter((r) => Math.abs(r.difficulty - difficulty) <= 1).map((r) => r.variant))]
+    : [];
+  const candidates = readyVariants.length ? [...new Set([...generated, ...readyVariants])] : generated;
+  const target = variantStats && rng() < VARIANT_FOCUS ? weakestVariant(variantStats, proc, rng, candidates) : null;
+  if (own.length) {
+    // Hedef tip yalnız hazır sorularda varsa oradan; değilse sorular yarı yarıya hazır/üreteç.
+    const onlyReady = !!target && !generated.includes(target);
+    if (onlyReady || rng() < READY_SHARE) {
+      const seen = new Set(recent);
+      const r =
+        (target ? pickReady(rng, own, proc, difficulty, seen, target) : null) ??
+        (onlyReady ? null : pickReady(rng, own, proc, difficulty, seen));
+      if (r) {
+        const id = READY_PREFIX + r.id;
+        const at = recent.indexOf(id);
+        if (at >= 0) recent.splice(at, 1);
+        recent.push(id);
+        trimRecent(recent, (x) => x.startsWith(READY_PREFIX), READY_RECENT_LIMIT);
+        return readyToQuestion(r);
+      }
+    }
+  }
   let q = generateQuestion(rng, proc, difficulty);
   // Üreteç tip parametresi almıyor: hedef tip gelene kadar yeniden üret (sınırlı; gelmezse son soru kullanılır).
   for (let i = 0; target && q.variant !== target && i < VARIANT_TRIES; i++) q = generateQuestion(rng, proc, difficulty);
@@ -71,6 +110,7 @@ function questionForSkill(
  * `level`: verilirse (1-5) zorluk sabit kalır; verilmezse uyarlama motoru belirler.
  * `category`: verilirse sorular yalnızca o müfredat kategorisinden gelir.
  * `variantStats`: verilirse seçilen becerinin en zayıf (veya az denenmiş) tipi çoğunlukla hedeflenir (pekiştirme).
+ * `ready`: hazır görselli sorular; becerinin soruları yaklaşık yarı yarıya bunlardan gelir (`READY_SHARE`).
  */
 export function nextQuestion(
   rng: Rng,
@@ -81,12 +121,13 @@ export function nextQuestion(
   level?: number,
   category?: Category,
   variantStats?: VariantStats,
+  ready: readonly ReadyQuestion[] = [],
 ): Question {
   const available = bank.length ? SKILLS : PROCEDURAL_SKILLS;
   const skill = pickSkill(profile, rng, focus, available, category);
   const fixedLevel = parseLevel(level);
   const difficulty = fixedLevel ?? targetDifficulty(profile[skill].ability);
-  return questionForSkill(rng, skill, difficulty, bank, recent, variantStats);
+  return questionForSkill(rng, skill, difficulty, bank, recent, variantStats, ready);
 }
 
 /**
@@ -100,7 +141,8 @@ export function nextTopicQuestion(
   skill: Skill,
   step: number,
   variantStats?: VariantStats,
+  ready: readonly ReadyQuestion[] = [],
 ): Question {
   const difficulty = topicDifficulty(step, rng);
-  return questionForSkill(rng, skill, difficulty, bank, recent, variantStats);
+  return questionForSkill(rng, skill, difficulty, bank, recent, variantStats, ready);
 }
