@@ -65,6 +65,7 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
     wheel: 'Dönme dolap ve ibre',
     tray: 'Yuvarlak masa',
     object: 'Nesne döndürme',
+    slide: 'Zihinde öteleme',
   },
   analogy: {
     color: 'Renk değişimi',
@@ -82,6 +83,8 @@ const GENERATED_VARIANTS: Record<Skill, Record<string, string>> = {
     reverse: 'Sayıdan şekle',
     'match-color': 'Şekil ve renk eşleme',
     table: 'Tablo şifresi',
+    swap: 'Yer değiştirme kodu',
+    'multi-step': 'Çok aşamalı şifre',
   },
   subgrid: {
     'color-only': 'Renkli desen',

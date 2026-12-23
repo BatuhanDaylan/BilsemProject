@@ -2,7 +2,7 @@ import { assemble } from '../generators';
 import { allTransformKeys, mirror, randomPolyomino, rotate, shapeKey } from '../gridShapes';
 import { pictureLook } from '../pictures';
 import { pick, randInt, sample, shuffle } from '../random';
-import type { ColorKey, EmojiItem, Grid, Question, Rng, Rotation } from '../types';
+import type { ColorKey, EmojiItem, Grid, PathDir, Question, Rng, Rotation } from '../types';
 import { ASYMMETRIC_PICTURE_POOL, PICTURE_POOL } from './picturePool';
 
 const LETTER_COLORS: readonly ColorKey[] = ['red', 'blue', 'green', 'orange', 'purple'];
@@ -298,5 +298,343 @@ export function generateRotationObject(rng: Rng, d: number): Question {
     distractors,
     (v) => ({ type: 'transformedEmoji', ...v }),
     'object',
+  );
+}
+
+// --- Zihinde öteleme (rotation:slide) ---------------------------------------
+
+type RelCell = readonly [number, number];
+
+const SLIDE_SHAPES: Record<2 | 3 | 4, readonly (readonly RelCell[])[]> = {
+  2: [
+    [
+      [0, 0],
+      [0, 1],
+    ],
+    [
+      [0, 0],
+      [1, 0],
+    ],
+  ],
+  3: [
+    [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+    ],
+    [
+      [0, 1],
+      [1, 0],
+      [1, 1],
+    ],
+    [
+      [0, 0],
+      [0, 1],
+      [1, 0],
+    ],
+    [
+      [0, 0],
+      [0, 1],
+      [1, 1],
+    ],
+    [
+      [0, 0],
+      [0, 1],
+      [0, 2],
+    ],
+    [
+      [0, 0],
+      [1, 0],
+      [2, 0],
+    ],
+  ],
+  4: [
+    [
+      [0, 0],
+      [1, 0],
+      [2, 0],
+      [2, 1],
+    ],
+    [
+      [0, 1],
+      [1, 1],
+      [2, 0],
+      [2, 1],
+    ],
+    [
+      [0, 0],
+      [0, 1],
+      [0, 2],
+      [1, 1],
+    ],
+    [
+      [0, 1],
+      [1, 0],
+      [1, 1],
+      [1, 2],
+    ],
+    [
+      [0, 0],
+      [0, 1],
+      [1, 1],
+      [1, 2],
+    ],
+    [
+      [0, 1],
+      [0, 2],
+      [1, 0],
+      [1, 1],
+    ],
+    [
+      [0, 0],
+      [0, 1],
+      [1, 0],
+      [2, 0],
+    ],
+    [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [1, 2],
+    ],
+  ],
+};
+
+const SLIDE_DELTA: Record<PathDir, readonly [number, number]> = {
+  up: [-1, 0],
+  right: [0, 1],
+  down: [1, 0],
+  left: [0, -1],
+};
+
+function normalizeRel(cells: readonly RelCell[]): RelCell[] {
+  const minR = Math.min(...cells.map(([r]) => r));
+  const minC = Math.min(...cells.map(([, c]) => c));
+  return cells
+    .map(([r, c]): RelCell => [r - minR, c - minC])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+}
+
+function rotateRel90(cells: readonly RelCell[]): RelCell[] {
+  return normalizeRel(cells.map(([r, c]): RelCell => [c, -r]));
+}
+
+function placeCells(size: number, cells: readonly RelCell[], r0: number, c0: number): number[] | null {
+  const out: number[] = [];
+  for (const [r, c] of cells) {
+    const nr = r + r0;
+    const nc = c + c0;
+    if (nr < 0 || nr >= size || nc < 0 || nc >= size) return null;
+    out.push(nr * size + nc);
+  }
+  return out.sort((a, b) => a - b);
+}
+
+function slidePathInBounds(size: number, startLit: readonly number[], arrows: readonly PathDir[]): number[] | null {
+  let cells = startLit.map((idx): RelCell => [Math.floor(idx / size), idx % size]);
+  for (const dir of arrows) {
+    const [dr, dc] = SLIDE_DELTA[dir];
+    const next: RelCell[] = [];
+    for (const [r, c] of cells) {
+      const nr = r + dr;
+      const nc = c + dc;
+      if (nr < 0 || nr >= size || nc < 0 || nc >= size) return null;
+      next.push([nr, nc]);
+    }
+    cells = next;
+  }
+  return cells.map(([r, c]) => r * size + c).sort((a, b) => a - b);
+}
+
+const litKey = (lit: readonly number[]) => lit.join(',');
+
+export function generateRotationSlide(rng: Rng, d: number): Question {
+  const size = d <= 3 ? 4 : 5;
+  const cellCount: 2 | 3 | 4 = d <= 1 ? 2 : d <= 3 ? 3 : 4;
+  const arrowCount = d <= 1 ? 2 : d === 2 ? 2 : d === 3 ? 3 : d === 4 ? 4 : 5;
+  const color = pick(rng, LETTER_COLORS);
+
+  let chosenShape: readonly RelCell[] = SLIDE_SHAPES[cellCount][0];
+  let startLit: number[] = [];
+  let arrows: PathDir[] = [];
+  let correctLit: number[] = [];
+  let distractors: number[][] = [];
+
+  const buildDistractors = (
+    shape: readonly RelCell[],
+    sLit: readonly number[],
+    arr: readonly PathDir[],
+    cLit: readonly number[],
+  ): { list: number[][]; hasDirFlip: boolean; hasRotated: boolean } => {
+    const seen = new Set<string>([litKey(cLit)]);
+    const out: number[][] = [];
+    const add = (lit: number[] | null): boolean => {
+      if (!lit || out.length >= 3) return false;
+      const k = litKey(lit);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      out.push(lit);
+      return true;
+    };
+
+    // 1. Oku yanlış sayan (bir eksik veya bir fazla)
+    const offByOneCands: (number[] | null)[] = [];
+    if (arr.length >= 2) {
+      offByOneCands.push(slidePathInBounds(size, sLit, arr.slice(0, -1)));
+      offByOneCands.push(slidePathInBounds(size, sLit, arr.slice(1)));
+    }
+    const lastDir = arr[arr.length - 1];
+    const firstDir = arr[0];
+    offByOneCands.push(slidePathInBounds(size, sLit, [...arr, lastDir]));
+    offByOneCands.push(slidePathInBounds(size, sLit, [...arr, firstDir]));
+    for (const c of shuffle(rng, offByOneCands)) {
+      if (add(c)) break;
+    }
+
+    // 2. Yönü karıştıran (sağ↔sol veya yukarı↔aşağı)
+    const flipLR = (dir: PathDir): PathDir => (dir === 'left' ? 'right' : dir === 'right' ? 'left' : dir);
+    const flipUD = (dir: PathDir): PathDir => (dir === 'up' ? 'down' : dir === 'down' ? 'up' : dir);
+    const dirFlipCands: (number[] | null)[] = [
+      slidePathInBounds(size, sLit, arr.map(flipLR)),
+      slidePathInBounds(size, sLit, arr.map(flipUD)),
+      slidePathInBounds(size, sLit, arr.map((x) => flipLR(flipUD(x)))),
+      // Yalnız son oku ters yöne çevirme (kısmi yön karışıklığı)
+      slidePathInBounds(size, sLit, [...arr.slice(0, -1), flipLR(flipUD(lastDir))]),
+    ];
+    let hasDirFlip = false;
+    for (const c of shuffle(rng, dirFlipCands)) {
+      if (add(c)) {
+        hasDirFlip = true;
+        break;
+      }
+    }
+
+    // 3. Şekli döndürülmüş ama doğru konumda
+    const cMinR = Math.min(...cLit.map((i) => Math.floor(i / size)));
+    const cMinC = Math.min(...cLit.map((i) => i % size));
+    let rotShape = shape;
+    let hasRotated = false;
+    const rotCands: number[][] = [];
+    for (let k = 1; k <= 3; k++) {
+      rotShape = rotateRel90(rotShape);
+      const maxR = Math.max(...rotShape.map(([r]) => r));
+      const maxC = Math.max(...rotShape.map(([, c]) => c));
+      const ar = Math.min(cMinR, size - 1 - maxR);
+      const ac = Math.min(cMinC, size - 1 - maxC);
+      const placed = placeCells(size, rotShape, Math.max(0, ar), Math.max(0, ac));
+      if (placed) rotCands.push(placed);
+    }
+    for (const c of shuffle(rng, rotCands)) {
+      if (add(c)) {
+        hasRotated = true;
+        break;
+      }
+    }
+
+    // Yedek doldurma: yakın kaydırmalar veya diğer döndürmeler
+    for (const c of offByOneCands) add(c);
+    for (const c of dirFlipCands) add(c);
+    for (const c of rotCands) add(c);
+    const shapeMaxR = Math.max(...shape.map(([r]) => r));
+    const shapeMaxC = Math.max(...shape.map(([, c]) => c));
+    for (let r0 = 0; r0 <= size - 1 - shapeMaxR && out.length < 3; r0++) {
+      for (let c0 = 0; c0 <= size - 1 - shapeMaxC && out.length < 3; c0++) {
+        add(placeCells(size, shape, r0, c0));
+      }
+    }
+
+    return { list: out, hasDirFlip, hasRotated };
+  };
+
+  let found = false;
+  for (let tries = 0; tries < 150; tries++) {
+    const shape = pick(rng, SLIDE_SHAPES[cellCount]);
+    const h = Math.max(...shape.map(([r]) => r)) + 1;
+    const w = Math.max(...shape.map(([, c]) => c)) + 1;
+    const maxR0 = size - h;
+    const maxC0 = size - w;
+    if (maxR0 < 0 || maxC0 < 0) continue;
+
+    const r0 = randInt(rng, 0, maxR0);
+    const c0 = randInt(rng, 0, maxC0);
+    const sLit = placeCells(size, shape, r0, c0);
+    if (!sLit) continue;
+
+    const hDir: PathDir = rng() < 0.5 ? 'right' : 'left';
+    const vDir: PathDir = rng() < 0.5 ? 'down' : 'up';
+    const maxH = hDir === 'right' ? maxC0 - c0 : c0;
+    const maxV = vDir === 'down' ? maxR0 - r0 : r0;
+
+    // İki eksene de pay ver (d=1'de tek eksen de olabilir, d>=2'de mümkünse iki eksen)
+    const minH = Math.max(d >= 2 ? 1 : 0, arrowCount - maxV);
+    const hiH = Math.min(maxH, d >= 2 ? arrowCount - 1 : arrowCount);
+    if (minH > hiH) continue;
+    const hSteps = randInt(rng, minH, hiH);
+    const vSteps = arrowCount - hSteps;
+    if (vSteps < 0 || vSteps > maxV) continue;
+
+    const arr: PathDir[] =
+      rng() < 0.5
+        ? [...Array<PathDir>(hSteps).fill(hDir), ...Array<PathDir>(vSteps).fill(vDir)]
+        : [...Array<PathDir>(vSteps).fill(vDir), ...Array<PathDir>(hSteps).fill(hDir)];
+    const cLit = slidePathInBounds(size, sLit, arr);
+    if (!cLit || litKey(cLit) === litKey(sLit)) continue;
+
+    const dist = buildDistractors(shape, sLit, arr, cLit);
+    if (dist.list.length === 3 && dist.hasDirFlip && dist.hasRotated) {
+      chosenShape = shape;
+      startLit = sLit;
+      arrows = arr;
+      correctLit = cLit;
+      distractors = dist.list;
+      found = true;
+      break;
+    }
+  }
+
+  if (!found) {
+    // Deterministik yedek: tüm zorluklarda ızgara içinde ve 3 farklı çeldiricili
+    chosenShape =
+      cellCount === 2
+        ? [
+            [0, 0],
+            [0, 1],
+          ]
+        : cellCount === 3
+          ? [
+              [0, 0],
+              [1, 0],
+              [1, 1],
+            ]
+          : [
+              [0, 0],
+              [1, 0],
+              [1, 1],
+              [1, 2],
+            ];
+    const fb: Record<number, { r0: number; c0: number; arr: PathDir[] }> = {
+      1: { r0: 1, c0: 0, arr: ['right', 'down'] },
+      2: { r0: 1, c0: 0, arr: ['right', 'down'] },
+      3: { r0: 1, c0: 0, arr: ['right', 'right', 'down'] },
+      4: { r0: 1, c0: 0, arr: ['right', 'right', 'down', 'down'] },
+      5: { r0: 0, c0: 0, arr: ['right', 'right', 'down', 'down', 'down'] },
+    };
+    const spec = fb[d] ?? fb[3];
+    startLit = placeCells(size, chosenShape, spec.r0, spec.c0)!;
+    arrows = spec.arr;
+    correctLit = slidePathInBounds(size, startLit, arrows)!;
+    distractors = buildDistractors(chosenShape, startLit, arrows, correctLit).list;
+  }
+
+  return assemble(
+    rng,
+    'rotation',
+    d,
+    'Şekil oklar kadar kayınca nereye gelir?',
+    { type: 'rotationSlide', size, lit: startLit, color, arrows },
+    correctLit,
+    distractors,
+    (lit) => ({ type: 'colorGrid', grid: { size, lit }, color }),
+    'slide',
   );
 }
