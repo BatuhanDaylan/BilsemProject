@@ -39,6 +39,8 @@ import { CubesSvg, HeightPlanView, describeCubes } from './stimuli/CubesView';
 import { describePathCell, PathGridView } from './stimuli/PathView';
 import { describeEmojiSequence, EmojiSequenceOptionView } from './stimuli/MemoryView';
 import {
+  ColorGridView,
+  describeColorGrid,
   describeRotatedLetter,
   describeTransformedEmoji,
   describeTray,
@@ -104,6 +106,7 @@ export function describeChoice(choice: Choice): string {
   if (choice.type === 'pictureCrop') return describePictureCrop(choice.picture);
   if (choice.type === 'jigsawPiece') return describeJigsawPiece(choice.picture);
   if (choice.type === 'vectorShadowGroup') return describeShadowGroup(choice.pictures);
+  if (choice.type === 'colorGrid') return describeColorGrid(choice.grid, choice.color);
   if (choice.type === 'image') return 'Resimli seçenek';
   return `${choice.grid.size}x${choice.grid.size} ızgara, ${choice.grid.lit.length} boyalı kutu`;
 }
@@ -228,6 +231,8 @@ export function ChoiceContent({
     );
   if (choice.type === 'vectorShadowGroup')
     return <VectorShadowGroupChoiceView pictures={choice.pictures} width={width} height={height} />;
+  if (choice.type === 'colorGrid')
+    return <ColorGridView grid={choice.grid} color={choice.color} size={size * 0.82} />;
   return <GridView grid={choice.grid} size={size * 0.8} />;
 }
 

@@ -501,7 +501,15 @@ export type Stimulus =
     }
   | { type: 'vectorShadow'; picture: VectorPicture }
   | { type: 'vectorShadowGroup'; pictures: [VectorPicture, VectorPicture, VectorPicture] }
-  | { type: 'pictureShapes'; picture: VectorPicture; target: PictureShapeTarget };
+  | { type: 'pictureShapes'; picture: VectorPicture; target: PictureShapeTarget }
+  | { type: 'rotationSlide'; size: number; lit: number[]; color: ColorKey; arrows: PathDir[] }
+  | { type: 'cipherSwap'; examples: { from: Figure[]; to: Figure[] }[]; query: Figure[] }
+  | {
+      type: 'cipherMultiStep';
+      step1: CipherEntry[];
+      step2: { digit: number; figure: Figure }[];
+      query: Figure[];
+    };
 
 export type Choice =
   | { type: 'figure'; figure: Figure }
@@ -546,7 +554,8 @@ export type Choice =
   | { type: 'vectorPicture'; picture: VectorPicture }
   | { type: 'pictureCrop'; picture: VectorPicture; crop: PictureCrop }
   | { type: 'jigsawPiece'; picture: VectorPicture; cell: number; edges: JigsawEdges }
-  | { type: 'vectorShadowGroup'; pictures: [VectorPicture, VectorPicture, VectorPicture] };
+  | { type: 'vectorShadowGroup'; pictures: [VectorPicture, VectorPicture, VectorPicture] }
+  | { type: 'colorGrid'; grid: Grid; color: ColorKey };
 
 export type Question = {
   id: string;

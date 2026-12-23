@@ -76,9 +76,11 @@ import {
   GridAnalogyStimulusView,
   GridSequenceStimulusView,
   ObjectTransformStimulusView,
+  RotationSlideStimulusView,
   RotationTrayView,
   RotationWheelStimulusView,
 } from './stimuli/RotationView';
+import { CipherMultiStepStimulusView, CipherSwapStimulusView } from './stimuli/CipherExtrasView';
 import { JigsawBoardView, OutlineStimulusView, WallpaperView } from './stimuli/PiecesView';
 import { BoardStimulusView } from './stimuli/BoardView';
 import { ColorNetView, CubeNetStimulusView, CubeRollView } from './stimuli/CubeNetView';
@@ -737,6 +739,25 @@ export function StimulusView({ stimulus, answerPhase = false }: { stimulus: Stim
     );
   if (stimulus.type === 'rotationTray')
     return <RotationTrayView items={stimulus.items} size={Math.min(200, stimW - 36)} />;
+  if (stimulus.type === 'rotationSlide')
+    return (
+      <RotationSlideStimulusView
+        size={stimulus.size}
+        lit={stimulus.lit}
+        color={stimulus.color}
+        arrows={stimulus.arrows}
+      />
+    );
+  if (stimulus.type === 'cipherSwap')
+    return <CipherSwapStimulusView examples={stimulus.examples} query={stimulus.query} />;
+  if (stimulus.type === 'cipherMultiStep')
+    return (
+      <CipherMultiStepStimulusView
+        step1={stimulus.step1}
+        step2={stimulus.step2}
+        query={stimulus.query}
+      />
+    );
   if (stimulus.type === 'objectTransform')
     return <ObjectTransformStimulusView item={stimulus.item} mirrorLine={stimulus.mirrorLine} />;
   if (stimulus.type === 'scrambledPicture')

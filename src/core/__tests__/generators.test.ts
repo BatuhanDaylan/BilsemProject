@@ -106,6 +106,12 @@ import {
   vectorShadowGroupFits,
   vectorShadowGroupVisualKey,
 } from './solvers/group6';
+import {
+  cipherMultiStepFits,
+  cipherSwapFits,
+  colorGridVisualKey,
+  rotationSlideFits,
+} from './solvers/group7';
 
 /*
  * Üreteçlerden BAĞIMSIZ çözücü: her seçeneği boşluğa koyar ve bilinen kural ailelerinden
@@ -157,6 +163,7 @@ function choiceVisualKey(c: Choice): string {
   if (c.type === 'pictureCrop') return pictureCropVisualKey(c.picture, c.crop);
   if (c.type === 'jigsawPiece') return jigsawPieceVisualKey(c.picture, c.cell, c.edges);
   if (c.type === 'vectorShadowGroup') return vectorShadowGroupVisualKey(c.pictures);
+  if (c.type === 'colorGrid') return colorGridVisualKey(c.grid, c.color);
   if (c.type === 'image') return `image:${c.image.file}`;
   return `compound:${c.shape.layers.map((l) => `${l.piece}:${l.color}:${l.flipX ? 1 : 0}:${l.flipY ? 1 : 0}`).join('|')}`;
 }
@@ -807,6 +814,9 @@ function fits(q: Question, choice: Choice): boolean {
   if (s.type === 'path' && choice.type === 'pathCell') return pathFits(s, choice);
   if (s.type === 'pathRoute' && choice.type === 'figures') return pathRouteFits(s, choice.figures);
   if (s.type === 'pathTurns' && choice.type === 'pathCell') return pathTurnsFits(s, choice);
+  if (s.type === 'rotationSlide' && choice.type === 'colorGrid') return rotationSlideFits(s, choice);
+  if (s.type === 'cipherSwap' && choice.type === 'figures') return cipherSwapFits(s, choice);
+  if (s.type === 'cipherMultiStep') return cipherMultiStepFits(s, choice);
   throw new Error(`Uyumsuz seçenek: ${s.type}/${choice.type}`);
 }
 
@@ -893,7 +903,7 @@ test('şifreleme: anahtar 1-9 tekrarsız, zorluk kuralları ve görsel ayrım', 
   for (let seed = 1; seed <= 200; seed++) {
     for (const d of [1, 2, 3, 4, 5]) {
       const q = generateQuestion(mulberry32(seed), 'cipher', d);
-      expect(['cipher', 'cipherTable']).toContain(q.stimulus.type);
+      expect(['cipher', 'cipherTable', 'cipherSwap', 'cipherMultiStep']).toContain(q.stimulus.type);
       if (q.stimulus.type !== 'cipher') continue;
 
       const { key, matchColor, query } = q.stimulus;
@@ -1666,5 +1676,34 @@ test('yeni grup-6 (parçalı resim, yapboz, gölge, resimdeki şekiller) tipleri
   // picture-shapes cevapları 2..7 arasında dengeli dağılmalı
   for (const n of [2, 3, 4, 5, 6, 7]) {
     expect(pictureShapeCounts.get(n) ?? 0).toBeGreaterThan(15);
+  }
+});
+
+test('yeni grup-7 (öteleme, yer değiştirme kodu, çok aşamalı şifre) tipleri üretilir ve sabit RNG ile sonlanır', () => {
+  const seen = new Set<string>();
+  const targets = [
+    ['rotation', 'slide'],
+    ['cipher', 'swap'],
+    ['cipher', 'multi-step'],
+  ] as const;
+
+  const skills = [...new Set(targets.map(([s]) => s))];
+  for (const skill of skills) {
+    for (const d of [1, 2, 3, 4, 5]) {
+      for (let seed = 1; seed <= 200; seed++) {
+        const q = generateQuestion(mulberry32(seed), skill, d);
+        seen.add(`${skill}:${q.variant}`);
+      }
+      for (const val of [0, 0.1, 0.25, 0.5, 0.99]) {
+        const q = generateQuestion(() => val, skill, d);
+        expect(q.options).toHaveLength(4);
+        expect(new Set(q.options.map(choiceVisualKey)).size).toBe(4);
+        const fitting = q.options.map((o, i) => (fits(q, o) ? i : -1)).filter((i) => i >= 0);
+        expect(fitting).toEqual([q.answerIndex]);
+      }
+    }
+  }
+  for (const [skill, variant] of targets) {
+    expect(seen.has(`${skill}:${variant}`)).toBe(true);
   }
 });

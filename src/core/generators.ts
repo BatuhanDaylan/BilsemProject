@@ -31,9 +31,11 @@ import {
   generateRotationOddMirror,
   generateRotationSameTurn,
   generateRotationSequence,
+  generateRotationSlide,
   generateRotationTray,
   generateRotationWheel,
 } from './gen/rotation';
+import { generateCipherMultiStep, generateCipherSwap } from './gen/cipher';
 import {
   generateMirrorClock,
   generateMirrorDiagonal,
@@ -2343,9 +2345,9 @@ const GENERATORS: Record<ProceduralSkill, (rng: Rng, d: number) => Question> = {
   number: generateNumber,
   memory: generateMemory,
   mirror: generateMirror,
-  rotation: generateRotation,
+  rotation: withNew(generateRotation, generateRotationSlide),
   analogy: generateAnalogy,
-  cipher: generateCipher,
+  cipher: withNew(generateCipher, generateCipherSwap, generateCipherMultiStep),
   subgrid: generateSubgrid,
   complete: generateComplete,
   odd: generateOdd,

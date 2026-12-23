@@ -1,9 +1,9 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G, Line, Path, Polygon, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 
-import type { ColorKey, EmojiItem, Grid, Rotation } from '@/core/types';
+import type { ColorKey, EmojiItem, Grid, PathDir, Rotation } from '@/core/types';
 
-import { C, R, S, SHADOW, T, useLayout } from '../theme';
+import { C, FIGURE_COLORS, R, S, SHADOW, T, useLayout } from '../theme';
 import { EmojiGlyph } from './RelationView';
 
 const LETTER_FILL: Record<ColorKey, string> = {
@@ -238,6 +238,36 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   mirrorLabel: { ...T.label, color: C.accent },
+  slideWrap: { alignItems: 'center', gap: S.sm },
+  slideStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.accentSoft,
+    borderRadius: R.lg,
+    borderWidth: 2,
+    borderColor: C.accent,
+    paddingHorizontal: S.sm,
+    paddingVertical: S.xs + 2,
+  },
+  slideToken: {
+    backgroundColor: C.card,
+    borderRadius: R.md,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
+    borderColor: C.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...SHADOW.card,
+  },
+  slideFrame: {
+    backgroundColor: C.card,
+    borderRadius: R.lg,
+    borderWidth: 2,
+    borderColor: C.border,
+    padding: 8,
+    ...SHADOW.card,
+  },
 });
 
 const WHEEL_SLICE_FILLS = ['#FFF3E0', '#E3F2FD', '#E8F5E9', '#F3E5F5'] as const;
@@ -466,6 +496,129 @@ export function TransformedEmojiView({
       }}
     >
       <EmojiGlyph item={item} boxSize={size * 0.86} />
+    </View>
+  );
+}
+
+// --- Zihinde öteleme (rotation:slide) ---------------------------------------
+
+const SLIDE_COLOR_NAMES: Record<ColorKey, string> = {
+  red: 'kırmızı',
+  blue: 'mavi',
+  green: 'yeşil',
+  orange: 'turuncu',
+  purple: 'mor',
+};
+
+const SLIDE_STROKES: Record<ColorKey, string> = {
+  red: '#9E2318',
+  blue: '#114F82',
+  green: '#006B4E',
+  orange: '#B57100',
+  purple: '#61248F',
+};
+
+const SLIDE_DIR_ROT: Record<PathDir, number> = {
+  up: 0,
+  right: 90,
+  down: 180,
+  left: 270,
+};
+
+const SLIDE_DIR_NAMES: Record<PathDir, string> = {
+  up: 'yukarı',
+  right: 'sağ',
+  down: 'aşağı',
+  left: 'sol',
+};
+
+const SLIDE_ARROW_PTS = '50,12 86,48 64,48 64,88 36,88 36,48 14,48';
+
+export function describeColorGrid(grid: Grid, color: ColorKey): string {
+  return `${grid.size}x${grid.size} ızgara, ${grid.lit.length} ${SLIDE_COLOR_NAMES[color]} boyalı kutu`;
+}
+
+export function ColorGridView({ grid, color, size }: { grid: Grid; color: ColorKey; size: number }) {
+  const pad = 4;
+  const span = 100 - pad * 2;
+  const cell = span / grid.size;
+  const inset = grid.size >= 5 ? 0.9 : 1.2;
+  const rx = grid.size >= 5 ? 2 : 3;
+  const fill = FIGURE_COLORS[color];
+  const stroke = SLIDE_STROKES[color];
+  const litSet = new Set(grid.lit);
+
+  return (
+    <View accessible accessibilityLabel={describeColorGrid(grid, color)}>
+      <Svg width={size} height={size} viewBox="0 0 100 100">
+        {Array.from({ length: grid.size * grid.size }, (_, i) => {
+          const r = Math.floor(i / grid.size);
+          const c = i % grid.size;
+          const lit = litSet.has(i);
+          return (
+            <Rect
+              key={i}
+              x={pad + c * cell + inset}
+              y={pad + r * cell + inset}
+              width={cell - inset * 2}
+              height={cell - inset * 2}
+              rx={rx}
+              fill={lit ? fill : C.surface}
+              stroke={lit ? stroke : C.borderStrong}
+              strokeWidth={lit ? 1.9 : 1.3}
+            />
+          );
+        })}
+      </Svg>
+    </View>
+  );
+}
+
+export function RotationSlideStimulusView({
+  size,
+  lit,
+  color,
+  arrows,
+}: {
+  size: number;
+  lit: number[];
+  color: ColorKey;
+  arrows: PathDir[];
+}) {
+  const { stimW, unit, landscape, height } = useLayout();
+  const count = arrows.length;
+  const gap = count >= 5 ? 5 : 7;
+  const innerW = Math.max(200, stimW - 24);
+  const tokenW = Math.max(36, Math.min(50, Math.floor((innerW - gap * (count - 1)) / count)));
+  const arrowPx = Math.round(tokenW * 0.64);
+  const gridPx = Math.max(
+    128,
+    Math.min(stimW - 24, unit * 2.5, landscape ? height - 270 : height * 0.31),
+  );
+  const label = `${size}x${size} ızgarada ${lit.length} ${SLIDE_COLOR_NAMES[color]} kare. Kaydırma okları: ${arrows.map((a) => SLIDE_DIR_NAMES[a]).join(', ')}.`;
+
+  return (
+    <View accessible accessibilityLabel={label} style={styles.slideWrap}>
+      <View style={[styles.slideStrip, { maxWidth: stimW, gap }]}>
+        {arrows.map((dir, i) => (
+          <View key={i} style={[styles.slideToken, { width: tokenW, height: tokenW }]}>
+            <Svg width={arrowPx} height={arrowPx} viewBox="0 0 100 100">
+              <G transform={`rotate(${SLIDE_DIR_ROT[dir]} 50 50)`}>
+                <Polygon
+                  points={SLIDE_ARROW_PTS}
+                  fill={C.primary}
+                  stroke={C.primaryDark}
+                  strokeWidth={5}
+                  strokeLinejoin="round"
+                />
+              </G>
+            </Svg>
+          </View>
+        ))}
+      </View>
+      <View style={styles.slideFrame}>
+        <ColorGridView grid={{ size, lit }} color={color} size={gridPx} />
+      </View>
     </View>
   );
 }
