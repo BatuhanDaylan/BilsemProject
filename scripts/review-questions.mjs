@@ -1,19 +1,44 @@
 // Onay bekleyen soruları tek tek gösterir; onayla / reddet / atla. Onaylanan soru uygulamada görünür.
 //   npm run bank:review
-// Etkileşimli: kendi terminalinde çalıştır. Gerekli: supabase/.env → SUPABASE_DB_URL.
+// Etkileşimli: kendi terminalinde çalıştır. Gerekli: .env (EXPO_PUBLIC_SUPABASE_URL) + supabase/.env
+// (SUPABASE_SERVICE_ROLE_KEY; git dışı, yalnız betik okur).
 import readline from 'node:readline/promises';
 
-import { connect } from '../supabase/db.mjs';
+import { createClient } from '@supabase/supabase-js';
 
-const db = await connect();
-if (!db) throw new Error('supabase/.env içinde SUPABASE_DB_URL yok.');
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+if (!url || !key) {
+  console.error('.env içinde EXPO_PUBLIC_SUPABASE_URL ve supabase/.env içinde SUPABASE_SERVICE_ROLE_KEY olmalı.');
+  process.exit(1);
+}
+const db = createClient(url, key, { auth: { persistSession: false } });
+const must = ({ data, error }) => {
+  if (error) throw new Error(`${error.code ?? ''} ${error.message}`);
+  return data;
+};
+/** Yalnızca hâlâ pending ise günceller (başka bir inceleyicinin kararı ezilmesin); değiştiyse true. */
+const decide = async (id, fields) =>
+  must(
+    await db
+      .from('questions')
+      .update({ ...fields, reviewed_at: new Date().toISOString() })
+      .eq('id', id)
+      .eq('status', 'pending')
+      .select('id'),
+  ).length > 0;
+
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 const LETTERS = ['A', 'B', 'C', 'D'];
 const tally = { approved: 0, rejected: 0, skipped: 0 };
 
 try {
-  const { rows } = await db.query(
-    "select id, difficulty, instruction, content, options, answer_index, explanation, source from public.questions where status = 'pending' order by created_at",
+  const rows = must(
+    await db
+      .from('questions')
+      .select('id, difficulty, instruction, content, options, answer_index, explanation, source')
+      .eq('status', 'pending')
+      .order('created_at'),
   );
   if (!rows.length) console.log('Onay bekleyen soru yok. Üretmek için: npm run bank:generate');
 
@@ -27,26 +52,16 @@ try {
 
     const answer = (await rl.question('[o]nayla  [r]eddet  [a]tla  [ç]ık > ')).trim().toLocaleLowerCase('tr-TR');
     if (answer === 'ç' || answer === 'c' || answer === 'q') break;
-    // Yalnızca hâlâ pending ise güncelle: başka bir inceleyicinin kararı sessizce ezilmesin.
     if (answer === 'o') {
-      const r = await db.query(
-        "update public.questions set status = 'approved', reviewed_at = now() where id = $1 and status = 'pending'",
-        [q.id],
-      );
-      if (r.rowCount) tally.approved++;
+      if (await decide(q.id, { status: 'approved' })) tally.approved++;
       else console.log('  ⚠ Bu soru bu arada başka biri tarafından incelenmiş; değiştirilmedi.');
     } else if (answer === 'r') {
       const note = (await rl.question('  Neden? (isteğe bağlı) > ')).trim() || null;
-      const r = await db.query(
-        "update public.questions set status = 'rejected', reviewed_at = now(), review_note = $2 where id = $1 and status = 'pending'",
-        [q.id, note],
-      );
-      if (r.rowCount) tally.rejected++;
+      if (await decide(q.id, { status: 'rejected', review_note: note })) tally.rejected++;
       else console.log('  ⚠ Bu soru bu arada başka biri tarafından incelenmiş; değiştirilmedi.');
     } else tally.skipped++;
   }
 } finally {
   rl.close();
-  await db.end();
 }
 console.log(`\nOnaylanan ${tally.approved}, reddedilen ${tally.rejected}, atlanan ${tally.skipped}.`);

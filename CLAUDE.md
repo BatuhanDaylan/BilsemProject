@@ -21,6 +21,7 @@ uyarlanan çalışma öncelikli. Yol haritası: `ROADMAP.md`. Expo kuralları: `
 ## Komutlar
 - Çalıştır: `npx expo start` (web: `npx expo start --web`, Android: `npm run android`)
 - Soru bankası: `npm run bank:generate [-- --count 20]` (Gemini → pending) · `npm run bank:review` (etkileşimli onay)
+  (HTTPS + `SUPABASE_SERVICE_ROLE_KEY`: bazı ağlar Postgres portu 5432/6543'ü kapatıyor; `db:migrate` o ağda çalışmaz)
 - Konu testleri: `npm run testler:olustur` (kuru plan) · `-- --yukle` (frozen_questions + tests; DECISIONS #8). Betik `src/core`'u
   `scripts/testler/ts-cozumle.mjs` kancasıyla çalıştırır (Node uzantısız içe aktarmayı çözmez).
 - Test: `npm test` · Backend uçtan uca: `npm run check:backend` (gerçek Supabase'e test velileri açar, sonunda siler) · Tip: `npm run typecheck` · Lint: `npx expo lint` · Paket ekle: `npx expo install <paket>`

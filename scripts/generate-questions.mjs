@@ -3,14 +3,16 @@
 //   npm run bank:generate                 → 10 soru
 //   npm run bank:generate -- --count 20
 // Sağlayıcı: supabase/.env'de GEMINI_API_KEY varsa Gemini API, yoksa Antigravity CLI (`agy`, aboneliğinle giriş).
-// Gerekli (supabase/.env, git dışı): SUPABASE_DB_URL. İsteğe bağlı: GEMINI_API_KEY, GEMINI_MODEL.
+// Gerekli: .env (EXPO_PUBLIC_SUPABASE_URL) + supabase/.env (SUPABASE_SERVICE_ROLE_KEY; git dışı, yalnız betik okur).
+// HTTPS ile yazar (Postgres portu 5432 bazı ağlarda kapalı). İsteğe bağlı: GEMINI_API_KEY, GEMINI_MODEL.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { connect } from '../supabase/db.mjs';
+import { createClient } from '@supabase/supabase-js';
+
 import { pictureView } from '../src/core/bank.ts';
 import { itemKey, LIMITS, parsePictures, validateBankItem } from '../src/core/bankValidation.ts';
 import { isAvatar, PICTURES } from '../src/core/pictures.ts';
@@ -184,47 +186,78 @@ async function generateViaApi(avoid, retried = false) {
 const source = apiKey ? `gemini-api:${model}` : `antigravity-cli${model ? `:${model}` : ''}`;
 const generate = apiKey ? generateViaApi : generateViaAgy;
 
-const db = await connect();
-if (!db) throw new Error('supabase/.env içinde SUPABASE_DB_URL yok.');
-try {
-  const existing = (await db.query('select dedupe_key, content from public.questions order by created_at desc')).rows;
-  const keys = new Set(existing.map((r) => r.dedupe_key));
-  console.log(`Üretiliyor (${source})...`);
-  const raw = await generate(existing.slice(0, 40).map((r) => r.content));
-
-  const rejected = {};
-  let inserted = 0;
-  for (const item of raw) {
-    // Şemadaki cast dizisi → {isim: anahtar}; resim bozuk/bilinmiyor/aynı görünüyorsa soru elenir (1. sınıf okuyamaz).
-    const pic = item?.pictures;
-    const pictures = parsePictures(
-      pic && Array.isArray(pic.cast) ? { ...pic, cast: Object.fromEntries(pic.cast.map((c) => [c?.name, c?.key])) } : pic,
-    );
-    const v = validateBankItem({ ...item, pictures }, 'verbal');
-    const reason = !v.ok
-      ? v.reason
-      : !pictures || !pictureView({ ...v.item, id: 'yeni' })
-        ? 'resim eksik/geçersiz'
-        : keys.has(itemKey(v.item))
-          ? 'tekrar'
-          : null;
-    if (reason) {
-      rejected[reason] = (rejected[reason] ?? 0) + 1;
-      continue;
-    }
-    const q = v.item;
-    keys.add(itemKey(q));
-    const res = await db.query(
-      `insert into public.questions (skill, difficulty, instruction, content, options, answer_index, explanation, source, dedupe_key, pictures)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) on conflict (dedupe_key) do nothing`,
-      [q.skill, q.difficulty, q.instruction, q.content, q.options, q.answerIndex, q.explanation, source, itemKey(q), q.pictures],
-    );
-    inserted += res.rowCount; // çakışmada (tekrar) 0: sayaç gerçeği göstersin
-  }
-  const { rows } = await db.query("select count(*)::int n from public.questions where status = 'pending'");
-  console.log(`Gemini ${raw.length} soru döndürdü → ${inserted} eklendi (onay bekliyor).`);
-  if (Object.keys(rejected).length) console.log('Elenenler:', rejected);
-  console.log(`Onay bekleyen toplam: ${rows[0].n}. İncelemek için: npm run bank:review`);
-} finally {
-  await db.end();
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+if (!url || !key) {
+  console.error('.env içinde EXPO_PUBLIC_SUPABASE_URL ve supabase/.env içinde SUPABASE_SERVICE_ROLE_KEY olmalı.');
+  process.exit(1);
 }
+const db = createClient(url, key, { auth: { persistSession: false } });
+const must = ({ data, error }) => {
+  if (error) throw new Error(`${error.code ?? ''} ${error.message}`);
+  return data;
+};
+
+// Tekrar kontrolü için bankanın tamamı gerekir (PostgREST istek başına en çok 1000 satır döndürür).
+const existing = [];
+for (let from = 0; ; from += 1000) {
+  const page = must(
+    await db.from('questions').select('dedupe_key, content').order('created_at', { ascending: false }).order('id').range(from, from + 999),
+  );
+  existing.push(...page);
+  if (page.length < 1000) break;
+}
+const keys = new Set(existing.map((r) => r.dedupe_key));
+console.log(`Üretiliyor (${source})...`);
+const raw = await generate(existing.slice(0, 40).map((r) => r.content));
+
+const rejected = {};
+let inserted = 0;
+for (const item of raw) {
+  // Şemadaki cast dizisi → {isim: anahtar}; resim bozuk/bilinmiyor/aynı görünüyorsa soru elenir (1. sınıf okuyamaz).
+  const pic = item?.pictures;
+  const pictures = parsePictures(
+    pic && Array.isArray(pic.cast) ? { ...pic, cast: Object.fromEntries(pic.cast.map((c) => [c?.name, c?.key])) } : pic,
+  );
+  const v = validateBankItem({ ...item, pictures }, 'verbal');
+  const reason = !v.ok
+    ? v.reason
+    : !pictures || !pictureView({ ...v.item, id: 'yeni' })
+      ? 'resim eksik/geçersiz'
+      : keys.has(itemKey(v.item))
+        ? 'tekrar'
+        : null;
+  if (reason) {
+    rejected[reason] = (rejected[reason] ?? 0) + 1;
+    continue;
+  }
+  const q = v.item;
+  keys.add(itemKey(q));
+  // Tekrarda (aynı dedupe_key) satır dönmez: sayaç gerçeği göstersin.
+  const added = must(
+    await db
+      .from('questions')
+      .upsert(
+        {
+          skill: q.skill,
+          difficulty: q.difficulty,
+          instruction: q.instruction,
+          content: q.content,
+          options: q.options,
+          answer_index: q.answerIndex,
+          explanation: q.explanation,
+          source,
+          dedupe_key: itemKey(q),
+          pictures: q.pictures,
+        },
+        { onConflict: 'dedupe_key', ignoreDuplicates: true },
+      )
+      .select('id'),
+  );
+  inserted += added.length;
+}
+const { count: pending, error } = await db.from('questions').select('id', { count: 'exact', head: true }).eq('status', 'pending');
+if (error) throw new Error(error.message);
+console.log(`Gemini ${raw.length} soru döndürdü → ${inserted} eklendi (onay bekliyor).`);
+if (Object.keys(rejected).length) console.log('Elenenler:', rejected);
+console.log(`Onay bekleyen toplam: ${pending}. İncelemek için: npm run bank:review`);
