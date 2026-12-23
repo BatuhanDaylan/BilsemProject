@@ -50,7 +50,7 @@ export default function ExamIntro() {
             </View>
             {narrow ? null : (
               <Image
-                source={require('@/assets/images/maskot.png')}
+                source={require('@/assets/images/maskot-dusunme.png')}
                 contentFit="contain"
                 accessible
                 accessibilityLabel="Bilsem maskotu"

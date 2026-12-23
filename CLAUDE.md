@@ -24,6 +24,11 @@ uyarlanan çalışma öncelikli. Yol haritası: `ROADMAP.md`. Expo kuralları: `
   (HTTPS + `SUPABASE_SERVICE_ROLE_KEY`: bazı ağlar Postgres portu 5432/6543'ü kapatıyor; `db:migrate` o ağda çalışmaz)
 - Konu testleri: `npm run testler:olustur` (kuru plan) · `-- --yukle` (frozen_questions + tests; DECISIONS #8). Betik `src/core`'u
   `scripts/testler/ts-cozumle.mjs` kancasıyla çalıştırır (Node uzantısız içe aktarmayı çözmez).
+- Soru sesleri: `npm run ses:uret [-- --kuru]` → veritabanındaki soruları ElevenLabs v4 (Gökçe Deniz) ile `assets/sesler/`e üretir,
+  `src/components/speechClips.ts` haritasını yazar (anahtar = ekrandaki metnin özeti, okunuş `scripts/ses/okunus.mjs`). Yeni soru
+  onaylanınca yeniden çalıştır; yalnızca yeni/değişen parçalar ücretlenir. Hazır sesi olmayan parça cihaz sesiyle okunur.
+  Tuzaklar: TTS'e üslup talimatı ("Say warmly: …") yazma, model talimatı da okuyor. Okunuşta rakam bırakma: "47." sıra sayısı
+  ("kırk yedinci") okunur → yazıya çevrilir. Tek kelimelik şık sesleri `previous_text` bağlamıyla üretilir.
 - Test: `npm test` · Backend uçtan uca: `npm run check:backend` (gerçek Supabase'e test velileri açar, sonunda siler) · Tip: `npm run typecheck` · Lint: `npx expo lint` · Paket ekle: `npx expo install <paket>`
 
 ## Kurallar ve tuzaklar

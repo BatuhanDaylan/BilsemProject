@@ -7,6 +7,7 @@
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.120.0",
     "expo": "~58.1.0",
+    "expo-audio": "~58.0.12",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
     "expo-device": "~58.0.5",
@@ -58,7 +59,8 @@
     "bank:generate": "node --no-warnings --import ./scripts/testler/ts-cozumle.mjs --env-file=.env --env-file=supabase/.env scripts/generate-questions.mjs",
     "bank:review": "node --env-file=.env --env-file=supabase/.env scripts/review-questions.mjs",
     "hazir:yukle": "node --env-file=.env --env-file=supabase/.env scripts/hazir-sorular/yukle.mjs",
-    "testler:olustur": "node --no-warnings --import ./scripts/testler/ts-cozumle.mjs --env-file=.env --env-file=supabase/.env scripts/testler/olustur.mjs"
+    "testler:olustur": "node --no-warnings --import ./scripts/testler/ts-cozumle.mjs --env-file=.env --env-file=supabase/.env scripts/testler/olustur.mjs",
+    "ses:uret": "node --no-warnings --env-file=.env --env-file=supabase/.env --import ./scripts/testler/ts-cozumle.mjs scripts/ses-uret.mjs"
   },
   "private": true,
   "jest": {

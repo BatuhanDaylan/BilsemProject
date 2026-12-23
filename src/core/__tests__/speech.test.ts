@@ -12,7 +12,10 @@ import {
   SPEECH_LANGUAGE,
   SPEECH_RATE,
   parseSoundSetting,
+  questionSpeechParts,
   questionSpeechText,
+  speechClipCandidates,
+  speechClipKey,
   soundDefault,
   pickVoice,
 } from '../speech';
@@ -126,5 +129,28 @@ describe('pickVoice', () => {
   });
   it('Türkçe ses yoksa null (cihaz varsayılanı)', () => {
     expect(pickVoice([{ identifier: 'en-us-x-sfg-local', language: 'en-US' }])).toBeNull();
+  });
+});
+
+describe('hazır ses parçaları', () => {
+  it('metin, parçaların boşlukla birleşimidir', () => {
+    const q = { prompt: 'Hangisi farklı', stimulus: { type: 'text', text: 'Elma, armut' }, options: [], skill: 'verbal' } as unknown as Parameters<typeof questionSpeechParts>[0];
+    expect(questionSpeechParts(q)).toEqual(['Hangisi farklı.', 'Elma, armut.']);
+    expect(questionSpeechText(q)).toBe('Hangisi farklı. Elma, armut.');
+  });
+
+  it('anahtar kararlı, boşluğa duyarsız ve 8 haneli', () => {
+    expect(speechClipKey('Kutuları aklında tut!')).toBe(speechClipKey('  Kutuları   aklında tut! '));
+    expect(speechClipKey('a')).not.toBe(speechClipKey('b'));
+    expect(speechClipKey('Kutuları aklında tut!')).toMatch(/^[0-9a-f]{8}$/);
+  });
+});
+
+describe('speechClipCandidates', () => {
+  it('şıkta tamamı ve sıra + değer adayları', () => {
+    expect(speechClipCandidates('Birinci seçenek: ARABA.')).toEqual([['Birinci seçenek: ARABA.'], ['Birinci seçenek:', 'ARABA.']]);
+  });
+  it('şık olmayan parçada yalnızca kendisi', () => {
+    expect(speechClipCandidates(' Kutuları aklında tut! ')).toEqual([['Kutuları aklında tut!']]);
   });
 });
