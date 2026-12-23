@@ -50,9 +50,9 @@ export const PICTURES: Record<string, Picture> = {
   hastane: { emoji: '🏥', label: 'Hastane' },
   ogretmen: { emoji: '🧑‍🏫', label: 'Öğretmen' },
   okul: { emoji: '🏫', label: 'Okul' },
-  market: { emoji: '🏪', label: 'Market' },
+  market: { emoji: '🏪', label: 'Market', image: true },
   firin: { emoji: '🥖', label: 'Fırın', weak: true, image: true },
-  park: { emoji: '🏞️', label: 'Park' },
+  park: { emoji: '🏞️', label: 'Park', image: true },
   // Mevsimler
   ilkbahar: { emoji: '🌸', label: 'İlkbahar' },
   yaz: { emoji: '☀️', label: 'Yaz' },
@@ -97,16 +97,16 @@ export const PICTURES: Record<string, Picture> = {
   takvim: { emoji: '📅', label: 'Günler' },
   sapka: { emoji: '🧢', label: 'Şapka' },
   // Karakterler (isimler): etiket sorudaki isimle değişir
-  kiz1: { emoji: '👧', label: 'Kız' },
-  kiz2: { emoji: '👧🏻', label: 'Kız' },
-  kiz3: { emoji: '👧🏽', label: 'Kız' },
-  kiz4: { emoji: '👱‍♀️', label: 'Kız' },
-  kiz5: { emoji: '👩‍🦰', label: 'Kız' },
-  erkek1: { emoji: '👦', label: 'Erkek' },
-  erkek2: { emoji: '👦🏻', label: 'Erkek' },
-  erkek3: { emoji: '👦🏽', label: 'Erkek' },
-  erkek4: { emoji: '👱', label: 'Erkek' },
-  erkek5: { emoji: '👨‍🦱', label: 'Erkek' },
+  kiz1: { emoji: '👧', label: 'Kız', image: true },
+  kiz2: { emoji: '👧🏻', label: 'Kız', image: true },
+  kiz3: { emoji: '👧🏽', label: 'Kız', image: true },
+  kiz4: { emoji: '👱‍♀️', label: 'Kız', image: true },
+  kiz5: { emoji: '👩‍🦰', label: 'Kız', image: true },
+  erkek1: { emoji: '👦', label: 'Erkek', image: true },
+  erkek2: { emoji: '👦🏻', label: 'Erkek', image: true },
+  erkek3: { emoji: '👦🏽', label: 'Erkek', image: true },
+  erkek4: { emoji: '👱', label: 'Erkek', image: true },
+  erkek5: { emoji: '👨‍🦱', label: 'Erkek', image: true },
 };
 
 export const isAvatar = (key: string) => /^(kiz|erkek)\d$/.test(key);
