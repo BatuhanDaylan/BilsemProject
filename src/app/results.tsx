@@ -24,6 +24,11 @@ import { useTests } from '@/state/tests';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
+const MASCOT_HAPPY = require('@/assets/images/maskot-sevinc.png');
+const MASCOT_CHEER = require('@/assets/images/maskot-teselli.png');
+/** Başarı oranı yüksekse sevinen, değilse teselli eden (başparmak) maskot. */
+const mascotFor = (ratio: number) => (ratio >= 0.6 ? MASCOT_HAPPY : MASCOT_CHEER);
+
 function encouragement(correct: number, total: number): {
   badge: string;
   tone: 'success' | 'primary' | 'accent';
@@ -193,7 +198,7 @@ function TopicResults({ outcome }: { outcome: TopicOutcome }) {
           </View>
 
           <Image
-            source={require('@/assets/images/maskot.png')}
+            source={mascotFor(totalForDisplay ? outcome.correct / totalForDisplay : 0)}
             contentFit="contain"
             accessible
             accessibilityLabel="Bilsem maskotu"
@@ -299,7 +304,7 @@ function StudyResults({ answers }: { answers: { correct: boolean }[] }) {
       >
         <Card style={[styles.topicCard, narrow ? styles.topicCardNarrow : null]}>
           <Image
-            source={require('@/assets/images/maskot.png')}
+            source={mascotFor(answers.length ? correct / answers.length : 0)}
             contentFit="contain"
             accessible
             accessibilityLabel="Bilsem maskotu"
@@ -351,7 +356,7 @@ function ExamResults({ outcome }: { outcome: ExamOutcome }) {
       >
         <Card style={[styles.topicCard, narrow ? styles.topicCardNarrow : null]}>
           <Image
-            source={require('@/assets/images/maskot.png')}
+            source={mascotFor(percent / 100)}
             contentFit="contain"
             accessible
             accessibilityLabel="Bilsem maskotu"
@@ -489,7 +494,7 @@ function StopResults({ stop }: { stop: { n: number; stars: Stars } }) {
       >
         <Card style={[styles.topicCard, narrow ? styles.topicCardNarrow : null]}>
           <Image
-            source={require('@/assets/images/maskot.png')}
+            source={mascotFor(stop.stars / 3)}
             contentFit="contain"
             accessible
             accessibilityLabel="Bilsem maskotu"

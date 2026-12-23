@@ -45,7 +45,8 @@ export function parseSoundSetting(raw: string | null, grade: number | null | und
  * Soru için sesli okunacak Türkçe metni üretir.
  * Şekil/sayı/ızgara sorularında yalnızca yönerge; sözel sorularda yönerge + soru metni + metin seçenekler okunur.
  */
-export function questionSpeechText(question: Question): string {
+/** Okunan metnin cümle parçaları; hazır ses dosyaları parça başına üretilir (şık birleşimleri patlamasın). */
+export function questionSpeechParts(question: Question): string[] {
   const prompt = question.prompt.trim();
   // Hazır sorularda resimden çıkarılan yönerge (note) de okunur.
   const st = question.stimulus;
@@ -64,7 +65,7 @@ export function questionSpeechText(question: Question): string {
   const hasTextOptions = question.options.length > 0 && question.options.every((o) => optionText(o) !== null);
 
   if (!textContent && !hasTextOptions) {
-    return prompt;
+    return prompt ? [prompt] : [];
   }
 
   const parts: string[] = [];
@@ -79,5 +80,32 @@ export function questionSpeechText(question: Question): string {
     });
   }
 
-  return parts.join(' ');
+  return parts.filter(Boolean);
+}
+
+export function questionSpeechText(question: Question): string {
+  return questionSpeechParts(question).join(' ');
+}
+
+/** Hazır ses dosyasının adı: metnin FNV-1a özeti (Node betiği ve uygulama aynı fonksiyonu kullanır). */
+export function speechClipKey(text: string): string {
+  const t = text.trim().replace(/\s+/g, ' ');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) {
+    h ^= t.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+const OPTION_PART = /^(\S+ seçenek:) (.+)$/;
+
+/**
+ * Bir parçanın hazır ses karşılıkları, tercih sırasıyla: önce parçanın tamamı, şıksa ayrıca "Birinci seçenek:" + değer
+ * ("ARABA."). Sıra ifadesi ve değer ayrı dosya olunca her şık değeri bir kez seslendirilir (banka şıkları karışır).
+ */
+export function speechClipCandidates(part: string): string[][] {
+  const t = part.trim();
+  const m = t.match(OPTION_PART);
+  return m ? [[t], [m[1], m[2]]] : [[t]];
 }

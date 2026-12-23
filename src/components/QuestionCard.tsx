@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { initialAttempt, isFinished, pickOption } from '@/core/attempts';
-import { MEMORIZE_PROMPT, questionSpeechText } from '@/core/speech';
+import { MEMORIZE_PROMPT, questionSpeechParts } from '@/core/speech';
 import type { Choice, Question } from '@/core/types';
 
 import {
@@ -266,7 +266,7 @@ export function QuestionCard({
   onPick?: (choice: number) => void;
 }) {
   const { width, height, landscape, unit } = useLayout();
-  const speechText = questionSpeechText(question);
+  const speechParts = questionSpeechParts(question);
   const s = question.stimulus;
   const memorizeMs = 'memorizeMs' in s ? (s.memorizeMs ?? 0) : 0;
   // Hazır sorularda ezber yönergesi ve görseli paketten gelir.
@@ -347,7 +347,7 @@ export function QuestionCard({
       <ScrollView contentContainerStyle={styles.memorizeBody}>
         <View style={styles.promptRow}>
           <Text style={styles.prompt}>{memorizePrompt}</Text>
-          <SpeakButton text={memorizePrompt} speechKey={`${question.id}:memorize`} soundOn={soundOn} onToggle={onSoundToggle} />
+          <SpeakButton parts={[memorizePrompt]} speechKey={`${question.id}:memorize`} soundOn={soundOn} onToggle={onSoundToggle} />
         </View>
         {s.type === 'image' && s.study ? (
           <ReadyImageView image={s.study.image} maxW={width - S.md * 2} maxH={height * 0.55} />
@@ -404,7 +404,7 @@ export function QuestionCard({
       <View style={[styles.center, twoCol && { flex: 1.2 }]}>
         <View style={styles.promptRow}>
           <Text style={styles.prompt}>{question.prompt}</Text>
-          <SpeakButton text={speechText} speechKey={`${question.id}:ask`} soundOn={soundOn} onToggle={onSoundToggle} />
+          <SpeakButton parts={speechParts} speechKey={`${question.id}:ask`} soundOn={soundOn} onToggle={onSoundToggle} />
         </View>
         {hasStimulus ? (
           <StimulusView stimulus={afterGrid && s.type === 'spanMarked' ? { ...s, grid: afterGrid } : s} answerPhase />
